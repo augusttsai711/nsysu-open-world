@@ -8,7 +8,7 @@ window.NSYSU.config = {
     metersPerDegLon: 111320 * Math.cos(22.6265 * Math.PI / 180),
     metersPerDegLat: 110740
   },
-  defaultTimeOfDay: 16.8, // Golden hour approaching famous Sizihwan sunset
+  defaultTimeOfDay: 17.15, // Prime Sizihwan golden-amber sunset!
   seaLevel: 0.0,
   spawnMatch: '行政大樓',
   // Convert lat/lon to local world (x, z)
@@ -269,11 +269,11 @@ window.NSYSU.config = {
       desc: '東北側壽山高處的絕佳視野，海拔超過120公尺！在這裡按下 [5] 張開滑翔翼，一路俯瞰整個中山大學滑降西子灣沙灘吧！'
     }
   ],
-  // Style resolver for OSM buildings
+  // Style resolver for OSM buildings — authentic NSYSU red-brick & terracotta campus identity!
   getBuildingStyle(b) {
     const n = b.name || '';
     const t = b.type || 'yes';
-    let style = 'campusTile';
+    let style = 'nsysuTerracotta';
     let roof = 'flat';
     let levels = b.levels || 0;
 
@@ -283,7 +283,7 @@ window.NSYSU.config = {
       else if (n.includes('行政大樓')) { roof = 'flat'; levels = levels || 7; }
       else { roof = 'gable'; levels = levels || 2; }
     } else if (n.includes('圖資大樓')) {
-      style = 'modernGlass';
+      style = 'libraryTower';
       levels = 12;
       roof = 'helipad';
     } else if (n.includes('海洋科學') || n.includes('海工館') || n.includes('海洋資源') || n.includes('造波池')) {
@@ -301,15 +301,15 @@ window.NSYSU.config = {
       roof = 'dome';
       levels = 4;
     } else if (n.includes('逸仙館')) {
-      style = 'campusTile';
+      style = 'nsysuTerracotta';
       roof = 'vault';
       levels = 4;
     } else if (n.includes('文學院') || n.includes('藝術大樓')) {
-      style = 'artsCream';
+      style = 'artsBrick';
       levels = levels || 4;
       roof = 'terrace';
     } else if (n.includes('電資') || n.includes('材料') || n.includes('國際研究') || n.includes('社會科學') || n.includes('管理學院')) {
-      style = 'modernGlass';
+      style = 'nsysuTerracotta';
       levels = levels || (n.includes('國際研究') ? 6 : 5);
     } else if (n.includes('西子灣沙灘會館')) {
       style = 'historicVilla';
@@ -319,19 +319,19 @@ window.NSYSU.config = {
       style = 'containerBase';
       levels = 2;
     } else if (n.includes('看臺') || t === 'grandstand') {
-      style = 'campusTile';
+      style = 'nsysuTerracotta';
       levels = 2;
     } else if (n.includes('學生活動中心')) {
-      style = 'campusTile';
+      style = 'nsysuTerracotta';
       levels = levels || 6;
     } else if (n.includes('理') || n.includes('物理') || n.includes('化學') || n.includes('生科')) {
-      style = 'campusTile';
+      style = 'nsysuTerracotta';
       levels = levels || 5;
     } else if (t === 'apartments' || t === 'hotel') {
       style = 'dormTerracotta';
       levels = levels || 6;
     } else if (t === 'retail' || t === 'transportation') {
-      style = 'artsCream';
+      style = 'artsBrick';
       levels = levels || 2;
     }
 

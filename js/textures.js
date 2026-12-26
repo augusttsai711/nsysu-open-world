@@ -1,4 +1,4 @@
-/* NSYSU Open World - Procedural Canvas Textures */
+/* NSYSU.io - High-Craft Procedural Canvas Textures (Authentic Red-Brick NSYSU Palette) */
 window.NSYSU = window.NSYSU || {};
 
 window.NSYSU.textures = (function () {
@@ -17,13 +17,13 @@ window.NSYSU.textures = (function () {
     if (repeatX !== undefined && repeatY !== undefined) {
       tex.repeat.set(repeatX, repeatY);
     }
-    tex.anisotropy = 4;
+    tex.anisotropy = 8;
     if (srgb && THREE.sRGBEncoding) tex.encoding = THREE.sRGBEncoding;
     return tex;
   }
 
   function buildFacadeSet(opts) {
-    const w = 256, h = 256;
+    const w = 512, h = 512;
     const colC = makeCanvas(w, h);
     const colCtx = colC.getContext('2d');
     const emC = makeCanvas(w, h);
@@ -34,22 +34,28 @@ window.NSYSU.textures = (function () {
     emCtx.fillStyle = '#000000';
     emCtx.fillRect(0, 0, w, h);
 
-    // Subtle texture noise / bricks / tiles
+    // Rich brick / terracotta / concrete texture
     if (opts.pattern === 'brick') {
-      colCtx.strokeStyle = opts.mortar || 'rgba(220,205,190,0.35)';
-      colCtx.lineWidth = 1.5;
-      for (let y = 0; y < h; y += 12) {
+      colCtx.strokeStyle = opts.mortar || 'rgba(232,216,196,0.34)';
+      colCtx.lineWidth = 2;
+      for (let y = 0; y < h; y += 14) {
         colCtx.beginPath(); colCtx.moveTo(0, y); colCtx.lineTo(w, y); colCtx.stroke();
-        const off = (y / 12) % 2 === 0 ? 0 : 16;
-        for (let x = off; x < w; x += 32) {
-          colCtx.fillStyle = (Math.sin(x * 13 + y * 7) > 0) ? 'rgba(0,0,0,0.08)' : 'rgba(255,220,190,0.06)';
-          colCtx.fillRect(x, y, 32, 12);
-          colCtx.beginPath(); colCtx.moveTo(x, y); colCtx.lineTo(x, y + 12); colCtx.stroke();
+        const off = (Math.floor(y / 14) % 2 === 0) ? 0 : 20;
+        for (let x = off; x < w; x += 40) {
+          const rnd = Math.sin(x * 13.3 + y * 7.1);
+          colCtx.fillStyle = rnd > 0.3 ? 'rgba(40,12,8,0.10)' : (rnd < -0.3 ? 'rgba(255,210,175,0.08)' : 'rgba(0,0,0,0.02)');
+          colCtx.fillRect(x, y, 40, 14);
+          colCtx.beginPath(); colCtx.moveTo(x, y); colCtx.lineTo(x, y + 14); colCtx.stroke();
         }
       }
-    } else if (opts.pattern === 'tile') {
-      colCtx.strokeStyle = 'rgba(0,0,0,0.06)';
-      colCtx.lineWidth = 1;
+    } else if (opts.pattern === 'terracotta') {
+      // Fine architectural ceramic tile courses characteristic of Taiwanese university buildings
+      for (let y = 0; y < h; y += 16) {
+        colCtx.fillStyle = (y % 32 === 0) ? 'rgba(255,220,195,0.05)' : 'rgba(0,0,0,0.05)';
+        colCtx.fillRect(0, y, w, 16);
+      }
+      colCtx.strokeStyle = 'rgba(240,224,208,0.22)';
+      colCtx.lineWidth = 1.2;
       for (let y = 0; y < h; y += 16) {
         colCtx.beginPath(); colCtx.moveTo(0, y); colCtx.lineTo(w, y); colCtx.stroke();
       }
@@ -57,66 +63,87 @@ window.NSYSU.textures = (function () {
         colCtx.beginPath(); colCtx.moveTo(x, 0); colCtx.lineTo(x, h); colCtx.stroke();
       }
     } else if (opts.pattern === 'stripe') {
-      for (let y = 0; y < h; y += 64) {
-        colCtx.fillStyle = opts.stripeColor || 'rgba(30,90,150,0.22)';
-        colCtx.fillRect(0, y, w, 12);
+      for (let y = 0; y < h; y += 128) {
+        colCtx.fillStyle = opts.stripeColor || 'rgba(28,96,158,0.34)';
+        colCtx.fillRect(0, y, w, 24);
       }
     }
 
-    // Floors and windows
     const rows = opts.rows || 4;
     const cols = opts.cols || 4;
     const cellW = w / cols;
     const cellH = h / rows;
 
     for (let r = 0; r < rows; r++) {
-      // Floor ledge
-      colCtx.fillStyle = opts.ledge || 'rgba(255,255,255,0.25)';
-      colCtx.fillRect(0, r * cellH, w, 4);
-      colCtx.fillStyle = 'rgba(0,0,0,0.12)';
-      colCtx.fillRect(0, r * cellH + 4, w, 2);
+      const y0 = r * cellH;
+      // Exposed concrete floor slab & overhanging sunshade shadow band (NSYSU signature!)
+      colCtx.fillStyle = opts.slab || '#dfd7cc';
+      colCtx.fillRect(0, y0, w, opts.slabH || 16);
+      colCtx.fillStyle = 'rgba(25,18,14,0.24)';
+      colCtx.fillRect(0, y0 + (opts.slabH || 16), w, 10);
+
+      // Vertical pilaster columns between bays for architectural depth
+      if (opts.pilasters) {
+        for (let c = 0; c < cols; c++) {
+          colCtx.fillStyle = opts.pilasterColor || opts.slab || '#e0d6c8';
+          colCtx.fillRect(c * cellW - 5, y0, 10, cellH);
+          colCtx.fillStyle = 'rgba(0,0,0,0.14)';
+          colCtx.fillRect(c * cellW + 5, y0, 4, cellH);
+        }
+      }
 
       for (let c = 0; c < cols; c++) {
-        const padX = opts.ribbon ? 2 : cellW * 0.18;
-        const padTop = cellH * 0.22;
+        const padX = opts.ribbon ? 6 : cellW * 0.16;
+        const padTop = (opts.slabH || 16) + 14;
         const winW = cellW - padX * 2;
-        const winH = cellH * (opts.winH || 0.5);
+        const winH = cellH * (opts.winH || 0.48);
         const wx = c * cellW + padX;
-        const wy = r * cellH + padTop;
+        const wy = y0 + padTop;
 
-        // Frame
-        colCtx.fillStyle = opts.frame || '#3a424c';
+        // Recessed shadow surround
+        colCtx.fillStyle = 'rgba(18,14,12,0.32)';
+        colCtx.fillRect(wx - 4, wy - 4, winW + 8, winH + 8);
+        // Window frame
+        colCtx.fillStyle = opts.frame || '#ece7df';
         colCtx.fillRect(wx - 2, wy - 2, winW + 4, winH + 4);
 
-        // Glass gradient
+        // Glass gradient reflecting Kaohsiung sea & sunset
         const grad = colCtx.createLinearGradient(wx, wy, wx, wy + winH);
-        grad.addColorStop(0, opts.glassTop || '#4f7ea8');
-        grad.addColorStop(1, opts.glassBot || '#243c52');
+        grad.addColorStop(0, opts.glassTop || '#4a7a9e');
+        grad.addColorStop(0.55, opts.glassMid || '#2c5372');
+        grad.addColorStop(1, opts.glassBot || '#1b3145');
         colCtx.fillStyle = grad;
         colCtx.fillRect(wx, wy, winW, winH);
 
-        // Subtle sky reflection sheen
-        colCtx.fillStyle = 'rgba(255,255,255,0.16)';
+        // Crisp diagonal sky reflection sheen
+        colCtx.fillStyle = 'rgba(255,244,225,0.16)';
         colCtx.beginPath();
-        colCtx.moveTo(wx, wy + winH * 0.25);
-        colCtx.lineTo(wx + winW * 0.45, wy);
-        colCtx.lineTo(wx + winW * 0.72, wy);
-        colCtx.lineTo(wx, wy + winH * 0.65);
+        colCtx.moveTo(wx, wy + winH * 0.30);
+        colCtx.lineTo(wx + winW * 0.42, wy);
+        colCtx.lineTo(wx + winW * 0.65, wy);
+        colCtx.lineTo(wx, wy + winH * 0.68);
         colCtx.closePath();
         colCtx.fill();
 
-        // Mullion
+        // Multi-pane mullions
+        colCtx.fillStyle = opts.frame || '#ece7df';
+        colCtx.fillRect(wx + winW * 0.5 - 1.5, wy, 3, winH);
         if (!opts.ribbon) {
-          colCtx.fillStyle = opts.frame || '#3a424c';
-          colCtx.fillRect(wx + winW * 0.5 - 1, wy, 2, winH);
+          colCtx.fillRect(wx, wy + winH * 0.66, winW, 2.5);
+        } else {
+          colCtx.fillRect(wx + winW * 0.25 - 1, wy, 2, winH);
+          colCtx.fillRect(wx + winW * 0.75 - 1, wy, 2, winH);
         }
 
-        // Night emissive windows (deterministic pseudo-random so lights look realistic)
+        // Window sill ledge
+        colCtx.fillStyle = opts.slab || '#dfd7cc';
+        colCtx.fillRect(wx - 4, wy + winH + 2, winW + 8, 6);
+
+        // Night emissive windows
         const hVal = Math.abs(Math.sin((r * 31 + c * 17 + opts.seed) * 12.9898) * 43758.5453) % 1;
-        if (hVal > (opts.darkRatio || 0.42)) {
-          const warm = hVal > 0.72 ? '#ffd996' : '#cfe9ff';
-          emCtx.fillStyle = warm;
-          emCtx.fillRect(wx + 1, wy + 1, winW - 2, winH - 2);
+        if (hVal > (opts.darkRatio || 0.44)) {
+          emCtx.fillStyle = hVal > 0.72 ? '#ffd28a' : '#cde8ff';
+          emCtx.fillRect(wx + 2, wy + 2, winW - 4, winH - 4);
         }
       }
     }
@@ -131,69 +158,130 @@ window.NSYSU.textures = (function () {
     if (cache[key]) return cache[key];
 
     const presets = {
+      // Classic NSYSU Administration Bldg & British Consulate deep fired red brick
       redBrick: {
-        base: '#9f4739', pattern: 'brick', mortar: 'rgba(235,215,195,0.35)',
-        ledge: '#e4d5c3', frame: '#f0ece4', glassTop: '#4c6d85', glassBot: '#1f3140',
-        rows: 4, cols: 4, winH: 0.48, darkRatio: 0.45, seed: 1, roughness: 0.85, metalness: 0.05
+        base: '#9a3f30', pattern: 'brick', mortar: 'rgba(235,220,200,0.34)',
+        slab: '#e6dccf', slabH: 18, pilasters: true, pilasterColor: '#a84736',
+        frame: '#f2ece2', glassTop: '#4c7596', glassBot: '#1d3245',
+        rows: 4, cols: 4, winH: 0.46, darkRatio: 0.46, seed: 1, roughness: 0.88, metalness: 0.04
+      },
+      // Authentic NSYSU campus-wide warm terracotta brick + white sunshade concrete slabs!
+      nsysuTerracotta: {
+        base: '#a8513c', pattern: 'terracotta',
+        slab: '#e3dbd0', slabH: 20, pilasters: true, pilasterColor: '#dfd6ca',
+        frame: '#eee8df', glassTop: '#4d7c9e', glassMid: '#2d526e', glassBot: '#1a2d3d',
+        rows: 4, cols: 4, winH: 0.44, darkRatio: 0.42, seed: 2, roughness: 0.84, metalness: 0.06
+      },
+      // 圖資大樓 12F signature cream stone + terracotta accent + long west-facing sunset windows
+      libraryTower: {
+        base: '#d8cdc0', pattern: 'terracotta', ribbon: true,
+        slab: '#a64d3a', slabH: 14, pilasters: true, pilasterColor: '#e6dfd6',
+        frame: '#34414f', glassTop: '#649ac2', glassMid: '#3a668a', glassBot: '#1c364d',
+        rows: 4, cols: 3, winH: 0.56, darkRatio: 0.34, seed: 3, roughness: 0.48, metalness: 0.22
+      },
+      // 文學院 / 藝術大樓 warm hillside brick & sunlit cream colonnades
+      artsBrick: {
+        base: '#b35c44', pattern: 'brick', mortar: 'rgba(240,226,210,0.3)',
+        slab: '#ebe2d4', slabH: 18, pilasters: true, pilasterColor: '#e8dfd1',
+        frame: '#4a3d34', glassTop: '#5b8299', glassBot: '#243c4d',
+        rows: 4, cols: 4, winH: 0.46, darkRatio: 0.48, seed: 4, roughness: 0.85, metalness: 0.04
+      },
+      // 海科院 clean marine white & Pacific ocean blue ribbon accents
+      marineBlue: {
+        base: '#eef3f6', pattern: 'stripe', stripeColor: 'rgba(22,102,164,0.42)', ribbon: true,
+        slab: '#2b77b0', slabH: 14, pilasters: false,
+        frame: '#234a6b', glassTop: '#53a5d1', glassBot: '#1d4461',
+        rows: 4, cols: 4, winH: 0.45, darkRatio: 0.46, seed: 5, roughness: 0.52, metalness: 0.14
+      },
+      // 武嶺 / 翠亨 student dormitories warm brick-peach tile
+      dormTerracotta: {
+        base: '#c78c6d', pattern: 'terracotta',
+        slab: '#e8dfd3', slabH: 14, pilasters: true, pilasterColor: '#dfd4c6',
+        frame: '#594134', glassTop: '#52738a', glassBot: '#253847',
+        rows: 4, cols: 5, winH: 0.44, darkRatio: 0.32, seed: 6, roughness: 0.84, metalness: 0.04
+      },
+      // 蔣公行館 / 西子灣沙灘會館 white stucco seaside heritage villa
+      historicVilla: {
+        base: '#f0e9dc', pattern: 'terracotta',
+        slab: '#c9b8a3', slabH: 14, pilasters: true, pilasterColor: '#efe7d8',
+        frame: '#4c382a', glassTop: '#4e778c', glassBot: '#233b47',
+        rows: 2, cols: 4, winH: 0.52, darkRatio: 0.42, seed: 7, roughness: 0.78, metalness: 0.04
       },
       modernGlass: {
-        base: '#d8dde3', pattern: 'tile', ribbon: true,
-        ledge: '#9aa5b1', frame: '#323f4d', glassTop: '#5d95bf', glassBot: '#214059',
-        rows: 4, cols: 4, winH: 0.58, darkRatio: 0.35, seed: 2, roughness: 0.35, metalness: 0.35
-      },
-      marineBlue: {
-        base: '#eaf1f6', pattern: 'stripe', stripeColor: 'rgba(24,112,175,0.36)', ribbon: true,
-        ledge: '#2d7fb8', frame: '#1f4e73', glassTop: '#4fa3d1', glassBot: '#1a425e',
-        rows: 4, cols: 4, winH: 0.45, darkRatio: 0.48, seed: 3, roughness: 0.5, metalness: 0.15
-      },
-      dormTerracotta: {
-        base: '#d7b89c', pattern: 'tile',
-        ledge: '#ede2d5', frame: '#5e4638', glassTop: '#536f82', glassBot: '#253642',
-        rows: 4, cols: 5, winH: 0.46, darkRatio: 0.30, seed: 4, roughness: 0.82, metalness: 0.04
-      },
-      historicVilla: {
-        base: '#f2ece1', pattern: 'tile',
-        ledge: '#c8b8a2', frame: '#4a372a', glassTop: '#4e6f80', glassBot: '#21353e',
-        rows: 2, cols: 4, winH: 0.52, darkRatio: 0.40, seed: 5, roughness: 0.78, metalness: 0.04
-      },
-      artsCream: {
-        base: '#e8e0d0', pattern: 'tile',
-        ledge: '#b5a892', frame: '#4c453a', glassTop: '#5d8499', glassBot: '#283f4d',
-        rows: 4, cols: 4, winH: 0.5, darkRatio: 0.46, seed: 6, roughness: 0.75, metalness: 0.06
-      },
-      campusTile: {
-        base: '#cfd4d8', pattern: 'tile',
-        ledge: '#eef1f4', frame: '#444c54', glassTop: '#5982a1', glassBot: '#243a4c',
-        rows: 4, cols: 4, winH: 0.48, darkRatio: 0.42, seed: 7, roughness: 0.72, metalness: 0.08
+        base: '#d8dde3', pattern: 'terracotta', ribbon: true,
+        slab: '#a6503c', slabH: 14, pilasters: false,
+        frame: '#323f4d', glassTop: '#5d95bf', glassBot: '#214059',
+        rows: 4, cols: 4, winH: 0.56, darkRatio: 0.36, seed: 8, roughness: 0.38, metalness: 0.28
       },
       gymWall: {
-        base: '#bfc7d1', pattern: 'stripe', stripeColor: 'rgba(60,90,120,0.2)',
-        ledge: '#dde3ea', frame: '#3d4a57', glassTop: '#6c92ad', glassBot: '#30495e',
-        rows: 2, cols: 6, winH: 0.34, darkRatio: 0.52, seed: 8, roughness: 0.65, metalness: 0.15
+        base: '#cfd4d8', pattern: 'stripe', stripeColor: 'rgba(155,70,55,0.28)',
+        slab: '#a84d3c', slabH: 14,
+        frame: '#3c4652', glassTop: '#6c92ad', glassBot: '#30495e',
+        rows: 2, cols: 6, winH: 0.32, darkRatio: 0.52, seed: 9, roughness: 0.72, metalness: 0.12
       },
       containerBase: {
-        base: '#2b7a9b', pattern: 'stripe', stripeColor: 'rgba(255,255,255,0.16)',
-        ledge: '#e08e3a', frame: '#1f2933', glassTop: '#8bc3d9', glassBot: '#3c6e85',
-        rows: 2, cols: 4, winH: 0.44, darkRatio: 0.5, seed: 9, roughness: 0.55, metalness: 0.35
+        base: '#2b7a9b', pattern: 'stripe', stripeColor: 'rgba(255,255,255,0.18)',
+        slab: '#e08e3a', slabH: 10,
+        frame: '#1f2933', glassTop: '#8bc3d9', glassBot: '#3c6e85',
+        rows: 2, cols: 4, winH: 0.44, darkRatio: 0.5, seed: 10, roughness: 0.55, metalness: 0.35
       }
     };
 
-    const p = presets[styleName] || presets.campusTile;
+    const p = presets[styleName] || presets.nsysuTerracotta;
     const set = buildFacadeSet(p);
-    // Use world-scaled UVs in buildings.js (ExtrudeGeometry wall UVs are in meters)
-    set.map.repeat.set(0.085, 0.068);
-    set.emissiveMap.repeat.set(0.085, 0.068);
+    // Clean realistic meter scale: ~14-16m wide & 14m tall per 4-floor tile
+    set.map.repeat.set(0.068, 0.072);
+    set.emissiveMap.repeat.set(0.068, 0.072);
 
     const mat = new THREE.MeshStandardMaterial({
       map: set.map,
       emissive: new THREE.Color(0xffdfa8),
       emissiveMap: set.emissiveMap,
-      emissiveIntensity: 0.12,
+      emissiveIntensity: 0.10,
       roughness: p.roughness,
       metalness: p.metalness
     });
     cache[key] = mat;
     return mat;
+  }
+
+  function getTerrainDetailTexture() {
+    if (cache.terrainDetail) return cache.terrainDetail;
+    const c = makeCanvas(256, 256);
+    const ctx = c.getContext('2d');
+    ctx.fillStyle = '#efefef';
+    ctx.fillRect(0, 0, 256, 256);
+    for (let i = 0; i < 4200; i++) {
+      const shade = Math.random() > 0.5 ? 255 : 180;
+      ctx.fillStyle = `rgba(${shade},${shade},${shade},0.16)`;
+      const s = 1 + Math.random() * 3;
+      ctx.fillRect(Math.random() * 256, Math.random() * 256, s, s);
+    }
+    const tex = configureTex(c, 55, 72, false);
+    cache.terrainDetail = tex;
+    return tex;
+  }
+
+  function getRedBrickPlazaTexture() {
+    if (cache.redBrickPlaza) return cache.redBrickPlaza;
+    const c = makeCanvas(256, 256);
+    const ctx = c.getContext('2d');
+    ctx.fillStyle = '#b66953';
+    ctx.fillRect(0, 0, 256, 256);
+    ctx.strokeStyle = 'rgba(235,220,204,0.45)';
+    ctx.lineWidth = 2;
+    for (let y = 0; y < 256; y += 16) {
+      const off = (Math.floor(y / 16) % 2) * 16;
+      for (let x = -16; x < 256; x += 32) {
+        const v = (Math.sin(x * 7.7 + y * 3.1) > 0) ? 'rgba(255,215,185,0.08)' : 'rgba(60,15,10,0.08)';
+        ctx.fillStyle = v;
+        ctx.fillRect(x + off, y, 32, 16);
+        ctx.strokeRect(x + off, y, 32, 16);
+      }
+    }
+    const tex = configureTex(c, 8, 8, true);
+    cache.redBrickPlaza = tex;
+    return tex;
   }
 
   function getRoadTexture(kind) {
@@ -202,36 +290,35 @@ window.NSYSU.textures = (function () {
     const c = makeCanvas(128, 256);
     const ctx = c.getContext('2d');
     if (kind === 'asphalt') {
-      ctx.fillStyle = '#3a3f46';
+      ctx.fillStyle = '#363b42';
       ctx.fillRect(0, 0, 128, 256);
-      for (let i = 0; i < 650; i++) {
+      for (let i = 0; i < 800; i++) {
         ctx.fillStyle = Math.random() > 0.5 ? 'rgba(255,255,255,0.05)' : 'rgba(0,0,0,0.08)';
         ctx.fillRect(Math.random() * 128, Math.random() * 256, 2, 2);
       }
-      // Side lines
-      ctx.fillStyle = 'rgba(240,240,235,0.75)';
+      ctx.fillStyle = 'rgba(242,240,235,0.8)';
       ctx.fillRect(6, 0, 4, 256);
       ctx.fillRect(118, 0, 4, 256);
-      // Center dashed yellow line
-      ctx.fillStyle = 'rgba(245,198,66,0.88)';
+      ctx.fillStyle = 'rgba(245,198,66,0.9)';
       ctx.fillRect(62, 16, 4, 88);
       ctx.fillRect(62, 144, 4, 88);
     } else if (kind === 'paver') {
-      ctx.fillStyle = '#b9ab98';
+      // Iconic NSYSU red-brick walkway pavers!
+      ctx.fillStyle = '#b46f59';
       ctx.fillRect(0, 0, 128, 256);
-      ctx.strokeStyle = 'rgba(90,75,60,0.28)';
+      ctx.strokeStyle = 'rgba(235,218,200,0.38)';
       ctx.lineWidth = 2;
-      for (let y = 0; y < 256; y += 32) {
+      for (let y = 0; y < 256; y += 24) {
         ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(128, y); ctx.stroke();
-        for (let x = (y % 64 === 0 ? 0 : 16); x < 128; x += 32) {
-          ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x, y + 32); ctx.stroke();
+        for (let x = (Math.floor(y / 24) % 2 === 0 ? 0 : 16); x < 128; x += 32) {
+          ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x, y + 24); ctx.stroke();
         }
       }
     } else {
-      ctx.fillStyle = '#8b7355';
+      ctx.fillStyle = '#8b6f4e';
       ctx.fillRect(0, 0, 128, 256);
-      for (let i = 0; i < 400; i++) {
-        ctx.fillStyle = Math.random() > 0.5 ? 'rgba(220,190,140,0.12)' : 'rgba(50,35,20,0.12)';
+      for (let i = 0; i < 450; i++) {
+        ctx.fillStyle = Math.random() > 0.5 ? 'rgba(220,190,140,0.12)' : 'rgba(50,35,20,0.14)';
         ctx.fillRect(Math.random() * 128, Math.random() * 256, 3, 4);
       }
     }
@@ -244,18 +331,16 @@ window.NSYSU.textures = (function () {
     if (cache.track) return cache.track;
     const c = makeCanvas(256, 256);
     const ctx = c.getContext('2d');
-    ctx.fillStyle = '#a9483b';
+    ctx.fillStyle = '#a84436';
     ctx.fillRect(0, 0, 256, 256);
     for (let i = 0; i < 1200; i++) {
       ctx.fillStyle = Math.random() > 0.5 ? 'rgba(255,210,190,0.06)' : 'rgba(60,10,10,0.07)';
       ctx.fillRect(Math.random() * 256, Math.random() * 256, 2, 2);
     }
-    // White inner/outer lines
     ctx.strokeStyle = 'rgba(255,255,255,0.85)';
     ctx.lineWidth = 4;
     ctx.strokeRect(10, 10, 236, 236);
-    // Green soccer pitch inside
-    ctx.fillStyle = '#3b8242';
+    ctx.fillStyle = '#387d3f';
     ctx.fillRect(42, 46, 172, 164);
     ctx.fillStyle = 'rgba(255,255,255,0.05)';
     for (let y = 46; y < 210; y += 20) ctx.fillRect(42, y, 172, 10);
@@ -282,7 +367,6 @@ window.NSYSU.textures = (function () {
       const ny = (y / 256) * TWO_PI;
       for (let x = 0; x < 256; x++) {
         const nx = (x / 256) * TWO_PI;
-        // Exact integer frequencies -> 100% seamless toroidal tiling with zero grid seams!
         const dx =
           Math.cos(nx * 2 + Math.sin(ny * 2)) * 0.45 +
           Math.cos(nx * 5 - ny * 3) * 0.28 +
@@ -326,6 +410,33 @@ window.NSYSU.textures = (function () {
     return tex;
   }
 
+  function getBuildingSignTexture(zhName, enName = '') {
+    const key = 'bsign_' + zhName;
+    if (cache[key]) return cache[key];
+    const c = makeCanvas(512, 140);
+    const ctx = c.getContext('2d');
+    ctx.fillStyle = '#241a15';
+    ctx.fillRect(0, 0, 512, 140);
+    ctx.strokeStyle = '#e0b76e';
+    ctx.lineWidth = 7;
+    ctx.strokeRect(8, 8, 496, 124);
+    ctx.fillStyle = '#fce5b3';
+    ctx.font = 'bold 50px "Microsoft JhengHei", "Noto Sans TC", sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(zhName, 256, enName ? 56 : 72);
+    if (enName) {
+      ctx.fillStyle = '#e8d8bd';
+      ctx.font = 'bold 20px "Segoe UI", Arial, sans-serif';
+      ctx.fillText(enName, 256, 102);
+    }
+    const tex = configureTex(c, 1, 1, true);
+    tex.wrapS = THREE.ClampToEdgeWrapping;
+    tex.wrapT = THREE.ClampToEdgeWrapping;
+    cache[key] = tex;
+    return tex;
+  }
+
   function setNightEmissiveIntensity(intensity) {
     Object.keys(cache).forEach(k => {
       if (k.startsWith('mat_')) {
@@ -336,10 +447,13 @@ window.NSYSU.textures = (function () {
 
   return {
     getFacadeMaterial,
+    getTerrainDetailTexture,
+    getRedBrickPlazaTexture,
     getRoadTexture,
     getTrackTexture,
     getWaterNormalCanvas,
     getTunnelSignTexture,
+    getBuildingSignTexture,
     setNightEmissiveIntensity
   };
 })();

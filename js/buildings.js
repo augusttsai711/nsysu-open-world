@@ -243,8 +243,24 @@ window.NSYSU.buildings = (function () {
   function buildBuildings(scene, data) {
     const grp = new THREE.Group();
     const terrain = window.NSYSU.terrain;
-    const roofMat = new THREE.MeshStandardMaterial({ color: 0x7a8086, roughness: 0.92, metalness: 0.05 });
-    const trimMat = new THREE.MeshStandardMaterial({ color: 0x5c646d, roughness: 0.85, metalness: 0.15 });
+    const roofMat = new THREE.MeshStandardMaterial({ color: 0x8b6757, roughness: 0.90, metalness: 0.04 });
+    const concreteRoofMat = new THREE.MeshStandardMaterial({ color: 0xc2b9ae, roughness: 0.92, metalness: 0.04 });
+    const trimMat = new THREE.MeshStandardMaterial({ color: 0xe3dbd0, roughness: 0.80, metalness: 0.08 });
+    const signList = [
+      { match: '行政大樓', zh: '行政大樓', en: 'Administration Bldg' },
+      { match: '圖資大樓', zh: '圖資大樓', en: 'Library & Information' },
+      { match: '社會科學與管理學院', zh: '管理 / 社科院', en: 'Management & Social Sci.' },
+      { match: '學生活動中心', zh: '學生活動中心', en: 'Student Activity Center' },
+      { match: '逸仙館', zh: '逸仙館', en: 'Sun Yat-sen Hall' },
+      { match: '海洋科學學院', zh: '海洋科學學院', en: 'Marine Sciences' },
+      { match: '文學院', zh: '文學院', en: 'College of Liberal Arts' },
+      { match: '武嶺二村', zh: '武嶺山莊', en: 'Wu-Ling Dormitory' },
+      { match: '翠亨山莊L棟', zh: '翠亨山莊 L棟', en: 'Tsui-Heng Dormitory' },
+      { match: '蔣介石行館', zh: '蔣公行館 · 西灣藝廊', en: 'Sizihwan Memorial Hall' },
+      { match: '打狗英國領事館官邸', zh: '打狗英國領事館', en: 'British Consulate at Takow' },
+      { match: '中山大學體育館', zh: '中山體育館', en: 'NSYSU Gymnasium' },
+      { match: '西子灣沙灘會館', zh: '西子灣沙灘會館', en: 'Sunset Beach Resort' }
+    ];
 
     for (const b of (data.buildings || [])) {
       const poly = b.poly;
@@ -292,13 +308,57 @@ window.NSYSU.buildings = (function () {
 
       // Material array: [0] = top/bottom caps (roof), [1] = extruded walls (facade)
       const facadeMat = window.NSYSU.textures.getFacadeMaterial(styleInfo.style);
-      const mesh = new THREE.Mesh(geo, [roofMat, facadeMat]);
+      const capMat = (styleInfo.style === 'marineBlue' || styleInfo.style === 'libraryTower') ? concreteRoofMat : roofMat;
+      const mesh = new THREE.Mesh(geo, [capMat, facadeMat]);
       mesh.castShadow = true;
       mesh.receiveShadow = true;
       grp.add(mesh);
 
-      // Subtle concrete parapet lip around roofline
-      addRoofDetail(grp, b, boxInfo, topY, styleInfo, roofMat, trimMat);
+      // Subtle concrete parapet lip & mounted Chinese/English building plaque for hero NSYSU buildings
+      addRoofDetail(grp, b, boxInfo, topY, styleInfo, capMat, trimMat);
+      // Mount Chinese/English building plaque & entrance canopy FLUSH against the longest west-facing polygon edge!
+      if (b.name && (maxY - minY < 16)) {
+        const hitSign = signList.find(s => b.name.includes(s.match));
+        if (hitSign && poly.length >= 3) {
+          let bestEdge = null, bestScore = -Infinity;
+          for (let i = 0; i < poly.length; i++) {
+            const a = poly[i], cPt = poly[(i + 1) % poly.length];
+            const len = Math.hypot(cPt[0] - a[0], cPt[1] - a[1]);
+            if (len < 7) continue;
+            const mx = (a[0] + cPt[0]) * 0.5, mz = (a[1] + cPt[1]) * 0.5;
+            // Outward normal away from centroid
+            let nx = -(cPt[1] - a[1]) / len, nz = (cPt[0] - a[0]) / len;
+            if ((mx - boxInfo.cx) * nx + (mz - boxInfo.cz) * nz < 0) { nx = -nx; nz = -nz; }
+            const score = len * 0.6 + (-nx) * 20; // Prefer wide west-facing facades
+            if (score > bestScore) {
+              bestScore = score;
+              bestEdge = { mx, mz, nx, nz, len };
+            }
+          }
+          if (bestEdge) {
+            const sTex = window.NSYSU.textures.getBuildingSignTexture(hitSign.zh, hitSign.en);
+            const signW = Math.min(11, Math.max(6, bestEdge.len * 0.42));
+            const sMesh = new THREE.Mesh(
+              new THREE.PlaneGeometry(signW, 2.7),
+              new THREE.MeshBasicMaterial({ map: sTex, side: THREE.FrontSide })
+            );
+            const groundEdge = terrain.getTerrainHeight(bestEdge.mx, bestEdge.mz);
+            const sy = Math.min(topY - 2.4, Math.max(groundEdge, 1.5) + 5.8);
+            sMesh.position.set(bestEdge.mx + bestEdge.nx * 0.35, sy, bestEdge.mz + bestEdge.nz * 0.35);
+            sMesh.lookAt(bestEdge.mx + bestEdge.nx * 10, sy, bestEdge.mz + bestEdge.nz * 10);
+            grp.add(sMesh);
+            // Entrance canopy flush against the same wall edge
+            const canopy = new THREE.Mesh(
+              new THREE.BoxGeometry(Math.min(10, Math.max(5.5, bestEdge.len * 0.32)), 0.42, 3.2),
+              trimMat
+            );
+            canopy.position.set(bestEdge.mx + bestEdge.nx * 1.4, Math.max(groundEdge, 1.5) + 3.5, bestEdge.mz + bestEdge.nz * 1.4);
+            canopy.lookAt(bestEdge.mx + bestEdge.nx * 10, Math.max(groundEdge, 1.5) + 3.5, bestEdge.mz + bestEdge.nz * 10);
+            canopy.castShadow = true;
+            grp.add(canopy);
+          }
+        }
+      }
 
       const col = {
         id: b.id,
@@ -496,29 +556,102 @@ window.NSYSU.buildings = (function () {
       }
     }
 
-    // Iconic Bodhi Plaza / National Emblem Circle (菩提樹廣場 / 國徽圓環)
+    // Iconic Bodhi Plaza / National Emblem Circle (菩提樹廣場 / 國徽圓環) + Red-Brick Plaza Deck + 「國立中山大學」校碑!
     const emblemLm = window.NSYSU.config.landmarkDefs.find(d => d.id === 'plaza');
     if (emblemLm) {
       const ex = emblemLm.x || 0, ez = emblemLm.z || 0;
-      const ey = terrain.getTerrainHeight(ex, ez) + 0.3;
-      const circle = new THREE.Mesh(
-        new THREE.CylinderGeometry(11.5, 12.2, 0.5, 24),
-        new THREE.MeshStandardMaterial({ color: 0xd9cbb8, roughness: 0.85 })
+      const ey = terrain.getTerrainHeight(ex, ez) + 0.25;
+
+      // Expansive red-brick plaza paving around Bodhi Circle (NSYSU signature!)
+      const brickPlaza = new THREE.Mesh(
+        new THREE.CylinderGeometry(28, 28.6, 0.24, 32),
+        new THREE.MeshStandardMaterial({ map: window.NSYSU.textures.getRedBrickPlazaTexture(), roughness: 0.9 })
       );
-      circle.position.set(ex, ey, ez);
+      brickPlaza.position.set(ex, ey - 0.04, ez);
+      brickPlaza.receiveShadow = true;
+      grp.add(brickPlaza);
+
+      const circle = new THREE.Mesh(
+        new THREE.CylinderGeometry(11.5, 12.2, 0.5, 28),
+        new THREE.MeshStandardMaterial({ color: 0xe3d7c6, roughness: 0.85 })
+      );
+      circle.position.set(ex, ey + 0.08, ez);
       grp.add(circle);
       const blueRing = new THREE.Mesh(
-        new THREE.CylinderGeometry(6.8, 6.8, 0.62, 24),
+        new THREE.CylinderGeometry(6.8, 6.8, 0.62, 28),
         new THREE.MeshStandardMaterial({ color: 0x16468c, roughness: 0.65 })
       );
-      blueRing.position.set(ex, ey + 0.1, ez);
+      blueRing.position.set(ex, ey + 0.16, ez);
       grp.add(blueRing);
       const star = new THREE.Mesh(
         new THREE.CylinderGeometry(2.6, 2.6, 0.72, 12),
         new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.45 })
       );
-      star.position.set(ex, ey + 0.15, ez);
+      star.position.set(ex, ey + 0.22, ez);
       grp.add(star);
+
+      // Iconic 「國立中山大學」 Red-Brick Campus Monument Wall (校碑) right on the plaza edge!
+      const monX = ex - 18, monZ = ez + 6;
+      const monY = terrain.getTerrainHeight(monX, monZ);
+      const monGrp = new THREE.Group();
+      const monBase = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.6, 8.6), new THREE.MeshStandardMaterial({ color: 0xd9cec0, roughness: 0.88 }));
+      monBase.position.y = 0.3;
+      monBase.receiveShadow = true;
+      monGrp.add(monBase);
+      const monWall = new THREE.Mesh(new THREE.BoxGeometry(0.95, 2.9, 7.6), new THREE.MeshStandardMaterial({ color: 0x993d2e, roughness: 0.86 }));
+      monWall.position.y = 2.05;
+      monWall.castShadow = true; monWall.receiveShadow = true;
+      monGrp.add(monWall);
+      const monCap = new THREE.Mesh(new THREE.BoxGeometry(1.25, 0.26, 8.1), new THREE.MeshStandardMaterial({ color: 0xe6ddd0, roughness: 0.8 }));
+      monCap.position.y = 3.55;
+      monGrp.add(monCap);
+      const signTex = window.NSYSU.textures.getBuildingSignTexture('國立中山大學', 'National Sun Yat-sen University');
+      const plaqueF = new THREE.Mesh(new THREE.PlaneGeometry(6.6, 1.8), new THREE.MeshBasicMaterial({ map: signTex }));
+      plaqueF.position.set(-0.50, 2.1, 0);
+      plaqueF.rotation.y = -Math.PI / 2;
+      monGrp.add(plaqueF);
+      const plaqueB = new THREE.Mesh(new THREE.PlaneGeometry(6.6, 1.8), new THREE.MeshBasicMaterial({ map: signTex }));
+      plaqueB.position.set(0.50, 2.1, 0);
+      plaqueB.rotation.y = Math.PI / 2;
+      monGrp.add(plaqueB);
+      // Warm flowerbed planter strip
+      const planter = new THREE.Mesh(new THREE.BoxGeometry(2.0, 0.45, 7.4), new THREE.MeshStandardMaterial({ color: 0x3b6e33, roughness: 0.95 }));
+      planter.position.set(0, 0.65, 0);
+      monGrp.add(planter);
+      monGrp.position.set(monX, monY, monZ);
+      monGrp.rotation.y = -0.18;
+      grp.add(monGrp);
+    }
+
+    // Parked campus scooter bays filled exclusively with SYM MMBCU (曼巴 158)!
+    if (window.NSYSU.mmbcu) {
+      const bays = [
+        { lmId: 'plaza', offX: -12, offZ: 14, count: 4, yaw: Math.PI * 0.42 },
+        { lmId: 'admin', offX: -16, offZ: 18, count: 5, yaw: Math.PI * 0.5 },
+        { lmId: 'activity', offX: -14, offZ: 10, count: 5, yaw: Math.PI * 0.5 },
+        { lmId: 'seawall', offX: 8, offZ: 0, count: 4, yaw: Math.PI * 0.48 },
+        { lmId: 'wuling', offX: -10, offZ: 12, count: 4, yaw: Math.PI * 0.4 }
+      ];
+      const cwIds = ['mambaGreen', 'mambaGreen', 'pearlWhite', 'obsidianBlack', 'steelBlue'];
+      let idx = 0;
+      for (const bay of bays) {
+        const lm = window.NSYSU.config.landmarkDefs.find(d => d.id === bay.lmId);
+        if (!lm) continue;
+        for (let k = 0; k < bay.count; k++) {
+          const sx = lm.x + bay.offX;
+          const sz = lm.z + bay.offZ + k * 2.1;
+          const sy = Math.max(0.4, terrain.getSurfaceHeight(sx, sz));
+          const m = window.NSYSU.mmbcu.createMMBCU({
+            colorway: cwIds[idx % cwIds.length],
+            lod: 'low',
+            plate: 'MB-' + (101 + idx)
+          });
+          m.group.position.set(sx, sy, sz);
+          m.group.rotation.y = bay.yaw;
+          grp.add(m.group);
+          idx++;
+        }
+      }
     }
 
     // Iconic Seawall Tetrapods (西子灣消波塊!) & Beach Umbrellas
@@ -601,36 +734,108 @@ window.NSYSU.buildings = (function () {
     scene.add(grp);
   }
 
+  // Minimal zero-dependency geometry merger for multi-frond palm crowns & multi-lobe banyans
+  function mergeGeos(geos) {
+    let totalVerts = 0;
+    const nonIndexed = geos.map(g => g.index ? g.toNonIndexed() : g.clone());
+    for (const g of nonIndexed) totalVerts += g.attributes.position.count;
+    const pos = new Float32Array(totalVerts * 3);
+    const norm = new Float32Array(totalVerts * 3);
+    let offset = 0;
+    for (const g of nonIndexed) {
+      if (!g.attributes.normal) g.computeVertexNormals();
+      pos.set(g.attributes.position.array, offset * 3);
+      norm.set(g.attributes.normal.array, offset * 3);
+      offset += g.attributes.position.count;
+    }
+    const merged = new THREE.BufferGeometry();
+    merged.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    merged.setAttribute('normal', new THREE.BufferAttribute(norm, 3));
+    return merged;
+  }
+
+  function makePalmCrownGeo() {
+    const parts = [];
+    const frondCount = 8;
+    for (let i = 0; i < frondCount; i++) {
+      const ang = (i / frondCount) * Math.PI * 2;
+      const g1 = new THREE.BoxGeometry(0.65, 0.12, 3.2);
+      g1.translate(0, 0, 1.5);
+      g1.rotateX(0.28 + (i % 2) * 0.18);
+      g1.rotateY(ang);
+      g1.translate(0, 8.9, 0);
+      parts.push(g1);
+      const g2 = new THREE.ConeGeometry(0.45, 2.2, 4);
+      g2.rotateX(Math.PI * 0.5 + 0.65);
+      g2.translate(0, -0.55, 3.4);
+      g2.rotateY(ang);
+      g2.translate(0, 8.9, 0);
+      parts.push(g2);
+    }
+    return mergeGeos(parts);
+  }
+
+  function makeBanyanCanopyGeo() {
+    const lobes = [
+      [0, 6.6, 0, 3.1, 2.0, 3.1],
+      [-2.1, 5.7, 1.1, 2.2, 1.5, 2.2],
+      [2.0, 5.9, -0.9, 2.3, 1.6, 2.1],
+      [0.6, 5.5, 2.0, 2.0, 1.4, 2.0],
+      [-0.8, 5.6, -2.1, 2.1, 1.5, 2.1]
+    ];
+    const parts = lobes.map(([x, y, z, sx, sy, sz]) => {
+      const g = new THREE.SphereGeometry(1, 9, 7);
+      g.scale(sx, sy, sz);
+      g.translate(x, y, z);
+      return g;
+    });
+    return mergeGeos(parts);
+  }
+
+  function makeForestClusterGeo() {
+    const lobes = [
+      [0, 3.8, 0, 4.1, 2.8, 4.1],
+      [2.6, 2.8, 1.6, 3.0, 2.1, 3.0],
+      [-2.5, 2.9, -1.4, 2.9, 2.2, 2.9]
+    ];
+    return mergeGeos(lobes.map(([x, y, z, sx, sy, sz]) => {
+      const g = new THREE.IcosahedronGeometry(1, 1);
+      g.scale(sx, sy, sz);
+      g.translate(x, y, z);
+      return g;
+    }));
+  }
+
   function buildVegetation(scene, data) {
     const terrain = window.NSYSU.terrain;
     const dem = data.dem;
     const dummy = new THREE.Object3D();
 
-    // 1. Palm trees near coastline & campus low elevation
+    // 1. Real arched multi-frond Coconut Palms along 西子灣 coastline & 蓮海路!
+    const plazaLm = window.NSYSU.config.landmarkDefs.find(d => d.id === 'plaza');
     const palmTrunks = [];
-    for (let i = 0; i < 650 && palmTrunks.length < 150; i++) {
+    for (let i = 0; i < 800 && palmTrunks.length < 165; i++) {
       const x = dem.xMin + Math.random() * (dem.xMax - dem.xMin);
       const z = dem.zMin + Math.random() * (dem.zMax - dem.zMin);
+      if (plazaLm && Math.hypot(x - plazaLm.x, z - plazaLm.z) < 20) continue;
       const y = terrain.getTerrainHeight(x, z);
       const dc = terrain.distToCoast(x, z);
-      if (y > 1.5 && y < 14 && dc < 140 && !isInsideAnyBuilding(x, z, 3) && !isNearRoad(x, z, 3.5)) {
-        palmTrunks.push({ x, y, z, s: 0.85 + Math.random() * 0.55, rot: Math.random() * 6.28 });
+      if (y > 1.2 && y < 14 && dc < 155 && !isInsideAnyBuilding(x, z, 3) && !isNearRoad(x, z, 3.5)) {
+        palmTrunks.push({ x, y, z, s: 0.85 + Math.random() * 0.5, rot: Math.random() * 6.28 });
       }
     }
     if (palmTrunks.length > 0) {
       palmCount = palmTrunks.length;
-      const tGeo = new THREE.CylinderGeometry(0.18, 0.34, 8.5, 6);
-      tGeo.translate(0, 4.25, 0);
-      const cGeo = new THREE.DodecahedronGeometry(2.6, 0);
-      cGeo.scale(1.25, 0.48, 1.25);
-      cGeo.translate(0, 8.7, 0);
-      const tMesh = new THREE.InstancedMesh(tGeo, new THREE.MeshStandardMaterial({ color: 0x7c6244, roughness: 0.95 }), palmCount);
-      const cMesh = new THREE.InstancedMesh(cGeo, new THREE.MeshStandardMaterial({ color: 0x3b7a3c, roughness: 0.8 }), palmCount);
+      const tGeo = new THREE.CylinderGeometry(0.16, 0.34, 8.9, 7);
+      tGeo.translate(0, 4.45, 0);
+      const cGeo = makePalmCrownGeo();
+      const tMesh = new THREE.InstancedMesh(tGeo, new THREE.MeshStandardMaterial({ color: 0x7d6245, roughness: 0.94 }), palmCount);
+      const cMesh = new THREE.InstancedMesh(cGeo, new THREE.MeshStandardMaterial({ color: 0x357434, roughness: 0.78 }), palmCount);
       tMesh.castShadow = true; cMesh.castShadow = true;
       for (let i = 0; i < palmCount; i++) {
         const p = palmTrunks[i];
         dummy.position.set(p.x, p.y, p.z);
-        dummy.rotation.set(0.06 * Math.sin(p.rot), p.rot, 0.06 * Math.cos(p.rot));
+        dummy.rotation.set(0.08 * Math.sin(p.rot), p.rot, 0.08 * Math.cos(p.rot));
         dummy.scale.setScalar(p.s);
         dummy.updateMatrix();
         tMesh.setMatrixAt(i, dummy.matrix);
@@ -641,27 +846,24 @@ window.NSYSU.buildings = (function () {
       scene.add(tMesh); scene.add(cMesh);
     }
 
-    // 2. Campus Banyan / Shade trees (low campus + plazas, keep spawn center clear)
-    const plazaLm = window.NSYSU.config.landmarkDefs.find(d => d.id === 'plaza');
+    // 2. Real multi-lobe Banyan / Bodhi Trees (榕樹/菩提樹) — keep spawn center completely clear!
     const banyans = [];
-    for (let i = 0; i < 900 && banyans.length < 210; i++) {
+    for (let i = 0; i < 950 && banyans.length < 210; i++) {
       const x = dem.xMin + Math.random() * (dem.xMax - dem.xMin);
       const z = dem.zMin + Math.random() * (dem.zMax - dem.zMin);
-      if (plazaLm && Math.hypot(x - plazaLm.x, z - plazaLm.z) < 28) continue;
+      if (plazaLm && Math.hypot(x - plazaLm.x, z - plazaLm.z) < 32) continue;
       const y = terrain.getTerrainHeight(x, z);
       if (y > 2.2 && y < 28 && !isInsideAnyBuilding(x, z, 3.8) && !isNearRoad(x, z, 3.8)) {
-        banyans.push({ x, y, z, s: 0.75 + Math.random() * 0.65, rot: Math.random() * 6.28 });
+        banyans.push({ x, y, z, s: 0.78 + Math.random() * 0.62, rot: Math.random() * 6.28 });
       }
     }
     if (banyans.length > 0) {
       banyanCount = banyans.length;
-      const tGeo = new THREE.CylinderGeometry(0.32, 0.52, 4.8, 6);
-      tGeo.translate(0, 2.4, 0);
-      const cGeo = new THREE.IcosahedronGeometry(3.8, 0);
-      cGeo.scale(1.15, 0.72, 1.15);
-      cGeo.translate(0, 6.2, 0);
-      const tMesh = new THREE.InstancedMesh(tGeo, new THREE.MeshStandardMaterial({ color: 0x5c4736, roughness: 0.96 }), banyanCount);
-      const cMesh = new THREE.InstancedMesh(cGeo, new THREE.MeshStandardMaterial({ color: 0x2e6433, roughness: 0.88 }), banyanCount);
+      const tGeo = new THREE.CylinderGeometry(0.32, 0.56, 4.9, 7);
+      tGeo.translate(0, 2.45, 0);
+      const cGeo = makeBanyanCanopyGeo();
+      const tMesh = new THREE.InstancedMesh(tGeo, new THREE.MeshStandardMaterial({ color: 0x5c4635, roughness: 0.96 }), banyanCount);
+      const cMesh = new THREE.InstancedMesh(cGeo, new THREE.MeshStandardMaterial({ color: 0x2b5f2b, roughness: 0.88 }), banyanCount);
       tMesh.castShadow = false; cMesh.castShadow = true;
       for (let i = 0; i < banyanCount; i++) {
         const p = banyans[i];
@@ -677,23 +879,21 @@ window.NSYSU.buildings = (function () {
       scene.add(tMesh); scene.add(cMesh);
     }
 
-    // 3. Dense Shoushan / Chaishan tropical forest canopy (y > 14m)
+    // 3. Lush Shoushan / Chaishan multi-lobe jungle canopy (rich varied deep greens!)
     const forest = [];
-    for (let i = 0; i < 4200 && forest.length < 1350; i++) {
+    for (let i = 0; i < 4000 && forest.length < 1100; i++) {
       const x = dem.xMin + Math.random() * (dem.xMax - dem.xMin);
       const z = dem.zMin + Math.random() * (dem.zMax - dem.zMin);
       const y = terrain.getTerrainHeight(x, z);
       if (y > 15 && !isInsideAnyBuilding(x, z, 3.0) && !isNearRoad(x, z, 3.2)) {
         const ti = terrain.getTunnelInfo(x, z);
         if (ti && ti.insideCorridor && y < ti.floorY + 12) continue;
-        forest.push({ x, y, z, s: 1.0 + Math.random() * 1.15, rot: Math.random() * 6.28 });
+        forest.push({ x, y, z, s: 0.95 + Math.random() * 1.1, rot: Math.random() * 6.28 });
       }
     }
     if (forest.length > 0) {
       forestCount = forest.length;
-      const cGeo = new THREE.DodecahedronGeometry(4.6, 0);
-      cGeo.scale(1.2, 0.82, 1.2);
-      cGeo.translate(0, 3.2, 0);
+      const cGeo = makeForestClusterGeo();
       const cMesh = new THREE.InstancedMesh(
         cGeo,
         new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.92 }),
@@ -708,7 +908,7 @@ window.NSYSU.buildings = (function () {
         dummy.updateMatrix();
         cMesh.setMatrixAt(i, dummy.matrix);
         const gVar = Math.random();
-        col.setRGB(0.14 + gVar * 0.08, 0.30 + gVar * 0.14, 0.12 + gVar * 0.06);
+        col.setRGB(0.11 + gVar * 0.08, 0.25 + gVar * 0.13, 0.09 + gVar * 0.05);
         cMesh.setColorAt(i, col);
       }
       cMesh.instanceMatrix.needsUpdate = true;

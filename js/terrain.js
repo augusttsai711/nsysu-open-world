@@ -230,23 +230,22 @@ window.NSYSU.terrain = (function () {
 
       if (y < -0.2) {
         // Underwater sandy seabed
-        c.setRGB(0.18, 0.29, 0.34);
-      } else if (y < 4.5 && dc < 65 && x < -10) {
-        // Sizihwan golden beach sand
-        c.setRGB(0.82 + noise * 0.04, 0.72 + noise * 0.04, 0.54 + noise * 0.03);
+        c.setRGB(0.14, 0.25, 0.30);
+      } else if (y < 4.5 && dc < 70 && x < -10) {
+        // Warm golden Sizihwan beach sand
+        c.setRGB(0.84 + noise * 0.05, 0.70 + noise * 0.04, 0.48 + noise * 0.03);
       } else if (ny < 0.74 && y > 10) {
-        // Limestone / coral cliff of Shoushan (壽山珊瑚礁岩)
-        c.setRGB(0.46 + noise * 0.05, 0.44 + noise * 0.05, 0.39 + noise * 0.04);
+        // Shoushan limestone / coral reef cliff (壽山珊瑚礁岩)
+        c.setRGB(0.42 + noise * 0.06, 0.38 + noise * 0.05, 0.31 + noise * 0.04);
       } else if (y < 14) {
-        // Flat campus lawn / warm urban ground
-        const campusGreen = 0.42 + (noise * 0.06);
-        c.setRGB(0.32 + noise * 0.04, campusGreen, 0.26 + noise * 0.03);
+        // Warm sunlit subtropical campus lawn & earth (no flat mint-green plastic!)
+        c.setRGB(0.27 + noise * 0.05, 0.37 + noise * 0.05, 0.17 + noise * 0.03);
       } else {
-        // Lush tropical Shoushan/Chaishan hillside forest floor
+        // Lush deep tropical jungle hillside on Shoushan/Chaishan
         const altMix = Math.min(1, (y - 14) / 110);
-        const r = 0.17 + altMix * 0.06 + noise * 0.03;
-        const g = 0.34 - altMix * 0.05 + noise * 0.04;
-        const b = 0.15 + altMix * 0.03 + noise * 0.02;
+        const r = 0.13 + altMix * 0.05 + noise * 0.03;
+        const g = 0.29 - altMix * 0.05 + noise * 0.04;
+        const b = 0.11 + altMix * 0.02 + noise * 0.02;
         c.setRGB(r, g, b);
       }
       colors[i * 3] = Math.max(0, Math.min(1, c.r));
@@ -257,7 +256,8 @@ window.NSYSU.terrain = (function () {
     geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
     const mat = new THREE.MeshStandardMaterial({
       vertexColors: true,
-      roughness: 0.94,
+      map: window.NSYSU.textures.getTerrainDetailTexture(),
+      roughness: 0.95,
       metalness: 0.02
     });
     terrainMesh = new THREE.Mesh(geo, mat);

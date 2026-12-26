@@ -124,35 +124,25 @@ window.NSYSU.entities = (function () {
   }
 
   function spawnStudents() {
-    const colors = [0x3b82f6, 0xef4444, 0x10b981, 0xf59e0b, 0x8b5cf6, 0xffffff];
+    const colors = ['#2b6cb0', '#c53030', '#2f855a', '#d69e2e', '#6b46c1', '#e2e8f0'];
     const centerIds = ['admin', 'plaza', 'library', 'activity', 'track', 'beach', 'seawall'];
     const terrain = window.NSYSU.terrain;
-    for (let i = 0; i < 32; i++) {
+    for (let i = 0; i < 24; i++) {
       const lm = window.NSYSU.config.landmarkDefs.find(d => d.id === centerIds[i % centerIds.length]);
       if (!lm) continue;
-      const g = new THREE.Group();
-      const shirt = new THREE.Mesh(
-        new THREE.BoxGeometry(0.44, 0.72, 0.28),
-        new THREE.MeshStandardMaterial({ color: colors[i % colors.length], roughness: 0.75 })
-      );
-      shirt.position.y = 1.05;
-      shirt.castShadow = true;
-      g.add(shirt);
-      const head = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.32, 0.32), new THREE.MeshStandardMaterial({ color: 0xebc09e }));
-      head.position.y = 1.62;
-      g.add(head);
-      const legs = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.68, 0.24), new THREE.MeshStandardMaterial({ color: 0x2c3440 }));
-      legs.position.y = 0.34;
-      g.add(legs);
+      const parts = window.NSYSU.character
+        ? window.NSYSU.character.createCharacter({ shirtColor: colors[i % colors.length] })
+        : null;
+      const g = parts ? parts.group : new THREE.Group();
       const ang = Math.random() * Math.PI * 2;
-      const r = 8 + Math.random() * 34;
+      const r = 10 + Math.random() * 34;
       const x = lm.x + Math.cos(ang) * r;
       const z = lm.z + Math.sin(ang) * r;
       const y = Math.max(0.5, terrain.getSurfaceHeight(x, z));
       g.position.set(x, y, z);
       grp.add(g);
       students.push({
-        mesh: g, x, z, baseX: lm.x, baseZ: lm.z,
+        mesh: g, parts, x, z, baseX: lm.x, baseZ: lm.z,
         ang: Math.random() * 6.28, rad: 10 + Math.random() * 28,
         speed: 0.08 + Math.random() * 0.14
       });
@@ -330,6 +320,9 @@ window.NSYSU.entities = (function () {
       const sy = Math.max(0.4, terrain.getSurfaceHeight(s.x, s.z));
       s.mesh.position.set(s.x, sy, s.z);
       s.mesh.rotation.y = -s.ang;
+      if (s.parts && window.NSYSU.character) {
+        window.NSYSU.character.animate(s.parts, { mode: 'walk', speed: s.speed * s.rad * 0.85, onGround: true, dt });
+      }
     }
 
     // Update harbor ships cruising offshore Taiwan Strait / Kaohsiung Port

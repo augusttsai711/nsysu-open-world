@@ -87,29 +87,18 @@ window.NSYSU.mp = (function () {
 
   function createPeerAvatar(name, colHex, mode) {
     const g = new THREE.Group();
-    const shirtMat = new THREE.MeshStandardMaterial({ color: colHex || '#3b82f6', roughness: 0.7 });
-    const skinMat = new THREE.MeshStandardMaterial({ color: 0xf0c29e, roughness: 0.7 });
-    const pantsMat = new THREE.MeshStandardMaterial({ color: 0x2a3340, roughness: 0.85 });
 
-    const body = new THREE.Group();
-    const head = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.42, 0.42), skinMat);
-    head.position.y = 1.62;
-    body.add(head);
-    const hair = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.16, 0.45), new THREE.MeshStandardMaterial({ color: 0x1e1916 }));
-    hair.position.y = 1.80;
-    body.add(hair);
-    const torso = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.62, 0.28), shirtMat);
-    torso.position.y = 1.12;
-    torso.castShadow = true;
-    body.add(torso);
-    const legs = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.68, 0.22), pantsMat);
-    legs.position.y = 0.46;
-    body.add(legs);
-    g.add(body);
+    // Refined articulated student peer
+    const charParts = window.NSYSU.character.createCharacter({ shirtColor: colHex || '#3b82f6' });
+    g.add(charParts.group);
 
-    // Compact vehicle indicators synced to peer mode
-    const sc = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.48, 1.75), new THREE.MeshStandardMaterial({ color: colHex || '#e84a3c', roughness: 0.35 }));
-    sc.position.y = 0.45;
+    // Every scooter in the entire world is a SYM MMBCU (曼巴 158)!
+    const mmbcu = window.NSYSU.mmbcu.createMMBCU({
+      colorway: Math.random() > 0.45 ? 'mambaGreen' : (Math.random() > 0.5 ? 'pearlWhite' : 'obsidianBlack'),
+      lod: 'low',
+      plate: 'MB-888'
+    });
+    const sc = mmbcu.group;
     sc.visible = false;
     g.add(sc);
 
@@ -136,7 +125,7 @@ window.NSYSU.mp = (function () {
     sprite.position.y = 2.8;
     g.add(sprite);
 
-    return { grp: g, body, sc, ky, gl, bk, sprite, labelTex };
+    return { grp: g, body: charParts.group, charParts, mmbcu, sc, ky, gl, bk, sprite, labelTex };
   }
 
   function updatePeerLabel(peer, name, mode, colHex, bubble) {
@@ -154,8 +143,11 @@ window.NSYSU.mp = (function () {
     peer.ky.visible = (mode === 'kayak');
     peer.gl.visible = (mode === 'glider');
     peer.bk.visible = (mode === 'bike');
-    peer.body.position.y = (mode === 'scooter' || mode === 'bike') ? 0.34 : (mode === 'kayak' ? -0.4 : 0);
+    peer.body.position.y = (mode === 'scooter') ? 0.20 : ((mode === 'bike') ? 0.28 : (mode === 'kayak' ? -0.4 : 0));
     peer.grp.visible = (mode !== 'drone');
+    if (peer.charParts) {
+      window.NSYSU.character.animate(peer.charParts, { mode, speed: mode === 'scooter' ? 12 : 4, onGround: true, dt: 0.016 });
+    }
   }
 
   // Spawn 5 lively .io campus bots so the world & leaderboard always feel alive
@@ -460,6 +452,14 @@ window.NSYSU.mp = (function () {
       b.x = p.x; b.y = y; b.z = p.z;
       b.grp.position.set(p.x, y, p.z);
       b.grp.rotation.y = yaw;
+      if (b.charParts) {
+        window.NSYSU.character.animate(b.charParts, { mode: b.mode, speed: b.mode === 'scooter' ? 14 : 4, onGround: true, dt });
+      }
+      if (b.mmbcu && b.mode === 'scooter') {
+        const sp = -14 * dt / 0.24;
+        b.mmbcu.wheelF.rotation.x += sp;
+        b.mmbcu.wheelR.rotation.x += sp;
+      }
 
       // Occasional playful bot chat bubble near the player
       if (b.bubbleTimer > 0) {

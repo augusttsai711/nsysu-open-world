@@ -23,14 +23,14 @@ window.NSYSU.player = (function () {
   };
 
   let avatarGrp = null;
-  let studentMesh = null;
+  let charParts = null;
+  let mmbcuParts = null;
+  let mmbcuColorIdx = 0;
   let scooterMesh = null;
   let scooterLight = null;
   let bikeMesh = null;
   let kayakMesh = null;
   let gliderMesh = null;
-  let limbL = null, limbR = null;
-  let localShirtMat = null;
 
   const keys = {};
   let pointerLocked = false;
@@ -41,73 +41,23 @@ window.NSYSU.player = (function () {
   function buildAvatar(scene) {
     avatarGrp = new THREE.Group();
 
-    // Stylized NSYSU student with backpack
-    studentMesh = new THREE.Group();
-    const skinMat = new THREE.MeshStandardMaterial({ color: 0xf0c29e, roughness: 0.7 });
-    const shirtMat = new THREE.MeshStandardMaterial({ color: 0x2663a8, roughness: 0.75 }); // NSYSU ocean blue tee
-    localShirtMat = shirtMat;
-    const pantsMat = new THREE.MeshStandardMaterial({ color: 0x2d3540, roughness: 0.85 });
-    const bagMat = new THREE.MeshStandardMaterial({ color: 0xe6843c, roughness: 0.8 });
+    // Refined articulated collegiate student avatar with auto-helmet
+    charParts = window.NSYSU.character.createCharacter({ shirtColor: '#2663a8' });
+    avatarGrp.add(charParts.group);
 
-    const head = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.42, 0.42), skinMat);
-    head.position.y = 1.62;
-    head.castShadow = true;
-    studentMesh.add(head);
-
-    const hair = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.16, 0.45), new THREE.MeshStandardMaterial({ color: 0x1e1916 }));
-    hair.position.y = 1.80;
-    studentMesh.add(hair);
-
-    const torso = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.62, 0.28), shirtMat);
-    torso.position.y = 1.12;
-    torso.castShadow = true;
-    studentMesh.add(torso);
-
-    const bag = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.46, 0.2), bagMat);
-    bag.position.set(0, 1.12, 0.22);
-    bag.castShadow = true;
-    studentMesh.add(bag);
-
-    limbL = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.68, 0.2), pantsMat);
-    limbL.position.set(-0.14, 0.46, 0);
-    limbL.castShadow = true;
-    studentMesh.add(limbL);
-
-    limbR = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.68, 0.2), pantsMat);
-    limbR.position.set(0.14, 0.46, 0);
-    limbR.castShadow = true;
-    studentMesh.add(limbR);
-    avatarGrp.add(studentMesh);
-
-    // Classic Taiwanese Scooter
-    scooterMesh = new THREE.Group();
-    const scBody = new THREE.Mesh(new THREE.BoxGeometry(0.66, 0.55, 1.85), new THREE.MeshStandardMaterial({ color: 0xe84a3c, roughness: 0.35, metalness: 0.3 }));
-    scBody.position.y = 0.52;
-    scBody.castShadow = true;
-    scooterMesh.add(scBody);
-    const scFront = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.72, 0.36), new THREE.MeshStandardMaterial({ color: 0xe84a3c, roughness: 0.35 }));
-    scFront.position.set(0, 0.88, -0.72);
-    scFront.rotation.x = 0.16;
-    scooterMesh.add(scFront);
-    const scBar = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.82, 8), new THREE.MeshStandardMaterial({ color: 0x22262b }));
-    scBar.rotation.z = Math.PI / 2;
-    scBar.position.set(0, 1.24, -0.68);
-    scooterMesh.add(scBar);
-    const wheelGeo = new THREE.CylinderGeometry(0.26, 0.26, 0.16, 12);
-    wheelGeo.rotateZ(Math.PI / 2);
-    const wheelMat = new THREE.MeshStandardMaterial({ color: 0x1a1d20, roughness: 0.9 });
-    const wF = new THREE.Mesh(wheelGeo, wheelMat); wF.position.set(0, 0.26, -0.7); scooterMesh.add(wF);
-    const wR = new THREE.Mesh(wheelGeo, wheelMat); wR.position.set(0, 0.26, 0.7); scooterMesh.add(wR);
-    const hlBulb = new THREE.Mesh(new THREE.SphereGeometry(0.11, 8, 8), new THREE.MeshBasicMaterial({ color: 0xfff3c4 }));
-    hlBulb.position.set(0, 1.05, -0.92);
-    scooterMesh.add(hlBulb);
-    scooterLight = new THREE.SpotLight(0xffe9b5, 0, 55, Math.PI / 5, 0.45, 1.2);
-    scooterLight.position.set(0, 1.1, -0.95);
-    scooterLight.target.position.set(0, 0.2, -16);
-    scooterMesh.add(scooterLight);
-    scooterMesh.add(scooterLight.target);
+    // Authentic SYM MMBCU (曼巴 158) GT Sport-Tourer Scooter!
+    mmbcuParts = window.NSYSU.mmbcu.createMMBCU({
+      colorway: 'mambaGreen',
+      lod: 'high',
+      withLight: true,
+      plate: 'NSU-158'
+    });
+    scooterMesh = mmbcuParts.group;
+    scooterLight = mmbcuParts.headlight;
     scooterMesh.visible = false;
     avatarGrp.add(scooterMesh);
+
+    const wheelMat = new THREE.MeshStandardMaterial({ color: 0x1a1d20, roughness: 0.9 });
 
     // YouBike style Campus Bicycle
     bikeMesh = new THREE.Group();
@@ -209,6 +159,8 @@ window.NSYSU.player = (function () {
         } else {
           document.body.classList.toggle('hud-hidden');
         }
+      } else if (e.code === 'KeyG') {
+        cycleMmbcuColor();
       } else if (e.code === 'KeyF') {
         if (window.NSYSU.entities) window.NSYSU.entities.shooMonkeys(state.x, state.z);
       } else if (e.code === 'KeyQ') {
@@ -341,23 +293,30 @@ window.NSYSU.player = (function () {
     if (window.NSYSU.ui) window.NSYSU.ui.syncModeButtons(newMode);
   }
 
+  function cycleMmbcuColor() {
+    if (!mmbcuParts || !window.NSYSU.mmbcu) return;
+    mmbcuColorIdx = (mmbcuColorIdx + 1) % window.NSYSU.mmbcu.COLORWAYS.length;
+    const cw = window.NSYSU.mmbcu.applyColorway(mmbcuParts, window.NSYSU.mmbcu.COLORWAYS[mmbcuColorIdx].id);
+    window.NSYSU.ui.toast(`🐍 曼巴 MMBCU 車色已切換：${cw.name}`);
+  }
+
   function updateVehicleMeshes() {
-    if (!avatarGrp) return;
+    if (!avatarGrp || !charParts) return;
     scooterMesh.visible = (state.mode === 'scooter');
     bikeMesh.visible = (state.mode === 'bike');
     kayakMesh.visible = (state.mode === 'kayak');
     gliderMesh.visible = (state.mode === 'glider');
-    studentMesh.visible = !state.firstPerson && state.mode !== 'drone' && state.mode !== 'bus';
+    charParts.group.visible = !state.firstPerson && state.mode !== 'drone' && state.mode !== 'bus';
     if (state.mode === 'scooter') {
-      studentMesh.position.set(0, 0.32, 0.22);
+      charParts.group.position.set(0, 0.25, 0.12);
     } else if (state.mode === 'bike') {
-      studentMesh.position.set(0, 0.36, 0.14);
+      charParts.group.position.set(0, 0.28, 0.14);
     } else if (state.mode === 'kayak') {
-      studentMesh.position.set(0, -0.45, 0);
+      charParts.group.position.set(0, -0.45, 0);
     } else if (state.mode === 'glider') {
-      studentMesh.position.set(0, 0.15, 0);
+      charParts.group.position.set(0, 0.15, 0);
     } else {
-      studentMesh.position.set(0, 0, 0);
+      charParts.group.position.set(0, 0, 0);
     }
   }
 
@@ -571,17 +530,27 @@ window.NSYSU.player = (function () {
     state.x = Math.max(-1350, Math.min(720, state.x));
     state.z = Math.max(-1350, Math.min(1150, state.z));
 
-    // Animate avatar limbs & scooter lean
+    // Animate articulated student avatar + SYM MMBCU 曼巴 wheels, steering & brake fang taillights!
     avatarGrp.position.set(state.x, state.y, state.z);
     avatarGrp.rotation.y = state.yaw;
-    if (state.mode === 'walk' && state.speed > 0.6 && state.onGround) {
-      walkAnim += dt * state.speed * 1.9;
-      limbL.rotation.x = Math.sin(walkAnim) * 0.55;
-      limbR.rotation.x = -Math.sin(walkAnim) * 0.55;
-    } else if (state.mode === 'scooter' || state.mode === 'bike') {
-      limbL.rotation.x = 0.55; limbR.rotation.x = 0.55;
-    } else {
-      limbL.rotation.x = 0; limbR.rotation.x = 0;
+    if (charParts && window.NSYSU.character) {
+      window.NSYSU.character.animate(charParts, {
+        mode: state.mode,
+        speed: state.speed,
+        onGround: state.onGround,
+        inWater: state.inWater,
+        steer: rIn,
+        dt
+      });
+    }
+    if (mmbcuParts && state.mode === 'scooter') {
+      const spin = -state.speed * dt / 0.24;
+      mmbcuParts.wheelF.rotation.x += spin;
+      mmbcuParts.wheelR.rotation.x += spin;
+      mmbcuParts.steerGrp.rotation.y = THREE.MathUtils.lerp(mmbcuParts.steerGrp.rotation.y, -rIn * 0.22, dt * 10);
+      // Brighten separated viper-fang LED taillights while braking!
+      const braking = fIn < 0;
+      mmbcuParts.tailMat.emissiveIntensity = braking ? 3.2 : 1.3;
     }
 
     if (state.mode === 'scooter' || state.mode === 'bike') {
@@ -631,17 +600,22 @@ window.NSYSU.player = (function () {
   function init(scene, canvas) {
     buildAvatar(scene);
     bindInput(canvas);
-    // Spawn on wide open 菩提樹廣場 / 國徽圓環 facing west toward 西子灣 ocean & 行政大樓!
+    // Iconic NSYSU opening frame: standing on the red-brick Bodhi Plaza facing the
+    // 「國立中山大學」校碑, parked SYM MMBCU 曼巴 scooters, red-brick campus & sunset bay!
     const plaza = window.NSYSU.config.landmarkDefs.find(d => d.id === 'plaza');
-    const sx = plaza ? plaza.x - 16 : -10;
-    const sz = plaza ? plaza.z + 16 : 0;
-    state.camPitch = 0.16;
-    state.camDist = 11.5;
-    teleport(sx, sz, undefined, Math.PI * 0.56);
+    const sx = plaza ? plaza.x - 24 : -18;
+    const sz = plaza ? plaza.z + 9 : 9;
+    state.camPitch = 0.09;
+    state.camDist = 6.8;
+    // Facing slightly east-northeast (+X, -Z) so the camera frames the red-brick monument,
+    // Emblem Circle, red-brick 行政大樓 & towering 圖資大樓!
+    teleport(sx, sz, undefined, -Math.PI * 0.44);
   }
 
   function setShirtColor(hex) {
-    if (localShirtMat && hex) localShirtMat.color.set(hex);
+    if (charParts && window.NSYSU.character) {
+      window.NSYSU.character.setShirtColor(charParts, hex);
+    }
   }
 
   return {
@@ -650,6 +624,7 @@ window.NSYSU.player = (function () {
     setMode,
     teleport,
     setShirtColor,
+    cycleMmbcuColor,
     getState: () => state,
     isOnRooftop: () => !!state.onRooftop
   };
