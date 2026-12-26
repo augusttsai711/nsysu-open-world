@@ -258,6 +258,18 @@ window.NSYSU.config = {
       desc: '矗立在哨船頭山丘上的維多利亞紅磚古蹟，可俯瞰高雄港第一港口大船入港與西子灣壯闊海景。'
     },
     {
+      id: 'rb_activity',
+      name: '活動中心圓環',
+      en: 'Activity Center Roundabout',
+      category: '校門/交通',
+      icon: '🔄',
+      match: null,
+      offset: [0, 0],
+      radius: 26,
+      lat: 22.62812, lon: 120.26438,
+      desc: '蓮海路與學生活動中心旁的單車道標線圓環，逆時針禮讓環內來車，騎著曼巴過彎超有感覺！'
+    },
+    {
       id: 'shoushan_peak',
       name: '柴山秘境觀海高點',
       en: 'Shoushan Ridge Overlook',

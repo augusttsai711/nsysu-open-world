@@ -214,7 +214,7 @@ window.NSYSU.character = (function () {
     // Articulated legs (hip -> thigh -> knee -> shin -> sneakers with white sole)
     function makeLeg(side) {
       const hip = new THREE.Group();
-      hip.position.set(side * 0.10, 0.86, 0);
+      hip.position.set(side * 0.10, 0.875, 0);
       const thigh = new THREE.Mesh(new THREE.CylinderGeometry(0.072, 0.062, 0.39, 10), pantsMat);
       thigh.position.y = -0.20;
       thigh.castShadow = true;
@@ -279,11 +279,11 @@ window.NSYSU.character = (function () {
       parts.armL.elbow.rotation.set(0.38, 0, 0);
       parts.armR.shoulder.rotation.set(0.95, -0.08, 0.18);
       parts.armR.elbow.rotation.set(0.38, 0, 0);
-      // Legs seated naturally on flat snake-belly footboard with clean fairing clearance
-      parts.legL.hip.rotation.set(1.16, 0, -0.20);
-      parts.legL.knee.rotation.set(-1.35, 0, 0);
-      parts.legR.hip.rotation.set(1.16, 0, 0.20);
-      parts.legR.knee.rotation.set(-1.35, 0, 0);
+      // Legs seated cleanly above footboard with generous fairing clearance (zero leg clipping!)
+      parts.legL.hip.rotation.set(1.08, 0, -0.18);
+      parts.legL.knee.rotation.set(-1.22, 0, 0);
+      parts.legR.hip.rotation.set(1.08, 0, 0.18);
+      parts.legR.knee.rotation.set(-1.22, 0, 0);
       parts.headGrp.rotation.y = steer * 0.25;
     } else if (mode === 'bike') {
       parts.bodyPivot.rotation.x = -0.26;

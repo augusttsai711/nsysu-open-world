@@ -281,6 +281,25 @@ window.NSYSU.ui = (function () {
       }
     }
 
+    // Draw 3 real NSYSU Roundabouts on minimap & full-screen map!
+    if (window.NSYSU.roads && window.NSYSU.roads.getRoundabouts) {
+      for (const rb of window.NSYSU.roads.getRoundabouts()) {
+        const rp = worldToCanvas(rb.x, rb.z, w, h);
+        const rPx = showLabels ? 7.5 : 3.8;
+        ctx.beginPath();
+        ctx.arc(rp.cx, rp.cy, rPx, 0, Math.PI * 2);
+        ctx.fillStyle = '#3d4552';
+        ctx.fill();
+        ctx.strokeStyle = '#f6e6b8';
+        ctx.lineWidth = showLabels ? 1.8 : 1.0;
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.arc(rp.cx, rp.cy, rPx * 0.42, 0, Math.PI * 2);
+        ctx.fillStyle = '#3a8744';
+        ctx.fill();
+      }
+    }
+
     // Buildings
     ctx.fillStyle = 'rgba(235, 210, 178, 0.8)';
     for (const b of (worldData.buildings || [])) {
@@ -385,13 +404,13 @@ window.NSYSU.ui = (function () {
   }
 
   function fastTravel(lm) {
-    let tx = lm.x, tz = lm.z, yaw = Math.PI * 0.45;
+    let tx = lm.x, tz = lm.z, yaw = Math.PI * 0.45, optY = undefined;
     if (lm.id === 'tunnel') {
       const tm = window.NSYSU.terrain.getTunnelMeta();
       if (tm && tm.pts.length >= 2) {
-        // Place right outside the west campus portal looking cleanly INTO the glowing arch!
+        // Place squarely on the west campus asphalt approach lane looking straight into the glowing arch!
         tx = tm.pts[0][0] - 18;
-        tz = tm.pts[0][1] - 5;
+        tz = tm.pts[0][1] - 0.5;
         const dx = tm.pts[tm.pts.length - 1][0] - tx;
         const dz = tm.pts[tm.pts.length - 1][1] - tz;
         yaw = Math.atan2(-dx, -dz);
@@ -408,8 +427,18 @@ window.NSYSU.ui = (function () {
       tx = lm.x - 36; tz = lm.z; yaw = Math.PI * 0.5;
     } else if (lm.id === 'liberal_arts') {
       tx = lm.x - 8; tz = lm.z + 12; yaw = Math.PI * 0.45;
+    } else if (lm.id === 'rb_activity') {
+      const rb = window.NSYSU.roads && window.NSYSU.roads.getRoundabouts().find(r => r.id === 'rb_activity');
+      if (rb) {
+        tx = rb.x;
+        tz = rb.z + rb.innerR + 4.0;
+        optY = rb.deckY;
+        yaw = 0;
+      } else {
+        tx = -115; tz = -170; yaw = 0;
+      }
     }
-    window.NSYSU.player.teleport(tx, tz, undefined, yaw);
+    window.NSYSU.player.teleport(tx, tz, optY, yaw);
     const modal = document.getElementById('map-modal');
     if (modal) modal.classList.remove('open');
     toast(`${lm.icon} 已快速傳送至「${lm.name}」`);

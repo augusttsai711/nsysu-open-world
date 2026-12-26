@@ -35,8 +35,11 @@ window.NSYSU.game = (function () {
 
     timeOfDay = window.NSYSU.config.defaultTimeOfDay;
 
-    // Build real-world subsystems
-    window.NSYSU.terrain.init(scene, data);
+    // Build real-world subsystems (two-stage terrain/roadbed grading!)
+    window.NSYSU.terrain.initData(data);
+    if (window.NSYSU.roads) window.NSYSU.roads.prepare(data, window.NSYSU.terrain);
+    window.NSYSU.terrain.buildScene(scene);
+    if (window.NSYSU.roads) window.NSYSU.roads.build(scene, window.NSYSU.terrain);
     window.NSYSU.buildings.init(scene, data);
     window.NSYSU.player.init(scene, canvas);
     window.NSYSU.entities.init(scene);
@@ -68,6 +71,7 @@ window.NSYSU.game = (function () {
     const pState = window.NSYSU.player.getState();
     envState = window.NSYSU.terrain.updateEnvironment(timeOfDay, dt, pState, scene);
     window.NSYSU.buildings.updateNightLights(envState.isNight, envState.sunsetFactor);
+    if (window.NSYSU.roads) window.NSYSU.roads.updateNightLights(envState.isNight, envState.sunsetFactor);
     window.NSYSU.player.update(dt, camera, envState.isNight);
     window.NSYSU.entities.update(dt, pState);
     const nearestLm = window.NSYSU.gameplay.update(dt, pState);

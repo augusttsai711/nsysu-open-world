@@ -308,7 +308,7 @@ window.NSYSU.player = (function () {
     gliderMesh.visible = (state.mode === 'glider');
     charParts.group.visible = !state.firstPerson && state.mode !== 'drone' && state.mode !== 'bus';
     if (state.mode === 'scooter') {
-      charParts.group.position.set(0, 0.25, 0.12);
+      charParts.group.position.set(0, 0.28, 0.16);
     } else if (state.mode === 'bike') {
       charParts.group.position.set(0, 0.28, 0.14);
     } else if (state.mode === 'kayak') {
@@ -576,17 +576,36 @@ window.NSYSU.player = (function () {
     }
     const dist = state.mode === 'glider' ? Math.max(12, state.camDist) : (state.mode === 'bus' ? 15 : state.camDist);
     const cosP = Math.cos(state.camPitch);
-    const cx = state.x + Math.sin(state.camYaw) * cosP * dist;
-    const cz = state.z + Math.cos(state.camYaw) * cosP * dist;
-    let cy = targetY + Math.sin(state.camPitch) * dist + 1.2;
-    const minTerrain = window.NSYSU.terrain.getSurfaceHeight(cx, cz, cy) + 0.9;
+    const dirX = Math.sin(state.camYaw) * cosP;
+    const dirZ = Math.cos(state.camYaw) * cosP;
+    const dirY = Math.sin(state.camPitch);
+
+    // Camera wall anti-clipping: march 7 samples along the spring arm so camera never clips inside buildings!
+    let safeDist = dist;
+    if (!state.insideTunnel && window.NSYSU.buildings) {
+      for (let step = 1; step <= 7; step++) {
+        const testD = (dist * step) / 7;
+        const tx = state.x + dirX * testD;
+        const tz = state.z + dirZ * testD;
+        const ty = targetY + dirY * testD + 0.8;
+        if (window.NSYSU.buildings.isPointInsideSolidBuilding(tx, tz, ty, 0.5)) {
+          safeDist = Math.max(2.1, testD - 0.8);
+          break;
+        }
+      }
+    }
+
+    const cx = state.x + dirX * safeDist;
+    const cz = state.z + dirZ * safeDist;
+    let cy = targetY + dirY * safeDist + 1.1;
+    const minTerrain = window.NSYSU.terrain.getSurfaceHeight(cx, cz, cy) + 0.85;
     if (cy < minTerrain && !state.insideTunnel) cy = minTerrain;
     // Keep camera tighter inside the tunnel so it never clips outside mountain roof
     if (state.insideTunnel) {
       const ti = window.NSYSU.terrain.getTunnelInfo(cx, cz);
       if (ti) cy = Math.min(cy, ti.floorY + 4.8);
     }
-    camera.position.lerp(new THREE.Vector3(cx, cy, cz), Math.min(1, dt * 12));
+    camera.position.lerp(new THREE.Vector3(cx, cy, cz), Math.min(1, dt * 14));
     camera.lookAt(state.x, targetY, state.z);
   }
 

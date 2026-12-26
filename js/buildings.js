@@ -2,14 +2,40 @@
 window.NSYSU = window.NSYSU || {};
 
 window.NSYSU.buildings = (function () {
-  const colliders = [];       // { id, name, poly, minX, maxX, minZ, maxZ, baseY, topY }
-  const grid = new Map();     // Spatial hash 40m cells
+  const colliders = [];       // Building polygon colliders
+  const propGrid = new Map();   // Spatial hash 40m cells for solid circle & OBB prop colliders
+  const grid = new Map();       // Spatial hash 40m cells for buildings
   const CELL = 40;
-  let roadSegs = [];          // Cached for vegetation avoidance
-  let streetLampBulbMat = null;
   let palmCount = 0, banyanCount = 0, forestCount = 0;
 
   function gridKey(cx, cz) { return cx + ',' + cz; }
+
+  function addPropToGrid(p, minX, maxX, minZ, maxZ) {
+    const cx0 = Math.floor(minX / CELL);
+    const cx1 = Math.floor(maxX / CELL);
+    const cz0 = Math.floor(minZ / CELL);
+    const cz1 = Math.floor(maxZ / CELL);
+    for (let cx = cx0; cx <= cx1; cx++) {
+      for (let cz = cz0; cz <= cz1; cz++) {
+        const k = gridKey(cx, cz);
+        let arr = propGrid.get(k);
+        if (!arr) { arr = []; propGrid.set(k, arr); }
+        arr.push(p);
+      }
+    }
+  }
+
+  function addCircleCollider(x, z, r, topY = 999) {
+    const p = { kind: 'circle', x, z, r, topY };
+    addPropToGrid(p, x - r, x + r, z - r, z + r);
+  }
+
+  function addBoxCollider(cx, cz, halfW, halfD, yaw = 0, topY = 999) {
+    const cos = Math.cos(yaw), sin = Math.sin(yaw);
+    const ext = Math.hypot(halfW, halfD);
+    const p = { kind: 'obb', cx, cz, halfW, halfD, cos, sin, topY };
+    addPropToGrid(p, cx - ext, cx + ext, cz - ext, cz + ext);
+  }
 
   function addColliderToGrid(col) {
     const cx0 = Math.floor(col.minX / CELL);
@@ -76,57 +102,137 @@ window.NSYSU.buildings = (function () {
     return bestCol ? { y: bestY, col: bestCol } : null;
   }
 
-  // Push a moving circle (x, z, radius) outside solid building footprints below rooftop level
+  // Camera ray anti-clipping helper: checks whether a 3D point sits inside any building below its roof
+  function isPointInsideSolidBuilding(x, z, y, pad = 0.45) {
+    const near = queryNearbyColliders(x, z, pad);
+    for (const c of near) {
+      if (y >= c.topY - 0.35 || y < c.baseY) continue;
+      if (x < c.minX - pad || x > c.maxX + pad || z < c.minZ - pad || z > c.maxZ + pad) continue;
+      if (pointInPoly(x, z, c.poly)) return true;
+    }
+    return false;
+  }
+
+  // 2-pass anti-clipping collision solver: buildings + OBB monuments/booths + circle islands/MMBCUs/trees/bus!
   function resolveBuildingCollision(x, z, y, radius) {
-    const near = queryNearbyColliders(x, z, radius + 0.5);
     let nx = x, nz = z;
     let hit = null;
-    for (const c of near) {
-      if (y >= c.topY - 0.7) continue; // above rooftop -> no wall collision
-      if (nx + radius < c.minX || nx - radius > c.maxX || nz + radius < c.minZ || nz - radius > c.maxZ) continue;
-      if (pointInPoly(nx, nz, c.poly)) {
-        // Push out toward nearest polygon edge
-        let bestD = Infinity, pushX = nx, pushZ = nz;
-        const p = c.poly;
-        for (let i = 0; i < p.length; i++) {
-          const a = p[i], b = p[(i + 1) % p.length];
-          const dx = b[0] - a[0], dz = b[1] - a[1];
-          const l2 = dx * dx + dz * dz;
-          const t = l2 > 1e-6 ? Math.max(0, Math.min(1, ((nx - a[0]) * dx + (nz - a[1]) * dz) / l2)) : 0;
-          const px = a[0] + dx * t, pz = a[1] + dz * t;
-          const d = Math.hypot(nx - px, nz - pz);
-          if (d < bestD) {
-            bestD = d;
-            const len = d || 1e-4;
-            // Push slightly outside away from polygon centroid
-            const outX = px - c.cx, outZ = pz - c.cz;
-            const outLen = Math.hypot(outX, outZ) || 1;
-            pushX = px + (outX / outLen) * (radius + 0.15);
-            pushZ = pz + (outZ / outLen) * (radius + 0.15);
+
+    for (let pass = 0; pass < 2; pass++) {
+      // 1. Solid building polygon footprints
+      const near = queryNearbyColliders(nx, nz, radius + 0.5);
+      for (const c of near) {
+        if (y >= c.topY - 0.7) continue; // above rooftop -> walkable!
+        if (nx + radius < c.minX || nx - radius > c.maxX || nz + radius < c.minZ || nz - radius > c.maxZ) continue;
+        if (pointInPoly(nx, nz, c.poly)) {
+          let bestD = Infinity, pushX = nx, pushZ = nz;
+          const p = c.poly;
+          for (let i = 0; i < p.length; i++) {
+            const a = p[i], b = p[(i + 1) % p.length];
+            const dx = b[0] - a[0], dz = b[1] - a[1];
+            const l2 = dx * dx + dz * dz;
+            const t = l2 > 1e-6 ? Math.max(0, Math.min(1, ((nx - a[0]) * dx + (nz - a[1]) * dz) / l2)) : 0;
+            const px = a[0] + dx * t, pz = a[1] + dz * t;
+            const d = Math.hypot(nx - px, nz - pz);
+            if (d < bestD) {
+              bestD = d;
+              const outX = px - c.cx, outZ = pz - c.cz;
+              const outLen = Math.hypot(outX, outZ) || 1;
+              pushX = px + (outX / outLen) * (radius + 0.16);
+              pushZ = pz + (outZ / outLen) * (radius + 0.16);
+            }
+          }
+          nx = pushX; nz = pushZ;
+          hit = c;
+        } else {
+          const p = c.poly;
+          for (let i = 0; i < p.length; i++) {
+            const a = p[i], b = p[(i + 1) % p.length];
+            const dx = b[0] - a[0], dz = b[1] - a[1];
+            const l2 = dx * dx + dz * dz;
+            const t = l2 > 1e-6 ? Math.max(0, Math.min(1, ((nx - a[0]) * dx + (nz - a[1]) * dz) / l2)) : 0;
+            const px = a[0] + dx * t, pz = a[1] + dz * t;
+            const ox = nx - px, oz = nz - pz;
+            const d = Math.hypot(ox, oz);
+            if (d < radius && d > 1e-5) {
+              const push = (radius - d);
+              nx += (ox / d) * push;
+              nz += (oz / d) * push;
+              hit = c;
+            }
           }
         }
-        nx = pushX; nz = pushZ;
-        hit = c;
-      } else {
-        // Edge distance pushout
-        const p = c.poly;
-        for (let i = 0; i < p.length; i++) {
-          const a = p[i], b = p[(i + 1) % p.length];
-          const dx = b[0] - a[0], dz = b[1] - a[1];
-          const l2 = dx * dx + dz * dz;
-          const t = l2 > 1e-6 ? Math.max(0, Math.min(1, ((nx - a[0]) * dx + (nz - a[1]) * dz) / l2)) : 0;
-          const px = a[0] + dx * t, pz = a[1] + dz * t;
-          const ox = nx - px, oz = nz - pz;
-          const d = Math.hypot(ox, oz);
-          if (d < radius && d > 1e-5) {
-            const push = (radius - d);
-            nx += (ox / d) * push;
-            nz += (oz / d) * push;
-            hit = c;
+      }
+
+      // 2. Solid prop colliders (校碑, 圓環安全島, 停放曼巴, 攤販, 遮陽傘, 樹幹, 隧道口石柱)
+      const cx0 = Math.floor((nx - radius - 1) / CELL);
+      const cx1 = Math.floor((nx + radius + 1) / CELL);
+      const cz0 = Math.floor((nz - radius - 1) / CELL);
+      const cz1 = Math.floor((nz + radius + 1) / CELL);
+      for (let cx = cx0; cx <= cx1; cx++) {
+        for (let cz = cz0; cz <= cz1; cz++) {
+          const arr = propGrid.get(gridKey(cx, cz));
+          if (!arr) continue;
+          for (let i = 0; i < arr.length; i++) {
+            const pr = arr[i];
+            if (y >= pr.topY - 0.3) continue;
+            if (pr.kind === 'circle') {
+              const ox = nx - pr.x, oz = nz - pr.z;
+              const minD = pr.r + radius;
+              const d2 = ox * ox + oz * oz;
+              if (d2 < minD * minD) {
+                const d = Math.sqrt(d2) || 0.001;
+                const push = minD - d;
+                nx += (ox / d) * push;
+                nz += (oz / d) * push;
+                hit = pr;
+              }
+            } else if (pr.kind === 'obb') {
+              // Transform circle center into box local space
+              const relX = nx - pr.cx, relZ = nz - pr.cz;
+              const lx = relX * pr.cos + relZ * pr.sin;
+              const lz = -relX * pr.sin + relZ * pr.cos;
+              const clX = Math.max(-pr.halfW, Math.min(pr.halfW, lx));
+              const clZ = Math.max(-pr.halfD, Math.min(pr.halfD, lz));
+              let dx = lx - clX, dz = lz - clZ;
+              let d2 = dx * dx + dz * dz;
+              if (d2 < radius * radius) {
+                let nlx = lx, nlz = lz;
+                if (d2 < 1e-6) {
+                  // Inside box center -> eject out closest axis
+                  const ox = pr.halfW - Math.abs(lx);
+                  const oz = pr.halfD - Math.abs(lz);
+                  if (ox < oz) nlx = (lx >= 0 ? pr.halfW + radius : -(pr.halfW + radius));
+                  else nlz = (lz >= 0 ? pr.halfD + radius : -(pr.halfD + radius));
+                } else {
+                  const d = Math.sqrt(d2);
+                  nlx = clX + (dx / d) * radius;
+                  nlz = clZ + (dz / d) * radius;
+                }
+                nx = pr.cx + nlx * pr.cos - nlz * pr.sin;
+                nz = pr.cz + nlx * pr.sin + nlz * pr.cos;
+                hit = pr;
+              }
+            }
           }
         }
       }
     }
+
+    // 3. Moving AI Campus Shuttle Bus solid collision (when not riding it!)
+    if (window.NSYSU.entities && window.NSYSU.player && !window.NSYSU.player.getState().ridingBus) {
+      const bp = window.NSYSU.entities.getBusPose();
+      if (bp && y < bp.y + 3.4) {
+        const dx = nx - bp.x, dz = nz - bp.z;
+        const d = Math.hypot(dx, dz);
+        const minBus = 3.2 + radius;
+        if (d < minBus && d > 0.01) {
+          nx += (dx / d) * (minBus - d);
+          nz += (dz / d) * (minBus - d);
+        }
+      }
+    }
+
     return { x: nx, z: nz, hit };
   }
 
@@ -152,19 +258,8 @@ window.NSYSU.buildings = (function () {
   }
 
   function isNearRoad(x, z, pad = 4.5) {
-    for (let i = 0; i < roadSegs.length; i++) {
-      const s = roadSegs[i];
-      const dx = s[2] - s[0], dz = s[3] - s[1];
-      const minX = Math.min(s[0], s[2]) - pad;
-      const maxX = Math.max(s[0], s[2]) + pad;
-      if (x < minX || x > maxX) continue;
-      const minZ = Math.min(s[1], s[3]) - pad;
-      const maxZ = Math.max(s[1], s[3]) + pad;
-      if (z < minZ || z > maxZ) continue;
-      const l2 = dx * dx + dz * dz;
-      const t = l2 > 1e-6 ? Math.max(0, Math.min(1, ((x - s[0]) * dx + (z - s[1]) * dz) / l2)) : 0;
-      const d = Math.hypot(x - (s[0] + dx * t), z - (s[1] + dz * t));
-      if (d < pad + s[4] * 0.5) return true;
+    if (window.NSYSU.roads && window.NSYSU.roads.isPrepared()) {
+      return window.NSYSU.roads.isNearRoad(x, z, pad);
     }
     return false;
   }
@@ -376,128 +471,6 @@ window.NSYSU.buildings = (function () {
     scene.add(grp);
   }
 
-  function buildRoads(scene, data) {
-    const grp = new THREE.Group();
-    const terrain = window.NSYSU.terrain;
-    const asphaltMat = new THREE.MeshStandardMaterial({
-      map: window.NSYSU.textures.getRoadTexture('asphalt'),
-      roughness: 0.92, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2
-    });
-    const paverMat = new THREE.MeshStandardMaterial({
-      map: window.NSYSU.textures.getRoadTexture('paver'),
-      roughness: 0.9, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2
-    });
-    const trailMat = new THREE.MeshStandardMaterial({
-      map: window.NSYSU.textures.getRoadTexture('dirt'),
-      roughness: 0.96, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2
-    });
-
-    roadSegs = [];
-    const lampPositions = [];
-
-    for (const r of (data.roads || [])) {
-      if (!r.pts || r.pts.length < 2) continue;
-      if (r.tunnel || (r.name && r.name.includes('西子灣隧道'))) continue; // Tunnel has its own custom shell!
-
-      const isMain = ['primary', 'secondary', 'tertiary', 'unclassified', 'residential', 'living_street', 'service'].includes(r.type);
-      const isPaver = ['pedestrian', 'footway', 'cycleway', 'steps'].includes(r.type);
-      const mat = isMain ? asphaltMat : (isPaver ? paverMat : trailMat);
-      const w = r.width || 4.0;
-      const hw = w * 0.5;
-      const yLift = isMain ? 0.42 : (isPaver ? 0.46 : 0.36);
-
-      const verts = [];
-      const uvs = [];
-      const indices = [];
-      let vIdx = 0;
-      let accLen = 0;
-
-      for (let i = 0; i < r.pts.length - 1; i++) {
-        const a = r.pts[i], b = r.pts[i + 1];
-        const dx = b[0] - a[0], dz = b[1] - a[1];
-        const len = Math.hypot(dx, dz);
-        if (len < 0.4) continue;
-        roadSegs.push([a[0], a[1], b[0], b[1], w]);
-
-        // Place streetlights along main campus roads
-        if (isMain && len > 22 && (a[0] < 380 && b[0] < 380) && Math.random() < 0.55) {
-          const nx = -dz / len, nz = dx / len;
-          const mx = (a[0] + b[0]) * 0.5 + nx * (hw + 1.2);
-          const mz = (a[1] + b[1]) * 0.5 + nz * (hw + 1.2);
-          const my = terrain.getTerrainHeight(mx, mz);
-          if (my > 0.5 && my < 85 && lampPositions.length < 130) {
-            lampPositions.push({ x: mx, y: my, z: mz });
-          }
-        }
-
-        // Subdivide long segments so ribbons hug real curved mountain terrain cleanly
-        const steps = Math.max(1, Math.ceil(len / 8));
-        const nx = -dz / len * hw;
-        const nz = dx / len * hw;
-
-        for (let s = 0; s <= steps; s++) {
-          const t = s / steps;
-          const px = a[0] + dx * t;
-          const pz = a[1] + dz * t;
-          const pyL = terrain.getTerrainHeight(px - nx, pz - nz);
-          const pyR = terrain.getTerrainHeight(px + nx, pz + nz);
-          const pyC = terrain.getTerrainHeight(px, pz);
-          const py = Math.max(pyL, pyR, pyC) + yLift;
-          if (py < 0.15) continue; // Don't float roads underwater
-          verts.push(px - nx, py, pz - nz, px + nx, py, pz + nz);
-          const vCoord = (accLen + len * t) / 14;
-          uvs.push(0, vCoord, 1, vCoord);
-          if (s > 0 && verts.length >= 12) {
-            indices.push(vIdx - 2, vIdx - 1, vIdx, vIdx - 1, vIdx + 1, vIdx);
-          }
-          vIdx += 2;
-        }
-        accLen += len;
-      }
-
-      if (indices.length >= 3) {
-        const geo = new THREE.BufferGeometry();
-        geo.setAttribute('position', new THREE.Float32BufferAttribute(verts, 3));
-        geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
-        geo.setIndex(indices);
-        geo.computeVertexNormals();
-        const mesh = new THREE.Mesh(geo, mat);
-        mesh.receiveShadow = true;
-        grp.add(mesh);
-      }
-    }
-
-    // Build instanced campus streetlights
-    if (lampPositions.length > 0) {
-      const poleGeo = new THREE.CylinderGeometry(0.11, 0.16, 6.2, 6);
-      poleGeo.translate(0, 3.1, 0);
-      const poleMat = new THREE.MeshStandardMaterial({ color: 0x3b444f, roughness: 0.6, metalness: 0.6 });
-      const poles = new THREE.InstancedMesh(poleGeo, poleMat, lampPositions.length);
-      const bulbGeo = new THREE.SphereGeometry(0.32, 8, 8);
-      bulbGeo.translate(0, 6.25, 0);
-      streetLampBulbMat = new THREE.MeshStandardMaterial({
-        color: 0xfff0cc, emissive: 0xffc66e, emissiveIntensity: 0.25, roughness: 0.2
-      });
-      const bulbs = new THREE.InstancedMesh(bulbGeo, streetLampBulbMat, lampPositions.length);
-      const dummy = new THREE.Object3D();
-      for (let i = 0; i < lampPositions.length; i++) {
-        const p = lampPositions[i];
-        dummy.position.set(p.x, p.y, p.z);
-        dummy.rotation.set(0, 0, 0);
-        dummy.scale.set(1, 1, 1);
-        dummy.updateMatrix();
-        poles.setMatrixAt(i, dummy.matrix);
-        bulbs.setMatrixAt(i, dummy.matrix);
-      }
-      poles.instanceMatrix.needsUpdate = true;
-      bulbs.instanceMatrix.needsUpdate = true;
-      grp.add(poles);
-      grp.add(bulbs);
-    }
-
-    scene.add(grp);
-  }
-
   function buildLeisureAndLandmarks(scene, data) {
     const grp = new THREE.Group();
     const terrain = window.NSYSU.terrain;
@@ -621,6 +594,30 @@ window.NSYSU.buildings = (function () {
       monGrp.position.set(monX, monY, monZ);
       monGrp.rotation.y = -0.18;
       grp.add(monGrp);
+      // Solid anti-clipping collider for 「國立中山大學」校碑 (includes front planter ledge!)
+      addBoxCollider(monX, monZ, 1.32, 4.45, -0.18, monY + 4.2);
+    }
+
+    // Solid anti-clipping colliders for all 3 Roundabout Central Islands!
+    if (window.NSYSU.roads && window.NSYSU.roads.getRoundabouts) {
+      for (const rb of window.NSYSU.roads.getRoundabouts()) {
+        addCircleCollider(rb.x, rb.z, rb.innerR + 0.3, rb.y + 4.5);
+      }
+    }
+
+    // Solid anti-clipping colliders for tunnel portal stone piers!
+    const tMeta = terrain.getTunnelMeta();
+    if (tMeta && tMeta.pts.length >= 2) {
+      for (const endIdx of [0, tMeta.pts.length - 1]) {
+        const pt = tMeta.pts[endIdx];
+        const next = tMeta.pts[endIdx === 0 ? 1 : endIdx - 1];
+        const ang = Math.atan2(pt[1] - next[1], pt[0] - next[0]);
+        const perpX = -Math.sin(ang), perpZ = Math.cos(ang);
+        const pierDist = tMeta.halfWidth + 1.1;
+        for (const side of [-1, 1]) {
+          addCircleCollider(pt[0] + perpX * pierDist * side, pt[1] + perpZ * pierDist * side, 1.55, 45);
+        }
+      }
     }
 
     // Parked campus scooter bays filled exclusively with SYM MMBCU (曼巴 158)!
@@ -649,6 +646,7 @@ window.NSYSU.buildings = (function () {
           m.group.position.set(sx, sy, sz);
           m.group.rotation.y = bay.yaw;
           grp.add(m.group);
+          addCircleCollider(sx, sz, 0.85, sy + 1.5);
           idx++;
         }
       }
@@ -706,6 +704,7 @@ window.NSYSU.buildings = (function () {
         top.position.set(ux, uy + 2.8, uz);
         top.castShadow = true;
         grp.add(top);
+        addCircleCollider(ux, uz, 0.35, uy + 3.2);
       }
     }
 
@@ -729,6 +728,7 @@ window.NSYSU.buildings = (function () {
       }
       booth.position.set(xz.x, vy, xz.z);
       grp.add(booth);
+      addBoxCollider(xz.x, xz.z, 1.75, 1.15, 0, vy + 3.0);
     }
 
     scene.add(grp);
@@ -840,6 +840,7 @@ window.NSYSU.buildings = (function () {
         dummy.updateMatrix();
         tMesh.setMatrixAt(i, dummy.matrix);
         cMesh.setMatrixAt(i, dummy.matrix);
+        addCircleCollider(p.x, p.z, 0.38 * p.s, p.y + 8.5 * p.s);
       }
       tMesh.instanceMatrix.needsUpdate = true;
       cMesh.instanceMatrix.needsUpdate = true;
@@ -873,6 +874,7 @@ window.NSYSU.buildings = (function () {
         dummy.updateMatrix();
         tMesh.setMatrixAt(i, dummy.matrix);
         cMesh.setMatrixAt(i, dummy.matrix);
+        addCircleCollider(p.x, p.z, 0.52 * p.s, p.y + 7 * p.s);
       }
       tMesh.instanceMatrix.needsUpdate = true;
       cMesh.instanceMatrix.needsUpdate = true;
@@ -953,17 +955,15 @@ window.NSYSU.buildings = (function () {
   }
 
   function updateNightLights(isNight, sunsetFactor) {
-    if (streetLampBulbMat) {
-      streetLampBulbMat.emissiveIntensity = 0.12 + isNight * 1.65 + sunsetFactor * 0.8;
-    }
+    // Streetlamp bulbs are now managed by window.NSYSU.roads.updateNightLights()
   }
 
   function init(scene, data) {
     colliders.length = 0;
     grid.clear();
+    propGrid.clear();
     resolveLandmarks(data);
     buildBuildings(scene, data);
-    buildRoads(scene, data);
     buildLeisureAndLandmarks(scene, data);
     buildVegetation(scene, data);
   }
@@ -974,6 +974,9 @@ window.NSYSU.buildings = (function () {
     getRooftopUnder,
     resolveBuildingCollision,
     isInsideAnyBuilding,
+    isPointInsideSolidBuilding,
+    addCircleCollider,
+    addBoxCollider,
     updateNightLights,
     getStats: () => ({ buildings: colliders.length, palms: palmCount, banyans: banyanCount, forest: forestCount })
   };

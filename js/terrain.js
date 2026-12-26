@@ -145,7 +145,7 @@ window.NSYSU.terrain = (function () {
     return minD;
   }
 
-  // Smoothed base terrain elevation (sea floor below 0 where DEM <= 0.6)
+  // Smoothed base terrain elevation (sea floor below 0 where DEM <= 0.6) + graded roadbeds!
   function getTerrainHeight(x, z) {
     let h = getRawDemHeight(x, z);
     // Keep deep west sea cleanly submerged so wave ripples never clip ugly flats
@@ -156,23 +156,55 @@ window.NSYSU.terrain = (function () {
     if (h < 2.2) {
       h = 0.6 + (h - 0.6) * 0.9;
     }
+    // Grade terrain smoothly beneath prepared roads & roundabouts (skip strictly inside tunnel ridge!)
+    if (window.NSYSU.roads && window.NSYSU.roads.isPrepared()) {
+      let skipGrade = false;
+      if (tunnelMeta) {
+        const ti = getTunnelInfo(x, z);
+        if (ti && ti.s > 16 && ti.s < tunnelMeta.totalLen - 16 && ti.d < 14) skipGrade = true;
+      }
+      if (!skipGrade) {
+        h = window.NSYSU.roads.getGradedHeight(x, z, h);
+      }
+    }
     return h;
   }
 
-  // Walkable surface height (accounts for 西子灣隧道 floor when player is inside the tunnel!)
+  // Walkable surface height (accounts for 西子灣隧道 floor, road deck height & Bodhi Plaza stepped disc!)
   function getSurfaceHeight(x, z, currentY) {
     const th = getTerrainHeight(x, z);
     if (tunnelMeta) {
       const info = getTunnelInfo(x, z);
       if (info && info.insideCorridor) {
-        // If player is below the mountain ridge ceiling (or near portal approaches), use tunnel floor!
         const nearPortal = info.s < 16 || info.s > tunnelMeta.totalLen - 16;
         if (currentY === undefined || currentY < info.floorY + 9 || nearPortal) {
           return info.floorY;
         }
       }
     }
-    return th;
+    let y = th;
+    // Lift shoes & MMBCU wheels flush onto prepared road decks & exact roundabout deck heights
+    if (window.NSYSU.roads && window.NSYSU.roads.isPrepared()) {
+      const rbY = window.NSYSU.roads.getRoundaboutDeckY ? window.NSYSU.roads.getRoundaboutDeckY(x, z) : null;
+      if (rbY !== null) {
+        y = Math.max(y, rbY);
+      } else {
+        const roadOff = window.NSYSU.roads.getRoadSurfaceOffset(x, z);
+        if (roadOff > 0) y += roadOff;
+      }
+    }
+    // Bodhi Plaza stepped red-brick deck & National Emblem pedestal (walkable on top without sinking!)
+    const plaza = window.NSYSU.config && window.NSYSU.config.landmarkDefs.find(d => d.id === 'plaza');
+    if (plaza && plaza.x !== undefined) {
+      const dp = Math.hypot(x - plaza.x, z - plaza.z);
+      if (dp < 28.2) {
+        const ey = th + 0.33;
+        if (dp < 6.8) y = Math.max(y, ey + 0.45);
+        else if (dp < 12.2) y = Math.max(y, ey + 0.33);
+        else y = Math.max(y, ey);
+      }
+    }
+    return y;
   }
 
   function getNormal(x, z) {
@@ -187,8 +219,8 @@ window.NSYSU.terrain = (function () {
   function buildTerrainMesh(scene) {
     const width = dem.xMax - dem.xMin;
     const depth = dem.zMax - dem.zMin;
-    const segX = 156;
-    const segZ = 204;
+    const segX = 210;
+    const segZ = 270;
     const geo = new THREE.PlaneGeometry(width, depth, segX, segZ);
     geo.rotateX(-Math.PI / 2);
     geo.translate((dem.xMin + dem.xMax) * 0.5, 0, (dem.zMin + dem.zMax) * 0.5);
@@ -667,7 +699,7 @@ window.NSYSU.terrain = (function () {
     return { isNight, sunsetFactor, dayFactor };
   }
 
-  function init(scene, data) {
+  function initData(data) {
     worldData = data;
     dem = data.dem;
     coastSegs = [];
@@ -677,14 +709,24 @@ window.NSYSU.terrain = (function () {
       }
     }
     initTunnelData();
+  }
+
+  function buildScene(scene) {
     buildTerrainMesh(scene);
     buildTunnelStructure(scene);
     buildOcean(scene);
     buildSkyAndLights(scene);
   }
 
+  function init(scene, data) {
+    initData(data);
+    buildScene(scene);
+  }
+
   return {
     init,
+    initData,
+    buildScene,
     getRawDemHeight,
     getTerrainHeight,
     getSurfaceHeight,

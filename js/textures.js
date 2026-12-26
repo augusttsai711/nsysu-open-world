@@ -287,42 +287,191 @@ window.NSYSU.textures = (function () {
   function getRoadTexture(kind) {
     const key = 'road_' + kind;
     if (cache[key]) return cache[key];
-    const c = makeCanvas(128, 256);
+    const c = makeCanvas(512, 512);
     const ctx = c.getContext('2d');
-    if (kind === 'asphalt') {
-      ctx.fillStyle = '#363b42';
-      ctx.fillRect(0, 0, 128, 256);
-      for (let i = 0; i < 800; i++) {
-        ctx.fillStyle = Math.random() > 0.5 ? 'rgba(255,255,255,0.05)' : 'rgba(0,0,0,0.08)';
-        ctx.fillRect(Math.random() * 128, Math.random() * 256, 2, 2);
+
+    if (kind === 'asphalt' || kind === 'asphalt_main') {
+      // Dark aggregate asphalt with subtle tire-wear tracks
+      ctx.fillStyle = '#33373d';
+      ctx.fillRect(0, 0, 512, 512);
+      // Tire tracks
+      ctx.fillStyle = 'rgba(18, 20, 24, 0.24)';
+      ctx.fillRect(108, 0, 68, 512);
+      ctx.fillRect(336, 0, 68, 512);
+      // Fine mineral aggregate speckle
+      for (let i = 0; i < 6500; i++) {
+        const bright = Math.random() > 0.45;
+        ctx.fillStyle = bright ? 'rgba(220,225,232,0.06)' : 'rgba(10,12,15,0.12)';
+        const s = Math.random() > 0.8 ? 3 : 2;
+        ctx.fillRect(Math.random() * 512, Math.random() * 512, s, s);
       }
-      ctx.fillStyle = 'rgba(242,240,235,0.8)';
-      ctx.fillRect(6, 0, 4, 256);
-      ctx.fillRect(118, 0, 4, 256);
-      ctx.fillStyle = 'rgba(245,198,66,0.9)';
-      ctx.fillRect(62, 16, 4, 88);
-      ctx.fillRect(62, 144, 4, 88);
+      // Subtle manhole cover hint
+      ctx.strokeStyle = 'rgba(20,22,26,0.45)';
+      ctx.lineWidth = 4;
+      ctx.beginPath(); ctx.arc(385, 290, 22, 0, Math.PI * 2); ctx.stroke();
+      // Crisp solid white shoulder edge lines (邊線)
+      ctx.fillStyle = 'rgba(244, 242, 236, 0.90)';
+      ctx.fillRect(18, 0, 12, 512);
+      ctx.fillRect(482, 0, 12, 512);
+      // Taiwanese dashed yellow center line (黃虛線)
+      ctx.fillStyle = 'rgba(245, 198, 56, 0.94)';
+      ctx.fillRect(250, 28, 12, 180);
+      ctx.fillRect(250, 284, 12, 180);
+    } else if (kind === 'asphalt_local') {
+      ctx.fillStyle = '#383d44';
+      ctx.fillRect(0, 0, 512, 512);
+      for (let i = 0; i < 5200; i++) {
+        ctx.fillStyle = Math.random() > 0.48 ? 'rgba(215,220,226,0.055)' : 'rgba(10,12,15,0.11)';
+        ctx.fillRect(Math.random() * 512, Math.random() * 512, 2, 2);
+      }
+      // Authentic Taiwanese campus lane: thin white edge + red no-parking stripe (紅線)
+      ctx.fillStyle = 'rgba(238, 236, 230, 0.72)';
+      ctx.fillRect(24, 0, 8, 512);
+      ctx.fillRect(480, 0, 8, 512);
+      ctx.fillStyle = 'rgba(212, 58, 52, 0.85)';
+      ctx.fillRect(6, 0, 10, 512);
+      ctx.fillRect(496, 0, 10, 512);
+    } else if (kind === 'asphalt_junction') {
+      ctx.fillStyle = '#343940';
+      ctx.fillRect(0, 0, 512, 512);
+      for (let i = 0; i < 5600; i++) {
+        ctx.fillStyle = Math.random() > 0.48 ? 'rgba(220,224,230,0.055)' : 'rgba(8,10,12,0.12)';
+        ctx.fillRect(Math.random() * 512, Math.random() * 512, 2, 2);
+      }
     } else if (kind === 'paver') {
-      // Iconic NSYSU red-brick walkway pavers!
-      ctx.fillStyle = '#b46f59';
-      ctx.fillRect(0, 0, 128, 256);
-      ctx.strokeStyle = 'rgba(235,218,200,0.38)';
-      ctx.lineWidth = 2;
-      for (let y = 0; y < 256; y += 24) {
-        ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(128, y); ctx.stroke();
-        for (let x = (Math.floor(y / 24) % 2 === 0 ? 0 : 16); x < 128; x += 32) {
-          ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x, y + 24); ctx.stroke();
+      // Crisp NSYSU red-brick walkway with pale stone border trim
+      ctx.fillStyle = '#d4cabd';
+      ctx.fillRect(0, 0, 512, 512);
+      ctx.fillStyle = '#b4654e';
+      ctx.fillRect(36, 0, 440, 512);
+      ctx.strokeStyle = 'rgba(238, 224, 206, 0.45)';
+      ctx.lineWidth = 3;
+      for (let y = 0; y < 512; y += 32) {
+        const off = (Math.floor(y / 32) % 2) * 32;
+        for (let x = 36; x < 476; x += 64) {
+          const rx = Math.max(36, x - (off ? 32 : 0));
+          const rw = Math.min(476 - rx, 64);
+          ctx.fillStyle = Math.sin(x * 7 + y * 3) > 0 ? 'rgba(255,215,180,0.08)' : 'rgba(55,15,10,0.09)';
+          ctx.fillRect(rx, y, rw, 32);
+          ctx.strokeRect(rx, y, rw, 32);
         }
+      }
+      // Stone border joint lines
+      ctx.strokeStyle = 'rgba(90,82,72,0.45)';
+      ctx.lineWidth = 3;
+      for (let y = 0; y < 512; y += 64) {
+        ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(36, y); ctx.moveTo(476, y); ctx.lineTo(512, y); ctx.stroke();
+      }
+    } else if (kind === 'trail') {
+      // Shoushan wooden boardwalk planks & dark rail cleats
+      ctx.fillStyle = '#73563a';
+      ctx.fillRect(0, 0, 512, 512);
+      for (let y = 0; y < 512; y += 32) {
+        const shade = Math.sin(y * 1.7) * 14;
+        ctx.fillStyle = `rgb(${Math.round(122 + shade)}, ${Math.round(90 + shade * 0.7)}, ${Math.round(58 + shade * 0.5)})`;
+        ctx.fillRect(24, y + 2, 464, 28);
+        ctx.fillStyle = 'rgba(30,18,10,0.55)';
+        ctx.fillRect(24, y, 464, 3);
+      }
+      // Edge timber beams
+      ctx.fillStyle = '#4e3925';
+      ctx.fillRect(0, 0, 26, 512);
+      ctx.fillRect(486, 0, 26, 512);
+    } else if (kind === 'curb') {
+      ctx.fillStyle = '#bbb6ad';
+      ctx.fillRect(0, 0, 512, 512);
+      for (let i = 0; i < 2000; i++) {
+        ctx.fillStyle = Math.random() > 0.5 ? 'rgba(255,255,255,0.08)' : 'rgba(40,38,34,0.10)';
+        ctx.fillRect(Math.random() * 512, Math.random() * 512, 3, 3);
+      }
+      ctx.strokeStyle = 'rgba(70,66,60,0.45)';
+      ctx.lineWidth = 4;
+      for (let y = 0; y < 512; y += 64) {
+        ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(512, y); ctx.stroke();
+      }
+    } else if (kind === 'retaining') {
+      ctx.fillStyle = '#8b867d';
+      ctx.fillRect(0, 0, 512, 512);
+      // Weathered stone/concrete masonry courses for hillside road embankments
+      ctx.strokeStyle = 'rgba(42,38,34,0.42)';
+      ctx.lineWidth = 4;
+      for (let y = 0; y < 512; y += 64) {
+        ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(512, y); ctx.stroke();
+        const off = (Math.floor(y / 64) % 2) * 64;
+        for (let x = off; x < 512; x += 128) {
+          ctx.fillStyle = Math.sin(x * 3.1 + y * 5.7) > 0 ? 'rgba(255,250,240,0.06)' : 'rgba(20,18,15,0.10)';
+          ctx.fillRect(x, y, 128, 64);
+          ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x, y + 64); ctx.stroke();
+        }
+      }
+    } else if (kind === 'crosswalk') {
+      ctx.clearRect(0, 0, 512, 512);
+      ctx.fillStyle = 'rgba(246, 246, 242, 0.92)';
+      for (let x = 22; x < 490; x += 68) {
+        ctx.fillRect(x, 24, 42, 464);
+      }
+    } else if (kind === 'roundabout') {
+      // Taiwanese single-lane campus roundabout asphalt marking (逆時針圓環標線!)
+      ctx.fillStyle = '#33373d';
+      ctx.fillRect(0, 0, 512, 512);
+      for (let i = 0; i < 6000; i++) {
+        ctx.fillStyle = Math.random() > 0.45 ? 'rgba(220,225,232,0.06)' : 'rgba(10,12,15,0.11)';
+        ctx.fillRect(Math.random() * 512, Math.random() * 512, 2, 2);
+      }
+      const cx = 256, cy = 256;
+      // Outer solid white edge ring
+      ctx.strokeStyle = 'rgba(246, 244, 238, 0.92)';
+      ctx.lineWidth = 10;
+      ctx.beginPath(); ctx.arc(cx, cy, 240, 0, Math.PI * 2); ctx.stroke();
+      // Dashed lane guide ring
+      ctx.save();
+      ctx.setLineDash([28, 22]);
+      ctx.strokeStyle = 'rgba(245, 198, 56, 0.85)';
+      ctx.lineWidth = 6;
+      ctx.beginPath(); ctx.arc(cx, cy, 174, 0, Math.PI * 2); ctx.stroke();
+      ctx.restore();
+      // Inner solid white ring bordering central island
+      ctx.strokeStyle = 'rgba(246, 244, 238, 0.92)';
+      ctx.lineWidth = 9;
+      ctx.beginPath(); ctx.arc(cx, cy, 114, 0, Math.PI * 2); ctx.stroke();
+      // 4 crisp counterclockwise curved arrows (逆時針行駛箭頭)
+      ctx.fillStyle = 'rgba(250, 250, 246, 0.92)';
+      ctx.strokeStyle = 'rgba(250, 250, 246, 0.92)';
+      ctx.lineWidth = 10;
+      for (let k = 0; k < 4; k++) {
+        const a0 = k * Math.PI * 0.5 + 0.18;
+        const a1 = a0 + 0.46;
+        ctx.beginPath();
+        ctx.arc(cx, cy, 176, a0, a1);
+        ctx.stroke();
+        // Arrowhead (counterclockwise in canvas y-down -> decreasing angle)
+        const ax = cx + Math.cos(a0) * 176;
+        const ay = cy + Math.sin(a0) * 176;
+        ctx.save();
+        ctx.translate(ax, ay);
+        ctx.rotate(a0 - Math.PI * 0.5);
+        ctx.beginPath();
+        ctx.moveTo(0, -18);
+        ctx.lineTo(-14, 8);
+        ctx.lineTo(14, 8);
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
       }
     } else {
       ctx.fillStyle = '#8b6f4e';
-      ctx.fillRect(0, 0, 128, 256);
-      for (let i = 0; i < 450; i++) {
+      ctx.fillRect(0, 0, 512, 512);
+      for (let i = 0; i < 1200; i++) {
         ctx.fillStyle = Math.random() > 0.5 ? 'rgba(220,190,140,0.12)' : 'rgba(50,35,20,0.14)';
-        ctx.fillRect(Math.random() * 128, Math.random() * 256, 3, 4);
+        ctx.fillRect(Math.random() * 512, Math.random() * 512, 3, 4);
       }
     }
+
     const tex = configureTex(c, 1, 1, true);
+    if (kind === 'crosswalk' || kind === 'roundabout') {
+      tex.wrapS = THREE.ClampToEdgeWrapping;
+      tex.wrapT = THREE.ClampToEdgeWrapping;
+    }
     cache[key] = tex;
     return tex;
   }
