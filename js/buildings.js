@@ -1,0 +1,780 @@
+/* NSYSU Open World - Real OSM Buildings, Roads, Sports Courts, Landmarks & Instanced Flora */
+window.NSYSU = window.NSYSU || {};
+
+window.NSYSU.buildings = (function () {
+  const colliders = [];       // { id, name, poly, minX, maxX, minZ, maxZ, baseY, topY }
+  const grid = new Map();     // Spatial hash 40m cells
+  const CELL = 40;
+  let roadSegs = [];          // Cached for vegetation avoidance
+  let streetLampBulbMat = null;
+  let palmCount = 0, banyanCount = 0, forestCount = 0;
+
+  function gridKey(cx, cz) { return cx + ',' + cz; }
+
+  function addColliderToGrid(col) {
+    const cx0 = Math.floor(col.minX / CELL);
+    const cx1 = Math.floor(col.maxX / CELL);
+    const cz0 = Math.floor(col.minZ / CELL);
+    const cz1 = Math.floor(col.maxZ / CELL);
+    for (let cx = cx0; cx <= cx1; cx++) {
+      for (let cz = cz0; cz <= cz1; cz++) {
+        const k = gridKey(cx, cz);
+        if (!grid.has(k)) grid.set(k, []);
+        grid.get(k).push(col);
+      }
+    }
+  }
+
+  function pointInPoly(x, z, poly) {
+    let inside = false;
+    for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+      const xi = poly[i][0], zi = poly[i][1];
+      const xj = poly[j][0], zj = poly[j][1];
+      const intersect = ((zi > z) !== (zj > z)) &&
+        (x < (xj - xi) * (z - zi) / ((zj - zi) || 1e-6) + xi);
+      if (intersect) inside = !inside;
+    }
+    return inside;
+  }
+
+  function queryNearbyColliders(x, z, radius = 1.5) {
+    const cx0 = Math.floor((x - radius) / CELL);
+    const cx1 = Math.floor((x + radius) / CELL);
+    const cz0 = Math.floor((z - radius) / CELL);
+    const cz1 = Math.floor((z + radius) / CELL);
+    const out = [];
+    const seen = new Set();
+    for (let cx = cx0; cx <= cx1; cx++) {
+      for (let cz = cz0; cz <= cz1; cz++) {
+        const arr = grid.get(gridKey(cx, cz));
+        if (!arr) continue;
+        for (const c of arr) {
+          if (!seen.has(c.id)) {
+            seen.add(c.id);
+            out.push(c);
+          }
+        }
+      }
+    }
+    return out;
+  }
+
+  // Returns { y, col } if standing/landing on a building rooftop
+  function getRooftopUnder(x, z, currentY) {
+    const near = queryNearbyColliders(x, z, 0.5);
+    let bestY = -Infinity;
+    let bestCol = null;
+    for (const c of near) {
+      if (x < c.minX || x > c.maxX || z < c.minZ || z > c.maxZ) continue;
+      if (currentY >= c.topY - 0.85 && pointInPoly(x, z, c.poly)) {
+        if (c.topY > bestY) {
+          bestY = c.topY;
+          bestCol = c;
+        }
+      }
+    }
+    return bestCol ? { y: bestY, col: bestCol } : null;
+  }
+
+  // Push a moving circle (x, z, radius) outside solid building footprints below rooftop level
+  function resolveBuildingCollision(x, z, y, radius) {
+    const near = queryNearbyColliders(x, z, radius + 0.5);
+    let nx = x, nz = z;
+    let hit = null;
+    for (const c of near) {
+      if (y >= c.topY - 0.7) continue; // above rooftop -> no wall collision
+      if (nx + radius < c.minX || nx - radius > c.maxX || nz + radius < c.minZ || nz - radius > c.maxZ) continue;
+      if (pointInPoly(nx, nz, c.poly)) {
+        // Push out toward nearest polygon edge
+        let bestD = Infinity, pushX = nx, pushZ = nz;
+        const p = c.poly;
+        for (let i = 0; i < p.length; i++) {
+          const a = p[i], b = p[(i + 1) % p.length];
+          const dx = b[0] - a[0], dz = b[1] - a[1];
+          const l2 = dx * dx + dz * dz;
+          const t = l2 > 1e-6 ? Math.max(0, Math.min(1, ((nx - a[0]) * dx + (nz - a[1]) * dz) / l2)) : 0;
+          const px = a[0] + dx * t, pz = a[1] + dz * t;
+          const d = Math.hypot(nx - px, nz - pz);
+          if (d < bestD) {
+            bestD = d;
+            const len = d || 1e-4;
+            // Push slightly outside away from polygon centroid
+            const outX = px - c.cx, outZ = pz - c.cz;
+            const outLen = Math.hypot(outX, outZ) || 1;
+            pushX = px + (outX / outLen) * (radius + 0.15);
+            pushZ = pz + (outZ / outLen) * (radius + 0.15);
+          }
+        }
+        nx = pushX; nz = pushZ;
+        hit = c;
+      } else {
+        // Edge distance pushout
+        const p = c.poly;
+        for (let i = 0; i < p.length; i++) {
+          const a = p[i], b = p[(i + 1) % p.length];
+          const dx = b[0] - a[0], dz = b[1] - a[1];
+          const l2 = dx * dx + dz * dz;
+          const t = l2 > 1e-6 ? Math.max(0, Math.min(1, ((nx - a[0]) * dx + (nz - a[1]) * dz) / l2)) : 0;
+          const px = a[0] + dx * t, pz = a[1] + dz * t;
+          const ox = nx - px, oz = nz - pz;
+          const d = Math.hypot(ox, oz);
+          if (d < radius && d > 1e-5) {
+            const push = (radius - d);
+            nx += (ox / d) * push;
+            nz += (oz / d) * push;
+            hit = c;
+          }
+        }
+      }
+    }
+    return { x: nx, z: nz, hit };
+  }
+
+  function polyCenter(poly) {
+    let sx = 0, sz = 0, minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity;
+    for (const pt of poly) {
+      sx += pt[0]; sz += pt[1];
+      if (pt[0] < minX) minX = pt[0];
+      if (pt[0] > maxX) maxX = pt[0];
+      if (pt[1] < minZ) minZ = pt[1];
+      if (pt[1] > maxZ) maxZ = pt[1];
+    }
+    return { cx: sx / poly.length, cz: sz / poly.length, minX, maxX, minZ, maxZ };
+  }
+
+  function isInsideAnyBuilding(x, z, pad = 2.0) {
+    const near = queryNearbyColliders(x, z, pad);
+    for (const c of near) {
+      if (x < c.minX - pad || x > c.maxX + pad || z < c.minZ - pad || z > c.maxZ + pad) continue;
+      if (pointInPoly(x, z, c.poly)) return true;
+    }
+    return false;
+  }
+
+  function isNearRoad(x, z, pad = 4.5) {
+    for (let i = 0; i < roadSegs.length; i++) {
+      const s = roadSegs[i];
+      const dx = s[2] - s[0], dz = s[3] - s[1];
+      const minX = Math.min(s[0], s[2]) - pad;
+      const maxX = Math.max(s[0], s[2]) + pad;
+      if (x < minX || x > maxX) continue;
+      const minZ = Math.min(s[1], s[3]) - pad;
+      const maxZ = Math.max(s[1], s[3]) + pad;
+      if (z < minZ || z > maxZ) continue;
+      const l2 = dx * dx + dz * dz;
+      const t = l2 > 1e-6 ? Math.max(0, Math.min(1, ((x - s[0]) * dx + (z - s[1]) * dz) / l2)) : 0;
+      const d = Math.hypot(x - (s[0] + dx * t), z - (s[1] + dz * t));
+      if (d < pad + s[4] * 0.5) return true;
+    }
+    return false;
+  }
+
+  // Create flat roof / parapet / dome / pitched roof details
+  function addRoofDetail(group, b, boxInfo, topY, styleInfo, roofMat, trimMat) {
+    const w = boxInfo.maxX - boxInfo.minX;
+    const d = boxInfo.maxZ - boxInfo.minZ;
+    const cx = boxInfo.cx;
+    const cz = boxInfo.cz;
+
+    if (styleInfo.roof === 'dome') {
+      const r = Math.min(w, d) * 0.48;
+      const domeGeo = new THREE.SphereGeometry(r, 18, 10, 0, Math.PI * 2, 0, Math.PI * 0.5);
+      const dome = new THREE.Mesh(domeGeo, new THREE.MeshStandardMaterial({ color: 0x456b8c, roughness: 0.45, metalness: 0.35 }));
+      dome.scale.set((w * 0.5) / r, 0.55, (d * 0.5) / r);
+      dome.position.set(cx, topY, cz);
+      dome.castShadow = true; dome.receiveShadow = true;
+      group.add(dome);
+    } else if (styleInfo.roof === 'vault') {
+      const cylR = Math.min(w, d) * 0.45;
+      const len = Math.max(w, d) * 0.92;
+      const vGeo = new THREE.CylinderGeometry(cylR, cylR, len, 14, 1, false, 0, Math.PI);
+      vGeo.rotateZ(Math.PI / 2);
+      if (d > w) vGeo.rotateY(Math.PI / 2);
+      const vault = new THREE.Mesh(vGeo, new THREE.MeshStandardMaterial({ color: 0x9b5a44, roughness: 0.65, metalness: 0.1 }));
+      vault.scale.y = 0.42;
+      vault.position.set(cx, topY, cz);
+      vault.castShadow = true; vault.receiveShadow = true;
+      group.add(vault);
+    } else if (styleInfo.roof === 'hip' || styleInfo.roof === 'gable') {
+      const tileColor = b.name && b.name.includes('蔣') ? 0x6b3a2e : 0xa64430;
+      const cone = new THREE.Mesh(
+        new THREE.ConeGeometry(Math.max(w, d) * 0.62, Math.min(6.5, Math.min(w, d) * 0.28 + 2.2), 4),
+        new THREE.MeshStandardMaterial({ color: tileColor, roughness: 0.78 })
+      );
+      cone.rotation.y = Math.PI / 4;
+      cone.scale.set(w / Math.max(w, d), 1, d / Math.max(w, d));
+      cone.position.set(cx, topY + (cone.geometry.parameters.height * 0.5), cz);
+      cone.castShadow = true; cone.receiveShadow = true;
+      group.add(cone);
+    } else if (styleInfo.roof === 'helipad') {
+      // Top observation deck & penthouse on 圖資大樓 (12F)
+      const pent = new THREE.Mesh(new THREE.BoxGeometry(w * 0.35, 3.8, d * 0.35), trimMat);
+      pent.position.set(cx, topY + 1.9, cz);
+      pent.castShadow = true;
+      group.add(pent);
+      const antenna = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.3, 12, 8), trimMat);
+      antenna.position.set(cx, topY + 9.5, cz);
+      group.add(antenna);
+      const beacon = new THREE.Mesh(new THREE.SphereGeometry(0.45, 8, 8), new THREE.MeshBasicMaterial({ color: 0xff3b30 }));
+      beacon.position.set(cx, topY + 15.6, cz);
+      group.add(beacon);
+    } else if (styleInfo.roof === 'terrace') {
+      // Iconic rooftop glass railing for 文學院觀海平台 / 藝術大樓
+      const rail = new THREE.Mesh(
+        new THREE.BoxGeometry(w * 0.86, 1.0, 0.3),
+        new THREE.MeshStandardMaterial({ color: 0x8ad0ff, transparent: true, opacity: 0.55 })
+      );
+      rail.position.set(cx - w * 0.02, topY + 0.6, cz);
+      group.add(rail);
+    } else {
+      // Standard campus rooftop AC unit / water tower boxes
+      if (w * d > 180) {
+        const ac = new THREE.Mesh(new THREE.BoxGeometry(Math.min(5, w * 0.2), 2.1, Math.min(4, d * 0.2)), roofMat);
+        ac.position.set(cx + w * 0.14, topY + 1.05, cz - d * 0.12);
+        ac.castShadow = true;
+        group.add(ac);
+        const tower = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.1, 2.6, 10), new THREE.MeshStandardMaterial({ color: 0xc8d0d8, metalness: 0.55, roughness: 0.35 }));
+        tower.position.set(cx - w * 0.18, topY + 1.3, cz + d * 0.14);
+        group.add(tower);
+      }
+    }
+  }
+
+  function buildBuildings(scene, data) {
+    const grp = new THREE.Group();
+    const terrain = window.NSYSU.terrain;
+    const roofMat = new THREE.MeshStandardMaterial({ color: 0x7a8086, roughness: 0.92, metalness: 0.05 });
+    const trimMat = new THREE.MeshStandardMaterial({ color: 0x5c646d, roughness: 0.85, metalness: 0.15 });
+
+    for (const b of (data.buildings || [])) {
+      const poly = b.poly;
+      if (!poly || poly.length < 3) continue;
+      // Ground emblem circle (not a building!)
+      if (b.name && b.name.includes('國徽')) continue;
+
+      const boxInfo = polyCenter(poly);
+      const styleInfo = window.NSYSU.config.getBuildingStyle(b);
+
+      // Compute terrain min/max across footprint vertices so hillside buildings anchor deep into 壽山!
+      let minY = Infinity, maxY = -Infinity;
+      for (const pt of poly) {
+        const ty = terrain.getTerrainHeight(pt[0], pt[1]);
+        if (ty < minY) minY = ty;
+        if (ty > maxY) maxY = ty;
+      }
+      const centerY = terrain.getTerrainHeight(boxInfo.cx, boxInfo.cz);
+      if (centerY < minY) minY = centerY;
+      if (centerY > maxY) maxY = centerY;
+
+      // Skip tiny stray structures clearly underwater
+      if (maxY < -0.5) continue;
+
+      const baseY = minY - 3.5;
+      const topY = Math.max(maxY, 1.5) + styleInfo.height;
+      const extrudeH = Math.max(5, topY - baseY);
+
+      // CRITICAL: Construct Shape in (x, -z), extrude along +Z, rotateX(-PI/2) -> (x, +y, +z)
+      const shape = new THREE.Shape();
+      shape.moveTo(poly[0][0], -poly[0][1]);
+      for (let i = 1; i < poly.length; i++) {
+        shape.lineTo(poly[i][0], -poly[i][1]);
+      }
+      shape.closePath();
+
+      let geo;
+      try {
+        geo = new THREE.ExtrudeGeometry(shape, { depth: extrudeH, bevelEnabled: false });
+      } catch (e) {
+        continue;
+      }
+      geo.rotateX(-Math.PI / 2);
+      geo.translate(0, baseY, 0);
+
+      // Material array: [0] = top/bottom caps (roof), [1] = extruded walls (facade)
+      const facadeMat = window.NSYSU.textures.getFacadeMaterial(styleInfo.style);
+      const mesh = new THREE.Mesh(geo, [roofMat, facadeMat]);
+      mesh.castShadow = true;
+      mesh.receiveShadow = true;
+      grp.add(mesh);
+
+      // Subtle concrete parapet lip around roofline
+      addRoofDetail(grp, b, boxInfo, topY, styleInfo, roofMat, trimMat);
+
+      const col = {
+        id: b.id,
+        name: b.name || '',
+        poly,
+        cx: boxInfo.cx, cz: boxInfo.cz,
+        minX: boxInfo.minX, maxX: boxInfo.maxX,
+        minZ: boxInfo.minZ, maxZ: boxInfo.maxZ,
+        baseY, topY
+      };
+      colliders.push(col);
+      addColliderToGrid(col);
+    }
+
+    scene.add(grp);
+  }
+
+  function buildRoads(scene, data) {
+    const grp = new THREE.Group();
+    const terrain = window.NSYSU.terrain;
+    const asphaltMat = new THREE.MeshStandardMaterial({
+      map: window.NSYSU.textures.getRoadTexture('asphalt'),
+      roughness: 0.92, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2
+    });
+    const paverMat = new THREE.MeshStandardMaterial({
+      map: window.NSYSU.textures.getRoadTexture('paver'),
+      roughness: 0.9, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2
+    });
+    const trailMat = new THREE.MeshStandardMaterial({
+      map: window.NSYSU.textures.getRoadTexture('dirt'),
+      roughness: 0.96, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2
+    });
+
+    roadSegs = [];
+    const lampPositions = [];
+
+    for (const r of (data.roads || [])) {
+      if (!r.pts || r.pts.length < 2) continue;
+      if (r.tunnel || (r.name && r.name.includes('西子灣隧道'))) continue; // Tunnel has its own custom shell!
+
+      const isMain = ['primary', 'secondary', 'tertiary', 'unclassified', 'residential', 'living_street', 'service'].includes(r.type);
+      const isPaver = ['pedestrian', 'footway', 'cycleway', 'steps'].includes(r.type);
+      const mat = isMain ? asphaltMat : (isPaver ? paverMat : trailMat);
+      const w = r.width || 4.0;
+      const hw = w * 0.5;
+      const yLift = isMain ? 0.42 : (isPaver ? 0.46 : 0.36);
+
+      const verts = [];
+      const uvs = [];
+      const indices = [];
+      let vIdx = 0;
+      let accLen = 0;
+
+      for (let i = 0; i < r.pts.length - 1; i++) {
+        const a = r.pts[i], b = r.pts[i + 1];
+        const dx = b[0] - a[0], dz = b[1] - a[1];
+        const len = Math.hypot(dx, dz);
+        if (len < 0.4) continue;
+        roadSegs.push([a[0], a[1], b[0], b[1], w]);
+
+        // Place streetlights along main campus roads
+        if (isMain && len > 22 && (a[0] < 380 && b[0] < 380) && Math.random() < 0.55) {
+          const nx = -dz / len, nz = dx / len;
+          const mx = (a[0] + b[0]) * 0.5 + nx * (hw + 1.2);
+          const mz = (a[1] + b[1]) * 0.5 + nz * (hw + 1.2);
+          const my = terrain.getTerrainHeight(mx, mz);
+          if (my > 0.5 && my < 85 && lampPositions.length < 130) {
+            lampPositions.push({ x: mx, y: my, z: mz });
+          }
+        }
+
+        // Subdivide long segments so ribbons hug real curved mountain terrain cleanly
+        const steps = Math.max(1, Math.ceil(len / 8));
+        const nx = -dz / len * hw;
+        const nz = dx / len * hw;
+
+        for (let s = 0; s <= steps; s++) {
+          const t = s / steps;
+          const px = a[0] + dx * t;
+          const pz = a[1] + dz * t;
+          const pyL = terrain.getTerrainHeight(px - nx, pz - nz);
+          const pyR = terrain.getTerrainHeight(px + nx, pz + nz);
+          const pyC = terrain.getTerrainHeight(px, pz);
+          const py = Math.max(pyL, pyR, pyC) + yLift;
+          if (py < 0.15) continue; // Don't float roads underwater
+          verts.push(px - nx, py, pz - nz, px + nx, py, pz + nz);
+          const vCoord = (accLen + len * t) / 14;
+          uvs.push(0, vCoord, 1, vCoord);
+          if (s > 0 && verts.length >= 12) {
+            indices.push(vIdx - 2, vIdx - 1, vIdx, vIdx - 1, vIdx + 1, vIdx);
+          }
+          vIdx += 2;
+        }
+        accLen += len;
+      }
+
+      if (indices.length >= 3) {
+        const geo = new THREE.BufferGeometry();
+        geo.setAttribute('position', new THREE.Float32BufferAttribute(verts, 3));
+        geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+        geo.setIndex(indices);
+        geo.computeVertexNormals();
+        const mesh = new THREE.Mesh(geo, mat);
+        mesh.receiveShadow = true;
+        grp.add(mesh);
+      }
+    }
+
+    // Build instanced campus streetlights
+    if (lampPositions.length > 0) {
+      const poleGeo = new THREE.CylinderGeometry(0.11, 0.16, 6.2, 6);
+      poleGeo.translate(0, 3.1, 0);
+      const poleMat = new THREE.MeshStandardMaterial({ color: 0x3b444f, roughness: 0.6, metalness: 0.6 });
+      const poles = new THREE.InstancedMesh(poleGeo, poleMat, lampPositions.length);
+      const bulbGeo = new THREE.SphereGeometry(0.32, 8, 8);
+      bulbGeo.translate(0, 6.25, 0);
+      streetLampBulbMat = new THREE.MeshStandardMaterial({
+        color: 0xfff0cc, emissive: 0xffc66e, emissiveIntensity: 0.25, roughness: 0.2
+      });
+      const bulbs = new THREE.InstancedMesh(bulbGeo, streetLampBulbMat, lampPositions.length);
+      const dummy = new THREE.Object3D();
+      for (let i = 0; i < lampPositions.length; i++) {
+        const p = lampPositions[i];
+        dummy.position.set(p.x, p.y, p.z);
+        dummy.rotation.set(0, 0, 0);
+        dummy.scale.set(1, 1, 1);
+        dummy.updateMatrix();
+        poles.setMatrixAt(i, dummy.matrix);
+        bulbs.setMatrixAt(i, dummy.matrix);
+      }
+      poles.instanceMatrix.needsUpdate = true;
+      bulbs.instanceMatrix.needsUpdate = true;
+      grp.add(poles);
+      grp.add(bulbs);
+    }
+
+    scene.add(grp);
+  }
+
+  function buildLeisureAndLandmarks(scene, data) {
+    const grp = new THREE.Group();
+    const terrain = window.NSYSU.terrain;
+    const trackTex = window.NSYSU.textures.getTrackTexture();
+
+    for (const l of (data.leisure || [])) {
+      const poly = l.poly;
+      if (!poly || poly.length < 3) continue;
+      const box = polyCenter(poly);
+      const y = Math.max(0.4, terrain.getTerrainHeight(box.cx, box.cz)) + 0.28;
+
+      const shape = new THREE.Shape();
+      shape.moveTo(poly[0][0], -poly[0][1]);
+      for (let i = 1; i < poly.length; i++) shape.lineTo(poly[i][0], -poly[i][1]);
+      shape.closePath();
+
+      const geo = new THREE.ShapeGeometry(shape);
+      geo.rotateX(-Math.PI / 2);
+      geo.translate(0, y, 0);
+
+      let mat;
+      if (l.type === 'swimming_pool') {
+        mat = new THREE.MeshStandardMaterial({
+          color: 0x22aadd, emissive: 0x0a4a66, emissiveIntensity: 0.25,
+          roughness: 0.15, metalness: 0.2
+        });
+      } else if (l.name && l.name.includes('足球場')) {
+        // Fit track UV cleanly to bbox
+        const uvs = geo.attributes.uv;
+        const pos = geo.attributes.position;
+        const w = (box.maxX - box.minX) || 1;
+        const d = (box.maxZ - box.minZ) || 1;
+        for (let i = 0; i < pos.count; i++) {
+          uvs.setXY(i, (pos.getX(i) - box.minX) / w, 1 - (pos.getZ(i) - box.minZ) / d);
+        }
+        mat = new THREE.MeshStandardMaterial({ map: trackTex, roughness: 0.85 });
+      } else if (l.type === 'pitch' || l.type === 'ice_rink') {
+        const isCourt = l.name && (l.name.includes('籃球') || l.name.includes('排球') || l.name.includes('網球'));
+        const col = l.name && l.name.includes('棒壘') ? 0x6b9150 : (isCourt ? 0x2d6d85 : 0x3b8a4e);
+        mat = new THREE.MeshStandardMaterial({ color: col, roughness: 0.82 });
+      } else {
+        mat = new THREE.MeshStandardMaterial({ color: 0x458042, roughness: 0.92 });
+      }
+      const mesh = new THREE.Mesh(geo, mat);
+      mesh.receiveShadow = true;
+      grp.add(mesh);
+
+      // Add soccer goalposts on 中山大學足球場
+      if (l.name && l.name.includes('足球場')) {
+        const goalMat = new THREE.MeshStandardMaterial({ color: 0xffffff });
+        for (const side of [-1, 1]) {
+          const post = new THREE.Mesh(new THREE.BoxGeometry(7.2, 2.4, 0.25), goalMat);
+          post.position.set(box.cx, y + 1.2, box.cz + side * ((box.maxZ - box.minZ) * 0.36));
+          grp.add(post);
+        }
+      }
+    }
+
+    // Iconic Bodhi Plaza / National Emblem Circle (菩提樹廣場 / 國徽圓環)
+    const emblemLm = window.NSYSU.config.landmarkDefs.find(d => d.id === 'plaza');
+    if (emblemLm) {
+      const ex = emblemLm.x || 0, ez = emblemLm.z || 0;
+      const ey = terrain.getTerrainHeight(ex, ez) + 0.3;
+      const circle = new THREE.Mesh(
+        new THREE.CylinderGeometry(11.5, 12.2, 0.5, 24),
+        new THREE.MeshStandardMaterial({ color: 0xd9cbb8, roughness: 0.85 })
+      );
+      circle.position.set(ex, ey, ez);
+      grp.add(circle);
+      const blueRing = new THREE.Mesh(
+        new THREE.CylinderGeometry(6.8, 6.8, 0.62, 24),
+        new THREE.MeshStandardMaterial({ color: 0x16468c, roughness: 0.65 })
+      );
+      blueRing.position.set(ex, ey + 0.1, ez);
+      grp.add(blueRing);
+      const star = new THREE.Mesh(
+        new THREE.CylinderGeometry(2.6, 2.6, 0.72, 12),
+        new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.45 })
+      );
+      star.position.set(ex, ey + 0.15, ez);
+      grp.add(star);
+    }
+
+    // Iconic Seawall Tetrapods (西子灣消波塊!) & Beach Umbrellas
+    const tetraGeo = new THREE.ConeGeometry(1.7, 2.6, 3);
+    const tetraMat = new THREE.MeshStandardMaterial({ color: 0x8e9296, roughness: 0.95 });
+    const tetraPos = [];
+    for (const seg of (data.coastline || [])) {
+      for (let i = 0; i < seg.length - 1; i++) {
+        const a = seg[i], b = seg[i + 1];
+        // Focus tetrapods along campus seawall corridor (mid-campus west edge)
+        const midZ = (a[1] + b[1]) * 0.5;
+        const midX = (a[0] + b[0]) * 0.5;
+        if (midZ < -680 || midZ > 260 || midX > -120) continue;
+        const len = Math.hypot(b[0] - a[0], b[1] - a[1]);
+        const steps = Math.max(1, Math.floor(len / 5.5));
+        for (let s = 0; s < steps; s++) {
+          const t = s / steps;
+          tetraPos.push([a[0] + (b[0] - a[0]) * t - 3.5, a[1] + (b[1] - a[1]) * t]);
+        }
+      }
+    }
+    if (tetraPos.length > 0) {
+      const cap = Math.min(260, tetraPos.length);
+      const tetras = new THREE.InstancedMesh(tetraGeo, tetraMat, cap);
+      const dummy = new THREE.Object3D();
+      for (let i = 0; i < cap; i++) {
+        const p = tetraPos[i];
+        dummy.position.set(p[0], 0.65 + Math.random() * 0.5, p[1]);
+        dummy.rotation.set((Math.random() - 0.5) * 0.8, Math.random() * 6.28, (Math.random() - 0.5) * 0.8);
+        dummy.scale.setScalar(0.85 + Math.random() * 0.45);
+        dummy.updateMatrix();
+        tetras.setMatrixAt(i, dummy.matrix);
+      }
+      tetras.instanceMatrix.needsUpdate = true;
+      grp.add(tetras);
+    }
+
+    // Beach umbrellas & surf racks near 西子灣沙灘會館
+    const beachLm = window.NSYSU.config.landmarkDefs.find(d => d.id === 'beach');
+    if (beachLm) {
+      const bx = beachLm.x - 42, bz = beachLm.z;
+      const colors = [0xff6b57, 0xffd166, 0x4ecdc4, 0xffffff];
+      for (let i = 0; i < 10; i++) {
+        const ux = bx - 8 - (i % 2) * 10 + (Math.random() - 0.5) * 6;
+        const uz = bz - 55 + i * 12;
+        const uy = terrain.getTerrainHeight(ux, uz);
+        if (uy < 0.3 || uy > 6) continue;
+        const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 2.8, 6), new THREE.MeshStandardMaterial({ color: 0x8b6b4a }));
+        pole.position.set(ux, uy + 1.4, uz);
+        grp.add(pole);
+        const top = new THREE.Mesh(new THREE.ConeGeometry(2.1, 0.75, 8), new THREE.MeshStandardMaterial({ color: colors[i % colors.length], roughness: 0.7 }));
+        top.position.set(ux, uy + 2.8, uz);
+        top.castShadow = true;
+        grp.add(top);
+      }
+    }
+
+    // Snack vendor stalls
+    for (const v of window.NSYSU.config.snackVendors) {
+      const xz = window.NSYSU.config.latLonToXZ(v.lat, v.lon);
+      v.x = xz.x; v.z = xz.z;
+      const vy = Math.max(0.5, terrain.getTerrainHeight(xz.x, xz.z));
+      const booth = new THREE.Group();
+      const base = new THREE.Mesh(new THREE.BoxGeometry(3.2, 1.1, 2.0), new THREE.MeshStandardMaterial({ color: 0xf4ece0, roughness: 0.7 }));
+      base.position.y = 0.55;
+      booth.add(base);
+      const awning = new THREE.Mesh(new THREE.BoxGeometry(3.7, 0.35, 2.6), new THREE.MeshStandardMaterial({ color: 0xe6653d, roughness: 0.6 }));
+      awning.position.y = 2.65;
+      awning.castShadow = true;
+      booth.add(awning);
+      for (const sx of [-1.4, 1.4]) {
+        const post = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 2.6, 6), new THREE.MeshStandardMaterial({ color: 0x5c4a38 }));
+        post.position.set(sx, 1.3, 0.85);
+        booth.add(post);
+      }
+      booth.position.set(xz.x, vy, xz.z);
+      grp.add(booth);
+    }
+
+    scene.add(grp);
+  }
+
+  function buildVegetation(scene, data) {
+    const terrain = window.NSYSU.terrain;
+    const dem = data.dem;
+    const dummy = new THREE.Object3D();
+
+    // 1. Palm trees near coastline & campus low elevation
+    const palmTrunks = [];
+    for (let i = 0; i < 650 && palmTrunks.length < 150; i++) {
+      const x = dem.xMin + Math.random() * (dem.xMax - dem.xMin);
+      const z = dem.zMin + Math.random() * (dem.zMax - dem.zMin);
+      const y = terrain.getTerrainHeight(x, z);
+      const dc = terrain.distToCoast(x, z);
+      if (y > 1.5 && y < 14 && dc < 140 && !isInsideAnyBuilding(x, z, 3) && !isNearRoad(x, z, 3.5)) {
+        palmTrunks.push({ x, y, z, s: 0.85 + Math.random() * 0.55, rot: Math.random() * 6.28 });
+      }
+    }
+    if (palmTrunks.length > 0) {
+      palmCount = palmTrunks.length;
+      const tGeo = new THREE.CylinderGeometry(0.18, 0.34, 8.5, 6);
+      tGeo.translate(0, 4.25, 0);
+      const cGeo = new THREE.DodecahedronGeometry(2.6, 0);
+      cGeo.scale(1.25, 0.48, 1.25);
+      cGeo.translate(0, 8.7, 0);
+      const tMesh = new THREE.InstancedMesh(tGeo, new THREE.MeshStandardMaterial({ color: 0x7c6244, roughness: 0.95 }), palmCount);
+      const cMesh = new THREE.InstancedMesh(cGeo, new THREE.MeshStandardMaterial({ color: 0x3b7a3c, roughness: 0.8 }), palmCount);
+      tMesh.castShadow = true; cMesh.castShadow = true;
+      for (let i = 0; i < palmCount; i++) {
+        const p = palmTrunks[i];
+        dummy.position.set(p.x, p.y, p.z);
+        dummy.rotation.set(0.06 * Math.sin(p.rot), p.rot, 0.06 * Math.cos(p.rot));
+        dummy.scale.setScalar(p.s);
+        dummy.updateMatrix();
+        tMesh.setMatrixAt(i, dummy.matrix);
+        cMesh.setMatrixAt(i, dummy.matrix);
+      }
+      tMesh.instanceMatrix.needsUpdate = true;
+      cMesh.instanceMatrix.needsUpdate = true;
+      scene.add(tMesh); scene.add(cMesh);
+    }
+
+    // 2. Campus Banyan / Shade trees (low campus + plazas, keep spawn center clear)
+    const plazaLm = window.NSYSU.config.landmarkDefs.find(d => d.id === 'plaza');
+    const banyans = [];
+    for (let i = 0; i < 900 && banyans.length < 210; i++) {
+      const x = dem.xMin + Math.random() * (dem.xMax - dem.xMin);
+      const z = dem.zMin + Math.random() * (dem.zMax - dem.zMin);
+      if (plazaLm && Math.hypot(x - plazaLm.x, z - plazaLm.z) < 28) continue;
+      const y = terrain.getTerrainHeight(x, z);
+      if (y > 2.2 && y < 28 && !isInsideAnyBuilding(x, z, 3.8) && !isNearRoad(x, z, 3.8)) {
+        banyans.push({ x, y, z, s: 0.75 + Math.random() * 0.65, rot: Math.random() * 6.28 });
+      }
+    }
+    if (banyans.length > 0) {
+      banyanCount = banyans.length;
+      const tGeo = new THREE.CylinderGeometry(0.32, 0.52, 4.8, 6);
+      tGeo.translate(0, 2.4, 0);
+      const cGeo = new THREE.IcosahedronGeometry(3.8, 0);
+      cGeo.scale(1.15, 0.72, 1.15);
+      cGeo.translate(0, 6.2, 0);
+      const tMesh = new THREE.InstancedMesh(tGeo, new THREE.MeshStandardMaterial({ color: 0x5c4736, roughness: 0.96 }), banyanCount);
+      const cMesh = new THREE.InstancedMesh(cGeo, new THREE.MeshStandardMaterial({ color: 0x2e6433, roughness: 0.88 }), banyanCount);
+      tMesh.castShadow = false; cMesh.castShadow = true;
+      for (let i = 0; i < banyanCount; i++) {
+        const p = banyans[i];
+        dummy.position.set(p.x, p.y, p.z);
+        dummy.rotation.set(0, p.rot, 0);
+        dummy.scale.setScalar(p.s);
+        dummy.updateMatrix();
+        tMesh.setMatrixAt(i, dummy.matrix);
+        cMesh.setMatrixAt(i, dummy.matrix);
+      }
+      tMesh.instanceMatrix.needsUpdate = true;
+      cMesh.instanceMatrix.needsUpdate = true;
+      scene.add(tMesh); scene.add(cMesh);
+    }
+
+    // 3. Dense Shoushan / Chaishan tropical forest canopy (y > 14m)
+    const forest = [];
+    for (let i = 0; i < 4200 && forest.length < 1350; i++) {
+      const x = dem.xMin + Math.random() * (dem.xMax - dem.xMin);
+      const z = dem.zMin + Math.random() * (dem.zMax - dem.zMin);
+      const y = terrain.getTerrainHeight(x, z);
+      if (y > 15 && !isInsideAnyBuilding(x, z, 3.0) && !isNearRoad(x, z, 3.2)) {
+        const ti = terrain.getTunnelInfo(x, z);
+        if (ti && ti.insideCorridor && y < ti.floorY + 12) continue;
+        forest.push({ x, y, z, s: 1.0 + Math.random() * 1.15, rot: Math.random() * 6.28 });
+      }
+    }
+    if (forest.length > 0) {
+      forestCount = forest.length;
+      const cGeo = new THREE.DodecahedronGeometry(4.6, 0);
+      cGeo.scale(1.2, 0.82, 1.2);
+      cGeo.translate(0, 3.2, 0);
+      const cMesh = new THREE.InstancedMesh(
+        cGeo,
+        new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.92 }),
+        forestCount
+      );
+      const col = new THREE.Color();
+      for (let i = 0; i < forestCount; i++) {
+        const p = forest[i];
+        dummy.position.set(p.x, p.y, p.z);
+        dummy.rotation.set(0, p.rot, 0);
+        dummy.scale.setScalar(p.s);
+        dummy.updateMatrix();
+        cMesh.setMatrixAt(i, dummy.matrix);
+        const gVar = Math.random();
+        col.setRGB(0.14 + gVar * 0.08, 0.30 + gVar * 0.14, 0.12 + gVar * 0.06);
+        cMesh.setColorAt(i, col);
+      }
+      cMesh.instanceMatrix.needsUpdate = true;
+      if (cMesh.instanceColor) cMesh.instanceColor.needsUpdate = true;
+      scene.add(cMesh);
+    }
+  }
+
+  function resolveLandmarks(data) {
+    const defs = window.NSYSU.config.landmarkDefs;
+    const terrain = window.NSYSU.terrain;
+    for (const d of defs) {
+      let resolved = null;
+      if (d.match) {
+        if (d.matchType === 'road') {
+          const hit = (data.roads || []).find(r => r.name && r.name.includes(d.match));
+          if (hit && hit.pts && hit.pts.length > 0) {
+            const mid = hit.pts[Math.floor(hit.pts.length / 2)];
+            resolved = { x: mid[0], z: mid[1] };
+          }
+        } else if (d.matchType === 'leisure') {
+          const hit = (data.leisure || []).find(l => l.name && l.name.includes(d.match));
+          if (hit && hit.poly && hit.poly.length > 0) {
+            const box = polyCenter(hit.poly);
+            resolved = { x: box.cx, z: box.cz };
+          }
+        } else {
+          const hit = (data.buildings || []).find(b => b.name && b.name.includes(d.match));
+          if (hit && hit.poly && hit.poly.length > 0) {
+            const box = polyCenter(hit.poly);
+            resolved = { x: box.cx, z: box.cz };
+          }
+        }
+      }
+      if (!resolved) {
+        resolved = window.NSYSU.config.latLonToXZ(d.lat, d.lon);
+      }
+      d.x = resolved.x + (d.offset ? d.offset[0] : 0);
+      d.z = resolved.z + (d.offset ? d.offset[1] : 0);
+      d.y = terrain.getSurfaceHeight(d.x, d.z);
+    }
+  }
+
+  function updateNightLights(isNight, sunsetFactor) {
+    if (streetLampBulbMat) {
+      streetLampBulbMat.emissiveIntensity = 0.12 + isNight * 1.65 + sunsetFactor * 0.8;
+    }
+  }
+
+  function init(scene, data) {
+    colliders.length = 0;
+    grid.clear();
+    resolveLandmarks(data);
+    buildBuildings(scene, data);
+    buildRoads(scene, data);
+    buildLeisureAndLandmarks(scene, data);
+    buildVegetation(scene, data);
+  }
+
+  return {
+    init,
+    getColliders: () => colliders,
+    getRooftopUnder,
+    resolveBuildingCollision,
+    isInsideAnyBuilding,
+    updateNightLights,
+    getStats: () => ({ buildings: colliders.length, palms: palmCount, banyans: banyanCount, forest: forestCount })
+  };
+})();

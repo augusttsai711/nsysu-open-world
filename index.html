@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>NSYSU.io — 國立中山大學 1:1 開放世界多人連線校園</title>
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+  <canvas id="game-canvas"></canvas>
+
+  <!-- NSYSU.io Lobby Overlay -->
+  <div id="welcome-overlay">
+    <div class="welcome-card">
+      <div class="welcome-badge">NSYSU.io · REAL OSM + 30m DEM · 多人連線版</div>
+      <h1>NSYSU.io 西子灣開放世界</h1>
+      <p class="welcome-sub">
+        輸入暱稱與房間代碼即可與朋友在 1:1 復刻的<strong>國立中山大學</strong>同樂！<br>
+        穿過西子灣隧道、騎車衝文學院、飛越沙灘、小心柴山獼猴搶早餐！
+      </p>
+      <div class="io-lobby-form">
+        <div class="io-field">
+          <label for="io-nickname">暱稱</label>
+          <input id="io-nickname" type="text" maxlength="12" value="西灣探險家" placeholder="輸入你的暱稱" />
+        </div>
+        <div class="io-field">
+          <label for="io-room">房間代碼</label>
+          <input id="io-room" type="text" maxlength="14" value="WESTBAY" placeholder="WESTBAY" />
+        </div>
+      </div>
+      <div class="io-colors-row" id="io-colors">
+        <span>角色配色</span>
+        <button type="button" class="color-swatch active" data-col="#2663a8" style="background:#2663a8;" title="海藍"></button>
+        <button type="button" class="color-swatch" data-col="#ff6b57" style="background:#ff6b57;" title="夕陽紅"></button>
+        <button type="button" class="color-swatch" data-col="#f7b731" style="background:#f7b731;" title="芒果黃"></button>
+        <button type="button" class="color-swatch" data-col="#20bf6b" style="background:#20bf6b;" title="壽山綠"></button>
+        <button type="button" class="color-swatch" data-col="#a55eea" style="background:#a55eea;" title="文院紫"></button>
+        <button type="button" class="color-swatch" data-col="#00d2d3" style="background:#00d2d3;" title="海科青"></button>
+      </div>
+      <button id="btn-start">▶ 進入 NSYSU.io 開放世界</button>
+      <div class="welcome-note">免安裝・免註冊 · 分享 <code>?room=代碼</code> 即可邀朋友一起連線（離線時自動由 AI 同學陪伴）</div>
+    </div>
+  </div>
+
+  <!-- Top Left Status -->
+  <div id="hud-topleft" class="hud-layer">
+    <div class="glass status-card">
+      <div class="zone-row">
+        <span>📍</span>
+        <span id="zone-name">行政大樓</span>
+      </div>
+      <div class="zone-meta">
+        <span class="stat-pill" id="stat-elev">海拔 8m</span>
+        <span class="stat-pill" id="stat-disc">地標 0/22</span>
+        <span class="stat-pill" id="stat-coin">彩蛋 0/15</span>
+      </div>
+      <div class="zone-meta" style="margin-top:3px;">
+        <span class="stat-pill" id="stat-snack">早餐 2 · 香蕉 3</span>
+      </div>
+    </div>
+    <div id="challenge-card" class="glass challenge-card" style="display:none;">
+      <div id="chal-title" style="font-weight:700;color:#ffd175;"></div>
+      <div id="chal-info" style="font-size:12px;margin-top:2px;"></div>
+      <button id="btn-chal-cancel">放棄挑戰</button>
+    </div>
+  </div>
+
+  <!-- Top Center Time & Quick Controls -->
+  <div id="hud-topcenter" class="glass hud-layer">
+    <button class="time-btn" data-time="6.2" title="日出">🌅</button>
+    <button class="time-btn" data-time="12.5" title="正午">☀️</button>
+    <button class="time-btn" data-time="17.4" title="西子灣夕陽">🌇</button>
+    <button class="time-btn" data-time="21.5" title="星空夜景">🌙</button>
+    <input id="time-slider" type="range" min="0" max="24" step="0.1" value="16.8" />
+    <span id="time-label">16:48</span>
+    <button id="btn-photo" class="icon-btn" title="拍照 / 截圖">📸</button>
+    <button id="btn-mute" class="icon-btn" title="音效開關">🔊</button>
+    <button id="btn-help" class="icon-btn" title="操作說明 (Tab)">?</button>
+  </div>
+
+  <!-- Top Right Minimap + NSYSU.io Leaderboard -->
+  <div id="hud-topright" class="hud-layer">
+    <div id="minimap-wrap" class="glass" title="點擊開啟全螢幕地圖 (M)">
+      <canvas id="minimap-canvas"></canvas>
+      <div class="minimap-hint">地圖 / 傳送 [M]</div>
+    </div>
+    <div id="io-leaderboard" class="glass">
+      <div class="lb-head">
+        <span><span id="io-status-dot" class="status-dot offline"></span><strong id="io-room-badge">#WESTBAY · 6人</strong></span>
+        <button id="btn-invite" class="invite-btn" title="複製房間邀請連結">🔗 邀請</button>
+      </div>
+      <div id="io-lb-list"></div>
+    </div>
+  </div>
+
+  <!-- Bottom Left Chat + Side Challenges -->
+  <div id="hud-bottomleft" class="hud-layer">
+    <div id="io-chat" class="glass">
+      <div id="chat-log"></div>
+      <div class="emote-row">
+        <button class="emote-pill" data-msg="🐒 小心猴子！">🐒 小心猴子</button>
+        <button class="emote-pill" data-msg="🌅 夕陽超美">🌅 夕陽超美</button>
+        <button class="emote-pill" data-msg="🛵 衝文學院！">🛵 衝文學院</button>
+        <button class="emote-pill" data-msg="🪂 一起飛！">🪂 一起飛</button>
+      </div>
+      <div class="chat-input-row">
+        <input id="chat-input" type="text" maxlength="60" placeholder="按 Enter 聊天..." />
+        <button id="btn-chat-send">送出</button>
+      </div>
+    </div>
+    <button id="chal-morning" class="chal-trigger">🏁 早八衝堂大作戰（隧道→文學院）</button>
+    <button id="chal-photo" class="chal-trigger">📸 西灣夕陽攝影師（拍 3 大景）</button>
+    <button id="chal-kayak" class="chal-trigger">🛶 西子灣海域巡航（獨木舟闖浮標）</button>
+  </div>
+
+  <!-- Interact Prompt -->
+  <div id="interact-prompt" class="glass hud-layer"></div>
+
+  <!-- Bottom Center Mode Bar -->
+  <div id="hud-bottom" class="glass hud-layer">
+    <button class="mode-btn active" data-mode="walk"><span class="m-key">1</span><span class="m-icon">🚶</span><span class="m-lbl">步行</span></button>
+    <button class="mode-btn" data-mode="scooter"><span class="m-key">2</span><span class="m-icon">🛵</span><span class="m-lbl">機車</span></button>
+    <button class="mode-btn" data-mode="bike"><span class="m-key">3</span><span class="m-icon">🚲</span><span class="m-lbl">單車</span></button>
+    <button class="mode-btn" data-mode="kayak"><span class="m-key">4</span><span class="m-icon">🛶</span><span class="m-lbl">獨木舟</span></button>
+    <button class="mode-btn" data-mode="glider"><span class="m-key">5</span><span class="m-icon">🪂</span><span class="m-lbl">滑翔翼</span></button>
+    <button class="mode-btn" data-mode="drone"><span class="m-key">P</span><span class="m-icon">🎥</span><span class="m-lbl">攝影機</span></button>
+    <div class="hud-divider"></div>
+    <div id="speed-box">
+      <div id="speed-val">0</div>
+      <div id="speed-unit">km/h</div>
+    </div>
+    <div class="hud-divider"></div>
+    <button id="btn-banana" class="action-pill" title="丟出香蕉誘餌分散獼猴 (Q)">🍌 [Q]</button>
+    <button id="btn-shoo" class="action-pill" title="拍手驅趕附近獼猴 (F)">👏 [F]</button>
+    <button id="btn-map-open" class="action-pill" title="開啟全螢幕校園地圖 (M)">🗺️ [M]</button>
+  </div>
+
+  <!-- Discovery Banner -->
+  <div id="discovery-banner" class="glass">
+    <div class="d-tag">發現新地標</div>
+    <div class="d-title"></div>
+    <div class="d-desc"></div>
+  </div>
+
+  <!-- Toast Container -->
+  <div id="toast-container"></div>
+
+  <!-- Camera Flash -->
+  <div id="camera-flash"></div>
+
+  <!-- Fullscreen Interactive Map Modal -->
+  <div id="map-modal">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2>🗺️ 國立中山大學 真實地理全圖（點擊任意位置或右側地標即可快速傳送）</h2>
+        <button id="btn-map-close" class="close-btn">關閉 [M]</button>
+      </div>
+      <div class="map-body">
+        <div id="fullmap-wrap">
+          <canvas id="fullmap-canvas"></canvas>
+        </div>
+        <div id="landmark-sidebar"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Help / Controls Modal -->
+  <div id="help-modal">
+    <div class="modal-card help-card">
+      <div class="modal-header" style="padding:0 0 12px 0;">
+        <h2>🎮 操作說明</h2>
+        <button id="btn-help-close" class="close-btn">關閉</button>
+      </div>
+      <div class="help-grid">
+        <div><span class="kbd">W A S D</span> / 方向鍵</div><div>移動 / 轉向 / 滑翔操控</div>
+        <div><span class="kbd">Shift</span></div><div>衝刺 / 加速</div>
+        <div><span class="kbd">Space</span></div><div>跳躍（高空墜落時再按一次張開滑翔翼！無人機模式下為上升）</div>
+        <div>滑鼠拖曳 / 雙擊</div><div>轉動視角（滾輪調整鏡頭距離）</div>
+        <div><span class="kbd">1</span> ~ <span class="kbd">5</span></div><div>切換：步行 / 機車 / YouBike 單車 / 西灣獨木舟 / 壽山滑翔翼</div>
+        <div><span class="kbd">P</span></div><div>自由無人機空拍模式（<span class="kbd">C</span> 下降）</div>
+        <div><span class="kbd">V</span></div><div>切換 第一人稱 / 第三人稱 視角</div>
+        <div><span class="kbd">E</span></div><div>互動：搭乘或下車「中山環校公車」/ 向攤販購買早餐珍奶</div>
+        <div><span class="kbd">Q</span> / <span class="kbd">F</span></div><div>丟香蕉誘餌 / 拍手驅趕台灣獼猴</div>
+        <div><span class="kbd">H</span></div><div>騎車按喇叭・鈴聲 / 步行時隱藏或顯示 HUD</div>
+        <div><span class="kbd">M</span></div><div>開啟互動式校園地圖與快速傳送</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Zero-dependency local scripts (works via GitHub Pages, itch.io, localhost & file://) -->
+  <script src="vendor/three.min.js"></script>
+  <script src="vendor/mqtt.min.js"></script>
+  <script src="data/nsysu-world.js"></script>
+  <script src="js/config.js"></script>
+  <script src="js/textures.js"></script>
+  <script src="js/audio.js"></script>
+  <script src="js/terrain.js"></script>
+  <script src="js/buildings.js"></script>
+  <script src="js/player.js"></script>
+  <script src="js/entities.js"></script>
+  <script src="js/gameplay.js"></script>
+  <script src="js/multiplayer.js"></script>
+  <script src="js/ui.js"></script>
+  <script src="js/main.js"></script>
+</body>
+</html>
