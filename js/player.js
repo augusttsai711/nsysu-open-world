@@ -11,6 +11,8 @@ window.NSYSU.player = (function () {
     camPitch: 0.22,
     camDist: 10.5,
     firstPerson: false,
+    fpLookYaw: 0,
+    fpLookPitch: 0,
     mode: 'walk', // 'walk' | 'scooter' | 'car' | 'bike' | 'kayak' | 'glider' | 'drone' | 'bus'
     vehModel: '',
     vehName: '',
@@ -122,13 +124,23 @@ window.NSYSU.player = (function () {
     clearActiveHero();
     const hero = window.NSYSU.vehicles.createHeroVehicle(vehData.modelId, vehData.colorHex, vehData.plate, true);
     activeVehMount.add(hero.group);
+    let cockpit = null;
+    if (hero.spec.kind === 'car' && window.NSYSU.vehicles.createCarCockpit) {
+      cockpit = window.NSYSU.vehicles.createCarCockpit(hero.modelId, hero.colorHex);
+      activeVehMount.add(cockpit.group);
+    } else if ((hero.spec.kind === 'scooter' || hero.spec.kind === 'bike') && window.NSYSU.vehicles.createScooterCockpit) {
+      cockpit = window.NSYSU.vehicles.createScooterCockpit(hero.modelId, hero.colorHex);
+      activeVehMount.add(cockpit.group);
+    }
     currentVehicle = {
       modelId: hero.modelId,
       colorHex: hero.colorHex,
       colorName: hero.colorName,
       plate: hero.plate,
       spec: hero.spec,
-      hero
+      hero,
+      cockpit,
+      dashAccum: 0
     };
     lastVehicleInfo = {
       modelId: hero.modelId,
@@ -251,13 +263,15 @@ window.NSYSU.player = (function () {
       else if (e.code === 'Digit6') setMode('audi_a6');
       else if (e.code === 'KeyP') setMode(state.mode === 'drone' ? 'walk' : 'drone');
       else if (e.code === 'KeyV') {
-        state.firstPerson = !state.firstPerson;
-        window.NSYSU.ui.toast(state.firstPerson ? '📷 第一人稱視角' : '🎥 第三人稱視角');
+        toggleFirstPerson();
       } else if (e.code === 'KeyH') {
         if (state.mode === 'bike' || state.mode === 'scooter' || state.mode === 'car') {
           const kind = state.vehModel === 'audi_a6' ? 'audi_a6' : (state.mode === 'car' ? 'car' : (state.mode === 'bike' ? 'bike' : 'scooter'));
           if (window.NSYSU.audio.playHorn) window.NSYSU.audio.playHorn(kind);
           else window.NSYSU.audio.playBell();
+          if (window.NSYSU.gameplay && window.NSYSU.gameplay.handleMissionInteract && window.NSYSU.gameplay.handleMissionInteract(state, 'horn')) {
+            return;
+          }
           window.NSYSU.ui.toast(kind === 'audi_a6' ? '📢 叭——！（Audi 雙音低沉喇叭）' : (kind === 'car' ? '📢 叭——！（汽車喇叭）' : (kind === 'bike' ? '🔔 叮鈴叮鈴！借過一下～' : '📢 叭叭！')));
         } else {
           document.body.classList.toggle('hud-hidden');
@@ -304,16 +318,27 @@ window.NSYSU.player = (function () {
     });
     window.addEventListener('mouseup', () => { isDragging = false; });
     window.addEventListener('mousemove', e => {
+      const inFpVeh = state.firstPerson && (state.mode === 'car' || state.mode === 'scooter' || state.mode === 'bike');
       if (pointerLocked) {
-        state.camYaw -= e.movementX * 0.0028;
-        state.camPitch = Math.max(-0.55, Math.min(1.15, state.camPitch + e.movementY * 0.0024));
+        if (inFpVeh) {
+          state.fpLookYaw = Math.max(-1.45, Math.min(1.45, state.fpLookYaw - e.movementX * 0.0028));
+          state.fpLookPitch = Math.max(-0.28, Math.min(0.38, state.fpLookPitch + e.movementY * 0.0024));
+        } else {
+          state.camYaw -= e.movementX * 0.0028;
+          state.camPitch = Math.max(-0.55, Math.min(1.15, state.camPitch + e.movementY * 0.0024));
+        }
       } else if (isDragging) {
         const dx = e.clientX - lastMouseX;
         const dy = e.clientY - lastMouseY;
         lastMouseX = e.clientX;
         lastMouseY = e.clientY;
-        state.camYaw -= dx * 0.0052;
-        state.camPitch = Math.max(-0.55, Math.min(1.15, state.camPitch + dy * 0.0042));
+        if (inFpVeh) {
+          state.fpLookYaw = Math.max(-1.45, Math.min(1.45, state.fpLookYaw - dx * 0.0052));
+          state.fpLookPitch = Math.max(-0.28, Math.min(0.38, state.fpLookPitch + dy * 0.0042));
+        } else {
+          state.camYaw -= dx * 0.0052;
+          state.camPitch = Math.max(-0.55, Math.min(1.15, state.camPitch + dy * 0.0042));
+        }
       }
     });
     canvas.addEventListener('contextmenu', e => e.preventDefault());
@@ -347,6 +372,9 @@ window.NSYSU.player = (function () {
       const ground = window.NSYSU.terrain.getSurfaceHeight(state.x, state.z, state.y);
       state.y = ground + 0.1;
       window.NSYSU.ui.toast('🚌 已從環校公車下車');
+      return;
+    }
+    if (window.NSYSU.gameplay && window.NSYSU.gameplay.handleMissionInteract && window.NSYSU.gameplay.handleMissionInteract(state, 'interact')) {
       return;
     }
     if (window.NSYSU.entities && window.NSYSU.entities.isNearBus(state.x, state.z)) {
@@ -400,9 +428,12 @@ window.NSYSU.player = (function () {
 
     if (newMode === 'scooter') {
       if (state.mode === 'walk' && tryClaimOrEnterVehicle()) return;
-      if (currentVehicle && (currentVehicle.spec.kind === 'scooter' || currentVehicle.spec.kind === 'car')) return;
+      if (currentVehicle && currentVehicle.spec.kind === 'scooter') return;
       if (currentVehicle) dismountAndPark();
-      mountVehicle(lastVehicleInfo);
+      const targetVeh = (lastVehicleInfo && window.NSYSU.vehicles && window.NSYSU.vehicles.MODELS[lastVehicleInfo.modelId] && window.NSYSU.vehicles.MODELS[lastVehicleInfo.modelId].kind === 'scooter')
+        ? lastVehicleInfo
+        : { modelId: 'mmbcu', colorHex: 0x2c5c46, colorName: '曠野綠', plate: 'NSU-158' };
+      mountVehicle(targetVeh);
       return;
     }
 
@@ -474,6 +505,19 @@ window.NSYSU.player = (function () {
     }
   }
 
+  function toggleFirstPerson() {
+    state.firstPerson = !state.firstPerson;
+    if (state.firstPerson) {
+      state.fpLookYaw = 0;
+      state.fpLookPitch = 0;
+    }
+    updateVehicleMeshes();
+    const msg = state.firstPerson
+      ? (state.mode === 'car' ? '🚘 第一人稱駕駛座視角（滑鼠拖曳可左右轉頭）' : (state.mode === 'scooter' || state.mode === 'bike' ? '🛵 第一人稱龍頭視角（滑鼠拖曳可左右查看）' : '📷 第一人稱視角'))
+      : '🎥 第三人稱視角';
+    if (window.NSYSU.ui) window.NSYSU.ui.toast(msg);
+  }
+
   function applyPaintColor(hex, name) {
     if (!currentVehicle) return false;
     currentVehicle.colorHex = hex;
@@ -490,6 +534,9 @@ window.NSYSU.player = (function () {
       window.NSYSU.mmbcu.applyColorway(currentVehicle.hero, cwMap[hex] || 'mambaGreen');
     } else if (currentVehicle.hero && currentVehicle.hero.bodyMat) {
       currentVehicle.hero.bodyMat.color.setHex(hex);
+    }
+    if (currentVehicle.cockpit && currentVehicle.cockpit.hoodMat) {
+      currentVehicle.cockpit.hoodMat.color.setHex(hex);
     }
     return true;
   }
@@ -544,12 +591,21 @@ window.NSYSU.player = (function () {
     } else if (currentVehicle.hero && currentVehicle.hero.bodyMat) {
       currentVehicle.hero.bodyMat.color.setHex(next.hex);
     }
+    if (currentVehicle.cockpit && currentVehicle.cockpit.hoodMat) {
+      currentVehicle.cockpit.hoodMat.color.setHex(next.hex);
+    }
     window.NSYSU.ui.toast(`🎨 「${currentVehicle.spec.short}」烤漆已切換：${next.name}`);
   }
 
   function updateVehicleMeshes() {
     if (!avatarGrp || !charParts) return;
-    activeVehMount.visible = !!currentVehicle && (state.mode === 'scooter' || state.mode === 'car' || state.mode === 'bike');
+    const inVeh = !!currentVehicle && (state.mode === 'scooter' || state.mode === 'car' || state.mode === 'bike');
+    activeVehMount.visible = inVeh;
+    if (currentVehicle && currentVehicle.hero && currentVehicle.cockpit) {
+      const useCockpit = state.firstPerson && inVeh;
+      currentVehicle.hero.group.visible = !useCockpit;
+      currentVehicle.cockpit.group.visible = useCockpit;
+    }
     kayakMesh.visible = (state.mode === 'kayak');
     gliderMesh.visible = (state.mode === 'glider');
     charParts.group.visible = !state.firstPerson && state.mode !== 'drone' && state.mode !== 'bus';
@@ -975,6 +1031,32 @@ window.NSYSU.player = (function () {
           }
         }
       }
+      // Animate first-person 3D cockpit steering wheel / handlebars / shifter / live digital dash!
+      if (state.firstPerson && currentVehicle.cockpit) {
+        const ck = currentVehicle.cockpit;
+        if (ck.wheelPivot) {
+          ck.wheelPivot.rotation.z = THREE.MathUtils.lerp(ck.wheelPivot.rotation.z, -rIn * 1.35, dt * 10);
+        }
+        if (ck.barPivot) {
+          ck.barPivot.rotation.y = THREE.MathUtils.lerp(ck.barPivot.rotation.y, -rIn * 0.30, dt * 10);
+        }
+        if (ck.shifterPivot) {
+          const gAng = { P: -0.32, R: -0.16, N: 0.0, D: 0.16, S: 0.32 }[state.gear || 'D'] || 0;
+          ck.shifterPivot.rotation.x = THREE.MathUtils.lerp(ck.shifterPivot.rotation.x, gAng, dt * 12);
+        }
+        if (!isDragging && !pointerLocked && Math.abs(state.speed) > 1.5) {
+          state.fpLookYaw = THREE.MathUtils.lerp(state.fpLookYaw, 0, dt * 2.2);
+        }
+        currentVehicle.dashAccum = (currentVehicle.dashAccum || 0) + dt;
+        if (currentVehicle.dashAccum >= 0.09) {
+          currentVehicle.dashAccum = 0;
+          if (state.mode === 'car') {
+            ck.updateDash(state.speed * 3.6, state.rpm, state.gear, state.autoGearNum);
+          } else {
+            ck.updateDash(state.speed * 3.6, currentVehicle.spec.short);
+          }
+        }
+      }
     }
 
     if (state.mode === 'scooter' || state.mode === 'bike') {
@@ -991,6 +1073,22 @@ window.NSYSU.player = (function () {
 
   function updateCamera(camera, dt, targetY) {
     if (state.firstPerson) {
+      if ((state.mode === 'car' || state.mode === 'scooter' || state.mode === 'bike') && currentVehicle) {
+        const localEye = state.mode === 'car'
+          ? new THREE.Vector3(-0.36, 1.24, 0.16)
+          : new THREE.Vector3(0, 1.48, 0.22);
+        localEye.applyAxisAngle(new THREE.Vector3(0, 1, 0), state.yaw);
+        camera.position.set(
+          state.x + localEye.x + (state.camShake > 0.01 ? (Math.random() - 0.5) * state.camShake * 0.5 : 0),
+          state.y + localEye.y + (state.camShake > 0.01 ? (Math.random() - 0.5) * state.camShake * 0.4 : 0),
+          state.z + localEye.z + (state.camShake > 0.01 ? (Math.random() - 0.5) * state.camShake * 0.5 : 0)
+        );
+        camera.rotation.order = 'YXZ';
+        camera.rotation.y = state.yaw + state.fpLookYaw;
+        camera.rotation.x = -state.fpLookPitch;
+        camera.rotation.z = (state.mode === 'scooter' || state.mode === 'bike') ? avatarGrp.rotation.z * 0.45 : 0;
+        return;
+      }
       camera.position.set(state.x, targetY + 0.1, state.z);
       camera.rotation.order = 'YXZ';
       camera.rotation.y = state.camYaw;
@@ -1081,6 +1179,7 @@ window.NSYSU.player = (function () {
     shiftGear,
     repairVehicle,
     applyPaintColor,
+    toggleFirstPerson,
     getState: () => state,
     isOnRooftop: () => !!state.onRooftop
   };

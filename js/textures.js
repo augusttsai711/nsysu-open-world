@@ -172,12 +172,33 @@ window.NSYSU.textures = (function () {
         frame: '#ede6db', glassTop: '#4a5a69', glassMid: '#3d4a57', glassBot: '#2a3540',
         rows: 4, cols: 4, winH: 0.42, darkRatio: 0.44, seed: 2, roughness: 0.86, metalness: 0.04
       },
-      // 圖資大樓 12F signature NSYSU terracotta-red accent + limestone columns + slate glass
+      // 圖資大樓 11F signature crisp limestone pilasters + deep terracotta spandrels + tall slate curtain glass!
       libraryTower: {
-        base: '#ab4f3b', pattern: 'terracotta', ribbon: true,
-        slab: '#e4dccd', slabH: 16, pilasters: true, pilasterColor: '#e6ded0',
-        frame: '#3d4a57', glassTop: '#566c80', glassMid: '#3d4a57', glassBot: '#26313b',
-        rows: 4, cols: 3, winH: 0.54, darkRatio: 0.36, seed: 3, roughness: 0.72, metalness: 0.10
+        base: '#9c4330', pattern: 'terracotta', ribbon: true,
+        slab: '#ece5d9', slabH: 18, pilasters: true, pilasterColor: '#efe9de',
+        frame: '#2d3944', glassTop: '#5e7e98', glassMid: '#3a5469', glassBot: '#1f303d',
+        rows: 4, cols: 3, winH: 0.56, darkRatio: 0.34, seed: 3, roughness: 0.66, metalness: 0.14
+      },
+      // 國際研究大樓 pale warm stone + modern ocean-blue horizontal glass curtain wall
+      irGlass: {
+        base: '#e4ddd2', pattern: 'terracotta', ribbon: true,
+        slab: '#d6cfc4', slabH: 16, pilasters: true, pilasterColor: '#ebe5db',
+        frame: '#25394a', glassTop: '#5c98bd', glassMid: '#2e6588', glassBot: '#1a3c54',
+        rows: 4, cols: 4, winH: 0.58, darkRatio: 0.32, seed: 11, roughness: 0.42, metalness: 0.28
+      },
+      // 理工長廊（理工學院 / 物理 / 化學 / 生科 / 材料）warm red brick + bold cream concrete corridor slabs!
+      engArcade: {
+        base: '#a64d36', pattern: 'brick', mortar: 'rgba(238,224,205,0.28)',
+        slab: '#ede7dc', slabH: 22, pilasters: true, pilasterColor: '#ebe4d8',
+        frame: '#3e3530', glassTop: '#4c6578', glassBot: '#263642',
+        rows: 4, cols: 4, winH: 0.46, darkRatio: 0.42, seed: 12, roughness: 0.84, metalness: 0.05
+      },
+      // 電資大樓 modern light-grey granite stone + sleek dark-tinted ribbon windows
+      eecsModern: {
+        base: '#cfd4d8', pattern: 'terracotta', ribbon: true,
+        slab: '#b4bcc2', slabH: 16, pilasters: true, pilasterColor: '#dce0e3',
+        frame: '#242b33', glassTop: '#4a647a', glassMid: '#2b3e4f', glassBot: '#192530',
+        rows: 4, cols: 4, winH: 0.54, darkRatio: 0.36, seed: 13, roughness: 0.52, metalness: 0.20
       },
       // 文學院 / 藝術大樓 warm hillside brick & sunlit cream colonnades
       artsBrick: {

@@ -296,8 +296,17 @@ window.NSYSU.config = {
       else { roof = 'gable'; levels = levels || 2; }
     } else if (n.includes('圖資大樓')) {
       style = 'libraryTower';
-      levels = 12;
+      levels = 11;
       roof = 'helipad';
+    } else if (n.includes('國際研究')) {
+      style = 'irGlass';
+      levels = levels || 6;
+    } else if (n.includes('電資')) {
+      style = 'eecsModern';
+      levels = levels || 7;
+    } else if (n.includes('理工學院') || n.includes('材料') || n.includes('物理') || n.includes('化學') || n.includes('生科')) {
+      style = 'engArcade';
+      levels = levels || 5;
     } else if (n.includes('海洋科學') || n.includes('海工館') || n.includes('海洋資源') || n.includes('造波池')) {
       style = 'marineBlue';
       levels = n.includes('造波池') ? 1 : (levels || 4);
@@ -320,9 +329,9 @@ window.NSYSU.config = {
       style = 'artsBrick';
       levels = levels || 4;
       roof = 'terrace';
-    } else if (n.includes('電資') || n.includes('材料') || n.includes('國際研究') || n.includes('社會科學') || n.includes('管理學院')) {
+    } else if (n.includes('社會科學') || n.includes('管理學院')) {
       style = 'nsysuTerracotta';
-      levels = levels || (n.includes('國際研究') ? 6 : 5);
+      levels = levels || 5;
     } else if (n.includes('西子灣沙灘會館')) {
       style = 'historicVilla';
       levels = 3;

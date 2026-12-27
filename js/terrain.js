@@ -322,11 +322,45 @@ window.NSYSU.terrain = (function () {
     return minD;
   }
 
-  // Exact 1:1 nsysu-guard ground height (ZERO artificial warping by roads/parking lots!)
+  // Exact 1:1 nsysu-guard ground height + crisp Activity Center & Library mountain-side grading!
   function getTerrainHeight(x, z) {
     const tr = guardTerraceAt(x, z);
     if (tr !== null) return tr;
-    return getRawDemHeight(x, z);
+    let h = getRawDemHeight(x, z);
+
+    // 1. Library mountain-side (圖資大樓面山側: rear parking court X[4..96], Z[-150..-126] flat at 14.4m;
+    //    north slope ramps cleanly 14.4 -> 19.2; east mountain tier sits crisply at 14.6m vs upper 21.4m)
+    if (x >= 2 && x <= 130 && z >= -164 && z <= -58) {
+      if (x >= 4 && x <= 96 && z >= -150 && z <= -126) {
+        h = 14.4;
+      } else if (x >= 4 && x <= 96 && z >= -164 && z < -150) {
+        const tN = Math.max(0, Math.min(1, (-150 - z) / 14.0));
+        const stN = tN * tN * (3 - 2 * tN);
+        h = 14.4 + (Math.max(19.2, h) - 14.4) * stN;
+      } else if (x >= 56 && x <= 98.5 && z >= -126 && z <= -60) {
+        // Lower court east of 圖資大樓 & west of 理工二道 retaining wall (clean flat 14.6m)
+        const tx = Math.max(0, Math.min(1, (x - 94.0) / 4.5));
+        h = Math.min(h, 14.6 + tx * 0.4);
+      } else if (x >= 102 && x <= 128 && z >= -136 && z <= -60) {
+        // Upper terrace (理工二道 / 工學院北翼 at 21.4m)
+        const tx = Math.max(0, Math.min(1, (x - 102) / 5.0));
+        h = h * (1 - tx * 0.6) + 21.4 * (tx * 0.6);
+      }
+    }
+
+    // 2. Activity Center south/west front apron (eliminate mountain foothill lump outside south wall!)
+    if (x >= -98 && x <= -16 && z >= -196 && z <= -156) {
+      const bx = Math.max(0, Math.min(1, (x + 96) / 6.0)) * Math.max(0, Math.min(1, (-16 - x) / 8.0));
+      const bz = Math.max(0, Math.min(1, (z + 193) / 6.0)) * Math.max(0, Math.min(1, (-156 - z) / 8.0));
+      const blend = bx * bz;
+      if (blend > 0.001) {
+        const wFrac = Math.max(0, Math.min(1, (x + 96) / 62.0));
+        const targetApron = 12.6 + wFrac * 2.0; // 12.6m at roundabout -> 14.6m at south front entry
+        h = h * (1 - blend) + Math.min(h, targetApron) * blend;
+      }
+    }
+
+    return h;
   }
 
   // Exact barycentric height matching THREE.PlaneGeometry triangle split diagonal (a + b < 1)
@@ -419,39 +453,96 @@ window.NSYSU.terrain = (function () {
       const z = pos.getZ(i);
       let y = getTerrainHeight(x, z);
 
-      // Carve terrain cleanly below staircase patches (checking 4 nearby offsets for 5m cell corners!)
-      let stairCarve = null;
-      const pCenter = guardPatchAt(x, z);
-      if (pCenter !== null && guardPatches.some(p => p.kind === 'stairs' && p.marks && x >= Math.min(p.a[0][0], p.a[1][0], p.b[0][0], p.b[1][0]) - 3.5 && x <= Math.max(p.a[0][0], p.a[1][0], p.b[0][0], p.b[1][0]) + 3.5 && z >= Math.min(p.a[0][1], p.a[1][1], p.b[0][1], p.b[1][1]) - 3.5 && z <= Math.max(p.a[0][1], p.a[1][1], p.b[0][1], p.b[1][1]) + 3.5)) {
-        stairCarve = pCenter;
-      } else {
-        for (const [ox, oz] of [
-          [-4.8, 0], [4.8, 0], [0, -4.8], [0, 4.8],
-          [-3.5, -3.5], [3.5, -3.5], [-3.5, 3.5], [3.5, 3.5]
-        ]) {
-          const pn = guardPatchAt(x + ox, z + oz);
-          if (pn !== null && guardPatches.some(p => p.kind === 'stairs' && x + ox >= Math.min(p.a[0][0], p.a[1][0], p.b[0][0], p.b[1][0]) - 0.8 && x + ox <= Math.max(p.a[0][0], p.a[1][0], p.b[0][0], p.b[1][0]) + 0.8 && z + oz >= Math.min(p.a[0][1], p.a[1][1], p.b[0][1], p.b[1][1]) - 0.8 && z + oz <= Math.max(p.a[0][1], p.a[1][1], p.b[0][1], p.b[1][1]) + 0.8)) {
-            if (stairCarve === null || pn < stairCarve) stairCarve = pn;
+      // Ensure no raw hillside vertex pokes above any guardTerrace slab (within 2.6m margin!)
+      for (let tiIdx = 0; tiIdx < guardTerraces.length; tiIdx++) {
+        const tr = guardTerraces[tiIdx];
+        if (x >= tr.box[0] - 2.6 && x <= tr.box[2] + 2.6 && z >= tr.box[1] - 2.6 && z <= tr.box[3] + 2.6) {
+          const trY = tr.f ? tr.f(x, z) : tr.y;
+          if (pointInPoly(tr.poly, x, z)) {
+            y = Math.min(y, trY - 0.08);
+          } else {
+            y = Math.min(y, trY + 0.02);
           }
         }
       }
-      if (stairCarve !== null) y = Math.min(y, stairCarve - 0.65);
 
-      // Carve terrain cleanly below tunnel floor strictly along the tunnel bore
+      // Carve terrain cleanly below ALL staircase patches using exact local (t, u) coordinates!
+      let stairCarve = null;
+      for (let pi = 0; pi < guardPatches.length; pi++) {
+        const p = guardPatches[pi];
+        if (p.kind !== 'stairs' || !p.a || !p.n || !p.d) continue;
+        const ddx = x - p.a[0][0], ddz = z - p.a[0][1];
+        const tLoc = ddx * p.n[0] + ddz * p.n[1];
+        if (tLoc < -3.8 || tLoc > p.len + 3.8) continue;
+        const uLoc = ddx * p.d[0] + ddz * p.d[1];
+        const uMin = Math.min(0, p.u0) - 3.8;
+        const uMax = Math.max(p.w, p.u1) + 3.8;
+        if (uLoc < uMin || uLoc > uMax) continue;
+        const tClamp = Math.max(0, Math.min(p.len, tLoc));
+        let sY = p.y0 + (p.y1 - p.y0) * (tClamp / (p.len || 1));
+        if (p.marks && p.marks.length) {
+          const mk = p.marks.find(m => tClamp <= m[1]) || p.marks[p.marks.length - 1];
+          sY = Math.min(sY, mk[2]);
+        }
+        if (stairCarve === null || sY < stairCarve) stairCarve = sY;
+      }
+      if (stairCarve !== null) y = Math.min(y, stairCarve - 0.85);
+
+      // Carve 西子灣隧道 mouths WIDE OPEN (interior bore triangles are cleanly cut from geo.index below!)
       if (tunnelMeta) {
         const ti = getTunnelInfo(x, z);
-        if (ti && ti.s >= -18 && ti.s <= tunnelMeta.totalLen + 18 && ti.d < 11) {
-          const radial = ti.d < 7.0 ? 1.0 : Math.max(0, 1 - (ti.d - 7.0) / 4.0);
-          const endFade = ti.s < 0 ? Math.max(0, 1 + ti.s / 18)
-            : (ti.s > tunnelMeta.totalLen ? Math.max(0, 1 - (ti.s - tunnelMeta.totalLen) / 18) : 1.0);
-          const blend = radial * endFade;
-          const mouthOffset = (ti.s >= 0 && ti.s <= tunnelMeta.totalLen) ? -0.35 : -0.25;
-          y = y * (1 - blend) + (ti.floorY + mouthOffset) * blend;
+        if (ti && ti.s >= -32 && ti.s <= tunnelMeta.totalLen + 32 && ti.d < 11.5) {
+          const radial = ti.d < 7.2 ? 1.0 : Math.max(0, 1 - (ti.d - 7.2) / 4.3);
+          const nearWest = ti.s >= -32 && ti.s <= 14;
+          const nearEast = ti.s >= tunnelMeta.totalLen - 14 && ti.s <= tunnelMeta.totalLen + 32;
+          if (nearWest || nearEast) {
+            const endFade = nearWest
+              ? (ti.s < 0 ? Math.max(0, 1 + ti.s / 32) : 1.0)
+              : (ti.s > tunnelMeta.totalLen ? Math.max(0, 1 - (ti.s - tunnelMeta.totalLen) / 32) : 1.0);
+            const blend = radial * Math.max(0, Math.min(1, endFade));
+            y = y * (1 - blend) + (ti.floorY - 0.70) * blend;
+          }
         }
       }
 
       pos.setY(i, y);
       meshHeights[i] = y;
+    }
+
+    // Cut genuine 3D holes in terrainMesh index strictly for:
+    //   (a) 西子灣隧道 bore openings (so mountain triangles never block the tunnel arch!)
+    //   (b) All nsysu-guard staircases (so sloping grass never slices across concrete treads!)
+    if (geo.index) {
+      const srcIdx = geo.index.array;
+      const keptIdx = [];
+      for (let ii = 0; ii < srcIdx.length; ii += 3) {
+        const i0 = srcIdx[ii], i1 = srcIdx[ii + 1], i2 = srcIdx[ii + 2];
+        const cx = (pos.getX(i0) + pos.getX(i1) + pos.getX(i2)) / 3;
+        const cz = (pos.getZ(i0) + pos.getZ(i1) + pos.getZ(i2)) / 3;
+        let skip = false;
+        if (tunnelMeta) {
+          const ti = getTunnelInfo(cx, cz);
+          if (ti && ti.d < tunnelMeta.halfWidth + 0.5 && ti.s > -4 && ti.s < tunnelMeta.totalLen + 4) {
+            skip = true;
+          }
+        }
+        if (!skip) {
+          for (let pi = 0; pi < guardPatches.length; pi++) {
+            const p = guardPatches[pi];
+            if (p.kind !== 'stairs' || !p.a || !p.n || !p.d) continue;
+            const ddx = cx - p.a[0][0], ddz = cz - p.a[0][1];
+            const tLoc = ddx * p.n[0] + ddz * p.n[1];
+            if (tLoc < -1.0 || tLoc > p.len + 1.0) continue;
+            const uLoc = ddx * p.d[0] + ddz * p.d[1];
+            const k = Math.max(0, Math.min(1, tLoc / (p.len || 1)));
+            const uL = p.u0 * k - 1.0;
+            const uR = p.w + (p.u1 - p.w) * k + 1.0;
+            if (uLoc >= uL && uLoc <= uR) { skip = true; break; }
+          }
+        }
+        if (!skip) keptIdx.push(i0, i1, i2);
+      }
+      geo.setIndex(keptIdx);
     }
 
     geo.computeVertexNormals();
@@ -531,10 +622,10 @@ window.NSYSU.terrain = (function () {
   // Render ALL 22 nsysu-guard terrain.json patches (19 staircases + 3 ramps + 4-step circular disc) & recessed terraces!
   function buildGuardPatchesAndTerraces(scene) {
     const grp = new THREE.Group();
-    const concreteMat = new THREE.MeshLambertMaterial({ color: 0xc9bfb2, flatShading: true });
-    const treadMat = new THREE.MeshLambertMaterial({ color: 0xd6d0c4, flatShading: true });
-    const riserMat = new THREE.MeshLambertMaterial({ color: 0xb8b1a4, flatShading: true });
-    const asphaltPadMat = new THREE.MeshLambertMaterial({ color: 0x6b6470, flatShading: true });
+    const concreteMat = new THREE.MeshLambertMaterial({ color: 0xc9bfb2, flatShading: true, side: THREE.DoubleSide });
+    const treadMat = new THREE.MeshLambertMaterial({ color: 0xd6d0c4, flatShading: true, side: THREE.DoubleSide });
+    const riserMat = new THREE.MeshLambertMaterial({ color: 0xb8b1a4, flatShading: true, side: THREE.DoubleSide });
+    const asphaltPadMat = new THREE.MeshLambertMaterial({ color: 0x6b6470, flatShading: true, side: THREE.DoubleSide });
     const seaMuralMat = (window.NSYSU.textures && window.NSYSU.textures.getSeaMuralTexture)
       ? new THREE.MeshBasicMaterial({ map: window.NSYSU.textures.getSeaMuralTexture(), side: THREE.DoubleSide })
       : treadMat;
@@ -619,7 +710,8 @@ window.NSYSU.terrain = (function () {
         const stepRise = (p.y1 - p.y0) / Math.max(1, nSteps);
 
         for (let i = 0; i < nSteps; i++) {
-          const [t0, t1, y] = p.marks[i];
+          const [t0, t1, yRaw] = p.marks[i];
+          const y = yRaw + 0.10;
           const yLow = y - stepRise;
           const a0 = at(t0, L(t0)), b0 = at(t0, R(t0));
           const a1 = at(t1, L(t1)), b1 = at(t1, R(t1));
@@ -687,6 +779,47 @@ window.NSYSU.terrain = (function () {
         const cm = new THREE.Mesh(cg, new THREE.MeshLambertMaterial({ color: 0xc9bfb2, side: THREE.DoubleSide, flatShading: true }));
         grp.add(cm);
       }
+    }
+
+    // 3. Architectural concrete retaining walls & mountain-side grand staircase behind 圖資大樓!
+    const wallMat = new THREE.MeshLambertMaterial({ color: 0xc2b8aa, flatShading: true });
+    const capMat = new THREE.MeshLambertMaterial({ color: 0xe3dbd0, flatShading: true });
+    const hedgeMat = new THREE.MeshLambertMaterial({ color: 0x567f42, flatShading: true });
+
+    // North retaining wall behind 圖資大樓後方停車場 (Z = -151.5, X[6..96], 14.2m -> 19.2m)
+    const northWall = new THREE.Mesh(new THREE.BoxGeometry(90, 5.2, 1.4), wallMat);
+    northWall.position.set(51, 16.6, -151.5);
+    northWall.castShadow = true; northWall.receiveShadow = true;
+    grp.add(northWall);
+    const northCap = new THREE.Mesh(new THREE.BoxGeometry(90.6, 0.35, 1.9), capMat);
+    northCap.position.set(51, 19.35, -151.5);
+    grp.add(northCap);
+    const northHedge = new THREE.Mesh(new THREE.BoxGeometry(88, 1.2, 1.6), hedgeMat);
+    northHedge.position.set(51, 20.0, -152.3);
+    grp.add(northHedge);
+
+    // East mountain-side retaining wall between 圖資/理工 lower court (14.6m) and 理工二道 upper terrace (21.4m)
+    const eastWall = new THREE.Mesh(new THREE.BoxGeometry(1.6, 7.2, 74), wallMat);
+    eastWall.position.set(99.5, 17.8, -99.0);
+    eastWall.castShadow = true; eastWall.receiveShadow = true;
+    grp.add(eastWall);
+    const eastCap = new THREE.Mesh(new THREE.BoxGeometry(2.1, 0.38, 74.6), capMat);
+    eastCap.position.set(99.5, 21.55, -99.0);
+    grp.add(eastCap);
+    const eastHedge = new THREE.Mesh(new THREE.BoxGeometry(1.8, 1.1, 62), hedgeMat);
+    eastHedge.position.set(100.6, 22.1, -92.0);
+    grp.add(eastHedge);
+
+    // Grand stone hillside staircase connecting 圖資 lower court (X=86, Y=14.6) up to 理工二道 (X=101, Y=21.4)
+    const stSteps = 16;
+    for (let si = 0; si < stSteps; si++) {
+      const f = si / stSteps;
+      const sx = 86.5 + f * 13.5;
+      const sy = 14.6 + f * 6.8;
+      const step = new THREE.Mesh(new THREE.BoxGeometry(1.05, sy - 13.8, 8.6), si % 2 ? treadMat : concreteMat);
+      step.position.set(sx, 13.8 + (sy - 13.8) * 0.5, -124.5);
+      step.receiveShadow = true; step.castShadow = true;
+      grp.add(step);
     }
 
     scene.add(grp);
@@ -780,6 +913,15 @@ window.NSYSU.terrain = (function () {
       const lintel = new THREE.Mesh(new THREE.BoxGeometry(3.4, 3.0, hw * 2 + 4.4), archTrimMat); lintel.position.set(0, th + 1.4, 0); lintel.castShadow = true; pGrp.add(lintel);
       const sign = new THREE.Mesh(new THREE.PlaneGeometry(5.6, 1.4), signMat); sign.position.set(1.75, th + 1.4, 0); sign.rotation.y = Math.PI / 2; pGrp.add(sign);
       const signBack = new THREE.Mesh(new THREE.PlaneGeometry(5.6, 1.4), signMat); signBack.position.set(-1.75, th + 1.4, 0); signBack.rotation.y = -Math.PI / 2; pGrp.add(signBack);
+
+      // Flanking stone/concrete portal retaining wing-walls angled back into the hillside (clean tunnel mouth!)
+      for (const side of [-1, 1]) {
+        const wing = new THREE.Mesh(new THREE.BoxGeometry(1.6, th + 3.6, 7.2), archTrimMat);
+        wing.position.set(-1.4, (th + 3.6) * 0.5, side * (hw + 5.0));
+        wing.rotation.y = side * 0.38;
+        wing.castShadow = true; wing.receiveShadow = true;
+        pGrp.add(wing);
+      }
       grp.add(pGrp);
     }
 

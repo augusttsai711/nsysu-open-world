@@ -78,11 +78,17 @@
     <button id="btn-help" class="icon-btn" title="操作說明 (Tab)">?</button>
   </div>
 
-  <!-- Active GTA Delivery / Taxi Mission Card -->
+  <!-- Active GTA Multi-Step Interactive Mission Card -->
   <div id="delivery-card" class="glass hud-layer" style="display:none;">
     <div class="deliv-row">
       <span id="delivery-title">📦 路易莎拿鐵急送</span>
-      <span id="delivery-reward">+$600</span>
+      <span id="delivery-stage" class="deliv-stage">1/2</span>
+      <span id="delivery-reward">+$650</span>
+    </div>
+    <div id="delivery-action" class="deliv-action">減速按 [E] 取餐</div>
+    <div id="delivery-integrity-wrap" style="display:none;">
+      <div class="int-label">完整度 <span id="delivery-integrity-txt">100%</span></div>
+      <div class="int-track"><div id="delivery-integrity-fill"></div></div>
     </div>
     <div class="deliv-meta">
       <span id="delivery-target">→ 文學院</span>
@@ -174,6 +180,7 @@
       </div>
     </div>
     <div class="hud-divider"></div>
+    <button id="btn-fp" class="action-pill" title="切換第一人稱駕駛 / 騎乘視角 (V)">👁️ [V]</button>
     <button id="btn-job" class="action-pill" title="接取 / 取消 GTA 外送載客任務 (J)">📦 任務 [J]</button>
     <button id="btn-garage" class="action-pill" title="西灣改裝車行 Pay'n'Spray (B)">🔧 改裝 [B]</button>
     <button id="btn-enter-veh" class="action-pill" title="路邊搶騎 / 上下車 (F)">🛵 上下車 [F]</button>
@@ -231,7 +238,7 @@
         <div><span class="kbd">J</span></div><div>接取 / 取消 GTA 校園外送與載客任務賺錢（黃金光柱指引！）</div>
         <div><span class="kbd">B</span></div><div>開啟「西灣改裝車行 Pay'n'Spray」（維修、烤漆、ECU渦輪升級、繳清罰單消星）</div>
         <div><span class="kbd">P</span></div><div>自由無人機空拍模式（<span class="kbd">C</span> 下降）</div>
-        <div><span class="kbd">V</span></div><div>切換 第一人稱 / 第三人稱 視角</div>
+        <div><span class="kbd">V</span></div><div>切換 <strong>第一人稱駕駛艙 / 機車龍頭視角</strong>（Audi 四環方向盤、數位儀表、機車 LCD 碼表；滑鼠拖曳左右轉頭！）</div>
         <div><span class="kbd">E</span></div><div>互動：搭乘或下車「中山環校公車」/ 向攤販購買早餐珍奶 / 上下車</div>
         <div><span class="kbd">Q</span> / <span class="kbd">X</span></div><div>丟香蕉誘餌 / 拍手驅趕台灣獼猴</div>
         <div><span class="kbd">H</span></div><div>騎車按喇叭・鈴聲 / 步行時隱藏或顯示 HUD</div>

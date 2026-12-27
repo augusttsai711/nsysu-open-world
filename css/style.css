@@ -688,6 +688,46 @@ html, body {
   color: #e2ecf8;
   margin-top: 3px;
 }
+.deliv-stage {
+  font-size: 10px;
+  padding: 1px 6px;
+  border-radius: 99px;
+  background: rgba(255, 213, 79, 0.25);
+  color: #ffe066;
+  font-weight: 800;
+}
+.deliv-action {
+  font-size: 11px;
+  color: #7ee8ff;
+  font-weight: 700;
+  margin-top: 2px;
+}
+#delivery-integrity-wrap {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 3px;
+  font-size: 10px;
+  color: #e2ecf8;
+}
+.int-track {
+  flex: 1;
+  height: 5px;
+  background: rgba(255, 255, 255, 0.16);
+  border-radius: 99px;
+  overflow: hidden;
+}
+#delivery-integrity-fill {
+  height: 100%;
+  width: 100%;
+  background: #4cd995;
+  transition: width 0.15s, background-color 0.15s;
+}
+.action-pill.active {
+  background: rgba(56, 224, 121, 0.28);
+  border-color: #4cd995;
+  color: #e9fff2;
+}
 #btn-delivery-cancel {
   margin-left: auto;
   border: none;

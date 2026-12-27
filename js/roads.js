@@ -86,15 +86,10 @@ window.NSYSU.roads = (function () {
     return { onDeck, insideSpan, deckY: bestY, soffitY: bestY - VIADUCT_THICK, d: bestD, halfW: VIADUCT_HALF_W, px: bestPx, pz: bestPz };
   }
 
-  // Real NSYSU & surrounding Taiwanese traffic light intersections (verified from OSM highway=traffic_signals!)
+  // Authentic traffic light intersections — ZERO lights inside NSYSU campus core!
+  // Only the 2 real outer-perimeter intersections along 哨船街 / 渡船頭.
   const TRAFFIC_LIGHT_DEFS = [
-    { name: '蓮海路 × 國研大樓・體育館路口', x: 32.0, z: 251.0, axis: 0, off: 6.2, cycleOff: 0 },
-    { name: '西子灣隧道西口 × 蓮海路', x: 118.0, z: 148.0, axis: 0.12, off: 6.0, cycleOff: 12 },
-    { name: '蓮海路 × 海堤道路 / 籃球場口', x: -58.0, z: 250.0, axis: 0, off: 6.0, cycleOff: 22 },
-    { name: '蓮海路 × 海堤南口', x: 21.0, z: 526.0, axis: 0.08, off: 6.4, cycleOff: 8 },
-    { name: '壽山門 / 翠亨道 L棟口', x: 355.0, z: -125.0, axis: -0.35, off: 5.8, cycleOff: 18 },
     { name: '西子灣隧道東口 × 哨船街', x: 411.0, z: 237.0, axis: 0.18, off: 6.4, cycleOff: 5 },
-    { name: '哨船街中段（英國領事館山下）', x: 387.0, z: 494.0, axis: 0.14, off: 6.0, cycleOff: 27 },
     { name: '哨船街 × 蓮海路（渡船頭口）', x: 375.0, z: 705.0, axis: 0.10, off: 6.2, cycleOff: 15 }
   ];
 
@@ -782,10 +777,31 @@ window.NSYSU.roads = (function () {
     }
 
     for (const ch of chains) {
-      const pts = ch.pts;
+      let pts = ch.pts;
       if (pts.length < 2) continue;
-      const miters = computeMiters(pts);
       const isVeh = (ch.tier === 'main' || ch.tier === 'local');
+
+      // Extend any vehicle road endpoints near mainRb cleanly INTO the roundabout ring (d = laneR - 0.6)
+      // so every approach merges seamlessly underneath rbMesh (renderOrder 4) with zero gaps/notches!
+      if (isVeh && mainRb) {
+        pts = pts.slice();
+        const pStart = pts[0];
+        const dS = Math.hypot(pStart[0] - mainRb.x, pStart[2] - mainRb.z);
+        if (dS < mainRb.outerR + 8.0 && dS > mainRb.laneR - 0.5) {
+          const rx = (mainRb.x - pStart[0]) / dS, rz = (mainRb.z - pStart[2]) / dS;
+          const ext = dS - (mainRb.laneR - 0.6);
+          pts.unshift([pStart[0] + rx * ext, mainRb.y, pStart[2] + rz * ext]);
+        }
+        const pEnd = pts[pts.length - 1];
+        const dE = Math.hypot(pEnd[0] - mainRb.x, pEnd[2] - mainRb.z);
+        if (dE < mainRb.outerR + 8.0 && dE > mainRb.laneR - 0.5) {
+          const rx = (mainRb.x - pEnd[0]) / dE, rz = (mainRb.z - pEnd[2]) / dE;
+          const ext = dE - (mainRb.laneR - 0.6);
+          pts.push([pEnd[0] + rx * ext, mainRb.y, pEnd[2] + rz * ext]);
+        }
+      }
+
+      const miters = computeMiters(pts);
       const vScale = ch.tier === 'paver' ? 5.5 : 4.5;
       let accDist = 0;
       let lampDist = 0;
@@ -816,9 +832,9 @@ window.NSYSU.roads = (function () {
           const ti = terrainApi.getTunnelInfo(mx, mz);
           if (ti && ti.d < 14 && ti.s > 3 && ti.s < tMeta.totalLen - 3) continue;
         }
-        // Keep interior of the single real painted roundabout clean (stop approach roads cleanly at outer curb edge!)
-        if (mainRb && (Math.hypot(p0[0] - mainRb.x, p0[2] - mainRb.z) < mainRb.outerR - 0.2 &&
-            Math.hypot(p1[0] - mainRb.x, p1[2] - mainRb.z) < mainRb.outerR - 0.2)) {
+        // Only skip segments where BOTH endpoints are strictly inside the roundabout center island!
+        if (mainRb && (Math.hypot(p0[0] - mainRb.x, p0[2] - mainRb.z) < mainRb.laneR - 1.2 &&
+            Math.hypot(p1[0] - mainRb.x, p1[2] - mainRb.z) < mainRb.laneR - 1.2)) {
           continue;
         }
         // Skip ground-level 蓮海路 & under-bridge service ribbon inside the 1:1 decks[0] viaduct span
@@ -953,6 +969,36 @@ window.NSYSU.roads = (function () {
 
         accDist += segLen;
       }
+    }
+
+    // Stamp seamless tapered connector apron from 蓮海路 viaduct end (-113.5,-160.3) INTO mainRb ring!
+    if (mainRb && VIADUCT_PTS.length >= 2) {
+      const vEnd = VIADUCT_PTS[VIADUCT_PTS.length - 1];
+      const vx = vEnd[0], vz = vEnd[1];
+      const toCx = mainRb.x - vx, toCz = mainRb.z - vz;
+      const dEnd = Math.hypot(toCx, toCz) || 1;
+      const ux = toCx / dEnd, uz = toCz / dEnd;
+      const px = -uz, pz = ux;
+      const txEnd = mainRb.x - ux * (mainRb.laneR - 0.8);
+      const tzEnd = mainRb.z - uz * (mainRb.laneR - 0.8);
+      const hwStart = VIADUCT_HALF_W - 0.1; // 10.0m full viaduct width
+      const hwEnd = 3.8;                    // 7.6m roundabout throat width
+      drapeQuad(
+        curbBaseAcc,
+        [vx - px * (hwStart + 0.45), 0, vz - pz * (hwStart + 0.45)],
+        [vx + px * (hwStart + 0.45), 0, vz + pz * (hwStart + 0.45)],
+        [txEnd - px * (hwEnd + 0.38), 0, tzEnd - pz * (hwEnd + 0.38)],
+        [txEnd + px * (hwEnd + 0.38), 0, tzEnd + pz * (hwEnd + 0.38)],
+        LAYER_Y.curbBase, 7.0
+      );
+      drapeQuad(
+        asphaltAcc,
+        [vx - px * hwStart, 0, vz - pz * hwStart],
+        [vx + px * hwStart, 0, vz + pz * hwStart],
+        [txEnd - px * hwEnd, 0, tzEnd - pz * hwEnd],
+        [txEnd + px * hwEnd, 0, tzEnd + pz * hwEnd],
+        LAYER_Y.asphalt, 9.0
+      );
     }
 
     // Stamp draped junction hub asphalt caps flush with terrain triangles (ZERO spikes or white curb arcs!)

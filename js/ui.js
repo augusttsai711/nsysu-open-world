@@ -151,6 +151,12 @@ window.NSYSU.ui = (function () {
       });
     });
 
+    document.getElementById('btn-fp')?.addEventListener('click', () => {
+      window.NSYSU.audio.init();
+      if (window.NSYSU.player && window.NSYSU.player.toggleFirstPerson) {
+        window.NSYSU.player.toggleFirstPerson();
+      }
+    });
     // GTA Delivery / Taxi Mission buttons
     document.getElementById('btn-job')?.addEventListener('click', () => {
       window.NSYSU.audio.init();
@@ -813,15 +819,34 @@ window.NSYSU.ui = (function () {
           dc.style.display = 'block';
           const dist = Math.round(Math.hypot(playerState.x - job.x, playerState.z - job.z));
           const dtEl = document.getElementById('delivery-title');
+          const dsEl = document.getElementById('delivery-stage');
           const drEl = document.getElementById('delivery-reward');
+          const daEl = document.getElementById('delivery-action');
           const dgEl = document.getElementById('delivery-target');
           const ddEl = document.getElementById('delivery-dist');
           const dtmEl = document.getElementById('delivery-timer');
-          if (dtEl) dtEl.textContent = `📦 ${job.title}`;
+          const iwEl = document.getElementById('delivery-integrity-wrap');
+          const itEl = document.getElementById('delivery-integrity-txt');
+          const ifEl = document.getElementById('delivery-integrity-fill');
+          if (dtEl) dtEl.textContent = `${job.icon || '📦'} ${job.title}`;
+          if (dsEl) dsEl.textContent = `${(job.stageIdx || 0) + 1}/${job.totalStages || 1}`;
           if (drEl) drEl.textContent = `+$${job.reward}`;
+          if (daEl) daEl.textContent = job.actionLabel || '抵達後按 [E] 互動';
           if (dgEl) dgEl.textContent = `→ ${job.targetName}`;
           if (ddEl) ddEl.textContent = `${dist}m`;
           if (dtmEl) dtmEl.textContent = `${Math.max(0, Math.ceil(job.timer))}s`;
+          if (iwEl) {
+            const showInt = !!job.carrying && (job.type === 'fragile' || job.type === 'taxi');
+            iwEl.style.display = showInt ? 'flex' : 'none';
+            if (showInt) {
+              const pct = Math.max(0, Math.min(100, job.integrity !== undefined ? job.integrity : 100));
+              if (itEl) itEl.textContent = `${pct}%`;
+              if (ifEl) {
+                ifEl.style.width = `${pct}%`;
+                ifEl.style.backgroundColor = pct < 40 ? '#ff4242' : (pct < 70 ? '#f6b24c' : '#4cd995');
+              }
+            }
+          }
         } else {
           dc.style.display = 'none';
         }
@@ -869,11 +894,17 @@ window.NSYSU.ui = (function () {
       }
     }
 
-    // Context interact prompt (GTA vehicle highlight + bus + snack booth!)
+    // Highlight [V] first-person button when active
+    document.getElementById('btn-fp')?.classList.toggle('active', !!playerState.firstPerson);
+
+    // Context interact prompt (mission target + GTA vehicle highlight + bus + snack booth!)
     const pr = document.getElementById('interact-prompt');
     if (pr) {
       let msg = '';
-      if (playerState.ridingBus) msg = '按 [E] 從環校公車下車';
+      const activeJob = window.NSYSU.gameplay && window.NSYSU.gameplay.getDeliveryJob ? window.NSYSU.gameplay.getDeliveryJob() : null;
+      if (activeJob && Math.hypot(playerState.x - activeJob.x, playerState.z - activeJob.z) < 24) {
+        msg = `${activeJob.icon || '📦'} ${activeJob.targetName}：${activeJob.actionLabel}`;
+      } else if (playerState.ridingBus) msg = '按 [E] 從環校公車下車';
       else if (window.NSYSU.entities && window.NSYSU.entities.isNearBus(playerState.x, playerState.z)) {
         msg = '按 [E] 搭乘中山環校公車';
       } else if (playerState.mode === 'walk' && window.NSYSU.vehicles && window.NSYSU.vehicles.getCurrentHighlight && window.NSYSU.vehicles.getCurrentHighlight()) {

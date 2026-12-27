@@ -418,6 +418,7 @@ window.NSYSU.buildings = (function () {
 
       // Subtle concrete parapet lip & mounted Chinese/English building plaque for hero NSYSU buildings
       addRoofDetail(grp, b, boxInfo, topY, styleInfo, capMat, trimMat);
+      addAcademicArchitecture(grp, b, boxInfo, minY, maxY, topY, styleInfo, terrain, trimMat);
       // Mount Chinese/English building plaque & entrance canopy FLUSH against the longest west-facing polygon edge!
       if (b.name && (maxY - minY < 16)) {
         const hitSign = signList.find(s => b.name.includes(s.match));
@@ -480,6 +481,185 @@ window.NSYSU.buildings = (function () {
     }
 
     scene.add(grp);
+  }
+
+  // Authentic architectural detailing for NSYSU academic landmarks (colonnades, glass atriums, skybridges, sun-fins, observation decks!)
+  function addAcademicArchitecture(grp, b, boxInfo, minY, maxY, topY, styleInfo, terrain, trimMat) {
+    const n = b.name || '';
+    if (!n) return;
+    const w = boxInfo.maxX - boxInfo.minX;
+    const d = boxInfo.maxZ - boxInfo.minZ;
+    const cx = boxInfo.cx, cz = boxInfo.cz;
+    const gBase = Math.max(1.5, maxY);
+    const glassMat = new THREE.MeshStandardMaterial({ color: 0x3b6c8c, roughness: 0.16, metalness: 0.58, transparent: true, opacity: 0.86 });
+    const stoneMat = new THREE.MeshLambertMaterial({ color: 0xe6dfd3, flatShading: true });
+    const brickMat = new THREE.MeshLambertMaterial({ color: 0xa64d36, flatShading: true });
+    const marineTrimMat = new THREE.MeshStandardMaterial({ color: 0x2b7e99, roughness: 0.45, metalness: 0.25 });
+    const woodMat = new THREE.MeshStandardMaterial({ color: 0x9c6e46, roughness: 0.85 });
+
+    if (n.includes('圖資大樓')) {
+      // Grand Bodhi Plaza west entrance colonnade steps & portico (avoiding filling L-shaped courtyard!)
+      const plazaSteps = new THREE.Mesh(new THREE.BoxGeometry(3.8, 1.4, Math.min(24, d * 0.42)), stoneMat);
+      plazaSteps.position.set(boxInfo.minX - 2.6, gBase + 0.65, cz);
+      grp.add(plazaSteps);
+      const entSlab = new THREE.Mesh(new THREE.BoxGeometry(4.4, 0.85, Math.min(24, d * 0.42)), stoneMat);
+      entSlab.position.set(boxInfo.minX - 2.4, gBase + 9.8, cz);
+      entSlab.castShadow = true;
+      grp.add(entSlab);
+      for (let i = 0; i < 6; i++) {
+        const col = new THREE.Mesh(new THREE.BoxGeometry(0.95, 9.8, 0.95), stoneMat);
+        col.position.set(boxInfo.minX - 3.6, gBase + 4.9, cz - 9.5 + i * 3.8);
+        col.castShadow = true;
+        grp.add(col);
+      }
+      // Iconic vertical sea-facing glass atrium bay
+      const atriumH = Math.max(12, topY - gBase - 6);
+      const atrium = new THREE.Mesh(new THREE.BoxGeometry(3.2, atriumH, Math.min(18, d * 0.34)), glassMat);
+      atrium.position.set(boxInfo.minX - 0.8, gBase + atriumH * 0.5 + 3.0, cz);
+      grp.add(atrium);
+      // 3F mountain-side rear skybridge linking 圖資 east facade (X~56) to upper mountain terrace (X~101, y=21.4)
+      const bridgeLen = 46;
+      const bridge = new THREE.Mesh(new THREE.BoxGeometry(bridgeLen, 3.2, 6.2), stoneMat);
+      bridge.position.set(boxInfo.maxX + bridgeLen * 0.5 - 1.5, 22.8, cz + 4.0);
+      bridge.castShadow = true; bridge.receiveShadow = true;
+      grp.add(bridge);
+      const bGlass = new THREE.Mesh(new THREE.BoxGeometry(bridgeLen - 2, 1.8, 6.45), glassMat);
+      bGlass.position.set(boxInfo.maxX + bridgeLen * 0.5 - 1.5, 23.0, cz + 4.0);
+      grp.add(bGlass);
+    } else if (n.includes('行政大樓')) {
+      // Grand 2-story white colonnade entrance portico + horizontal concrete sun-fins + clock crest!
+      const porticoSlab = new THREE.Mesh(new THREE.BoxGeometry(5.6, 0.9, Math.min(28, d * 0.65)), stoneMat);
+      porticoSlab.position.set(boxInfo.minX - 2.6, gBase + 7.6, cz);
+      porticoSlab.castShadow = true;
+      grp.add(porticoSlab);
+      const steps = new THREE.Mesh(new THREE.BoxGeometry(5.2, 1.1, Math.min(26, d * 0.6)), stoneMat);
+      steps.position.set(boxInfo.minX - 2.6, gBase + 0.55, cz);
+      grp.add(steps);
+      for (let i = 0; i < 6; i++) {
+        const col = new THREE.Mesh(new THREE.BoxGeometry(0.85, 7.6, 0.85), stoneMat);
+        col.position.set(boxInfo.minX - 4.4, gBase + 3.8, cz - 10.5 + i * 4.2);
+        col.castShadow = true;
+        grp.add(col);
+      }
+      // Horizontal sun-fins along floors 3-6
+      for (let f = 2; f < 6; f++) {
+        const fin = new THREE.Mesh(new THREE.BoxGeometry(w + 1.1, 0.36, d + 1.1), stoneMat);
+        fin.position.set(cx, gBase + f * 3.6 + 2.2, cz);
+        grp.add(fin);
+      }
+      // Signature rooftop clock crest
+      const crest = new THREE.Mesh(new THREE.BoxGeometry(2.2, 3.8, 7.6), brickMat);
+      crest.position.set(boxInfo.minX + 1.4, topY + 1.9, cz);
+      grp.add(crest);
+      const clock = new THREE.Mesh(new THREE.CylinderGeometry(1.15, 1.15, 0.35, 20), new THREE.MeshBasicMaterial({ color: 0xfff8e6 }));
+      clock.rotation.z = Math.PI / 2;
+      clock.position.set(boxInfo.minX + 0.25, topY + 2.0, cz);
+      grp.add(clock);
+    } else if (n === '理工學院') {
+      // Iconic white-pillared 理工長廊 breezeway arcade running along the west facade!
+      const arcadeLen = Math.min(220, d * 0.84);
+      const canopy = new THREE.Mesh(new THREE.BoxGeometry(4.4, 0.55, arcadeLen), stoneMat);
+      canopy.position.set(boxInfo.minX - 1.8, gBase + 4.5, cz);
+      canopy.castShadow = true; canopy.receiveShadow = true;
+      grp.add(canopy);
+      const nCols = Math.max(8, Math.floor(arcadeLen / 9.5));
+      for (let i = 0; i <= nCols; i++) {
+        const pz = cz - arcadeLen * 0.5 + (i / nCols) * arcadeLen;
+        const col = new THREE.Mesh(new THREE.BoxGeometry(0.68, 4.8, 0.68), stoneMat);
+        col.position.set(boxInfo.minX - 3.4, gBase + 2.3, pz);
+        col.castShadow = true;
+        grp.add(col);
+      }
+      // Two elevated concrete-and-glass aerial skybridges linking 理工學院 (X=108) -> 材料/化學/物理館 (X=134)!
+      for (const bz of [-54.0, -14.0]) {
+        const sk = new THREE.Mesh(new THREE.BoxGeometry(28, 3.0, 5.2), stoneMat);
+        sk.position.set(120.5, 24.4, bz);
+        sk.castShadow = true;
+        grp.add(sk);
+        const skG = new THREE.Mesh(new THREE.BoxGeometry(26, 1.7, 5.45), glassMat);
+        skG.position.set(120.5, 24.6, bz);
+        grp.add(skG);
+      }
+    } else if (n.includes('社會科學與管理學院')) {
+      // Covered colonnade pillars along plaza side + crisp horizontal sun-fins
+      const pCount = 8;
+      for (let i = 0; i < pCount; i++) {
+        const pz = cz - d * 0.35 + (i / (pCount - 1)) * d * 0.7;
+        const col = new THREE.Mesh(new THREE.BoxGeometry(0.75, 4.6, 0.75), stoneMat);
+        col.position.set(boxInfo.maxX + 1.4, gBase + 2.3, pz);
+        grp.add(col);
+      }
+      for (let f = 1; f < 4; f++) {
+        const fin = new THREE.Mesh(new THREE.BoxGeometry(w + 0.9, 0.32, d + 0.9), stoneMat);
+        fin.position.set(cx, gBase + f * 3.6 + 2.4, cz);
+        grp.add(fin);
+      }
+    } else if (n.includes('國際研究大樓')) {
+      // Dramatic cantilevered glass-and-steel main entrance canopy facing campus gate + vertical stone fins
+      const entCanopy = new THREE.Mesh(new THREE.BoxGeometry(Math.min(20, w * 0.55), 0.75, 9.5), glassMat);
+      entCanopy.position.set(cx, gBase + 6.2, boxInfo.minZ - 4.4);
+      entCanopy.castShadow = true;
+      grp.add(entCanopy);
+      for (const sx of [-7.5, 7.5]) {
+        const pCol = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.34, 6.2, 8), stoneMat);
+        pCol.position.set(cx + sx, gBase + 3.1, boxInfo.minZ - 8.2);
+        grp.add(pCol);
+      }
+      for (let f = 0; f < 5; f++) {
+        const fin = new THREE.Mesh(new THREE.BoxGeometry(0.55, topY - gBase - 1.5, 1.4), stoneMat);
+        fin.position.set(boxInfo.minX - 0.5, gBase + (topY - gBase) * 0.5, boxInfo.minZ + 8 + f * ((d - 16) / 4));
+        grp.add(fin);
+      }
+      const pent = new THREE.Mesh(new THREE.BoxGeometry(w * 0.45, 3.6, d * 0.35), stoneMat);
+      pent.position.set(cx, topY + 1.8, cz);
+      grp.add(pent);
+    } else if (n.includes('逸仙館')) {
+      // Grand stone colonnade portico (6 tall columns + wide steps + vertical glass lobby curtain)
+      const lobby = new THREE.Mesh(new THREE.BoxGeometry(w * 0.62, 10.2, 3.2), glassMat);
+      lobby.position.set(cx, gBase + 5.1, boxInfo.minZ - 1.2);
+      grp.add(lobby);
+      const canopy = new THREE.Mesh(new THREE.BoxGeometry(w * 0.72, 1.0, 6.4), stoneMat);
+      canopy.position.set(cx, gBase + 10.4, boxInfo.minZ - 2.6);
+      canopy.castShadow = true;
+      grp.add(canopy);
+      for (let i = 0; i < 6; i++) {
+        const col = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.52, 10.4, 10), stoneMat);
+        col.position.set(cx - w * 0.3 + i * (w * 0.12), gBase + 5.2, boxInfo.minZ - 5.2);
+        col.castShadow = true;
+        grp.add(col);
+      }
+    } else if (n.includes('海洋科學學院') || n.includes('海工館')) {
+      // Coastal wave-canopy roof overhang + ocean-blue horizontal trim bands + rooftop weather dome!
+      const band = new THREE.Mesh(new THREE.BoxGeometry(w + 1.6, 0.85, d + 1.6), marineTrimMat);
+      band.position.set(cx, topY - 0.2, cz);
+      grp.add(band);
+      if (n.includes('海洋科學學院')) {
+        const wDome = new THREE.Mesh(
+          new THREE.SphereGeometry(2.6, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.55),
+          new THREE.MeshStandardMaterial({ color: 0xf4f7f9, roughness: 0.35, metalness: 0.15 })
+        );
+        wDome.position.set(cx + w * 0.18, topY + 0.4, cz - d * 0.15);
+        wDome.castShadow = true;
+        grp.add(wDome);
+      }
+    } else if (n.includes('文學院') || n.includes('藝術大樓')) {
+      // Sweeping cantilevered ocean-view observation terrace (文院觀海平台) with warm wood deck & glass railing!
+      const deckW = n.includes('文學院') ? 13.5 : 8.5;
+      const deckD = Math.min(26, d * 0.48);
+      const deckY = gBase + 3.2;
+      const deck = new THREE.Mesh(new THREE.BoxGeometry(deckW, 0.65, deckD), woodMat);
+      deck.position.set(boxInfo.minX - deckW * 0.45, deckY, cz);
+      deck.castShadow = true; deck.receiveShadow = true;
+      grp.add(deck);
+      const rail = new THREE.Mesh(new THREE.BoxGeometry(0.22, 1.15, deckD), glassMat);
+      rail.position.set(boxInfo.minX - deckW * 0.92, deckY + 0.88, cz);
+      grp.add(rail);
+      for (const rz of [-deckD * 0.36, 0, deckD * 0.36]) {
+        const stilt = new THREE.Mesh(new THREE.BoxGeometry(0.75, deckY - minY + 2, 0.75), stoneMat);
+        stilt.position.set(boxInfo.minX - deckW * 0.82, minY + (deckY - minY) * 0.5, cz + rz);
+        grp.add(stilt);
+      }
+    }
   }
 
   function buildLeisureAndLandmarks(scene, data) {

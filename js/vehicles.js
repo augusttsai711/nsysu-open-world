@@ -1698,6 +1698,279 @@ window.NSYSU.vehicles = (function () {
     }
   }
 
+  // === Real 3D First-Person Car Cockpit (Audi Virtual Cockpit / Sport Wheel / Live Gauges / Shifter / Hood) ===
+  function createCarCockpit(modelId, colorHex) {
+    const cg = new THREE.Group();
+    const isAudi = (modelId === 'audi_a6');
+    const isPickup = (modelId === 'pickup');
+    const dashMat = new THREE.MeshStandardMaterial({ color: 0x1a1d22, roughness: 0.72, metalness: 0.12 });
+    const trimMetal = new THREE.MeshStandardMaterial({ color: 0xc2c8ce, roughness: 0.25, metalness: 0.78 });
+    const hoodMat = new THREE.MeshStandardMaterial({ color: colorHex !== undefined ? colorHex : 0x4b525c, roughness: 0.16, metalness: 0.68 });
+    const mirrorMat = new THREE.MeshStandardMaterial({ color: 0x6ba8cc, roughness: 0.08, metalness: 0.85 });
+
+    // Body-colored front hood visible through the windshield!
+    const hoodLen = isPickup ? 0.55 : 1.75;
+    const hoodZ = isPickup ? -1.05 : -1.48;
+    const hood = new THREE.Mesh(new THREE.BoxGeometry(1.70, 0.10, hoodLen), hoodMat);
+    hood.position.set(0, 0.86, hoodZ);
+    hood.rotation.x = 0.05;
+    cg.add(hood);
+    if (isAudi) {
+      for (const sx of [-0.46, 0.46]) {
+        const crease = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.04, 1.45), hoodMat);
+        crease.position.set(sx, 0.915, hoodZ + 0.05);
+        crease.rotation.x = 0.05;
+        cg.add(crease);
+      }
+    }
+
+    // Dashboard cowl & sun-visor hood ABOVE the live Virtual Cockpit gauge screen (never blocking it!)
+    const dashMain = new THREE.Mesh(new THREE.BoxGeometry(1.66, 0.32, 0.54), dashMat);
+    dashMain.position.set(0, 0.78, -0.74);
+    cg.add(dashMain);
+    const cowl = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.06, 0.24), dashMat);
+    cowl.position.set(-0.36, 1.04, -0.60);
+    cg.add(cowl);
+    // Silver horizontal trim strip across dashboard
+    const deco = new THREE.Mesh(new THREE.BoxGeometry(1.58, 0.032, 0.04), trimMetal);
+    deco.position.set(0, 0.82, -0.455);
+    cg.add(deco);
+
+    // Live Digital Instrument Cluster (Audi Virtual Cockpit / Gauge Display) — cleanly visible ABOVE wheel hub!
+    const dashCanvas = document.createElement('canvas');
+    dashCanvas.width = 256; dashCanvas.height = 112;
+    const dashCtx = dashCanvas.getContext('2d');
+    const dashTex = new THREE.CanvasTexture(dashCanvas);
+    if (THREE.sRGBEncoding) dashTex.encoding = THREE.sRGBEncoding;
+    const gaugeScreen = new THREE.Mesh(
+      new THREE.PlaneGeometry(0.42, 0.18),
+      new THREE.MeshBasicMaterial({ map: dashTex })
+    );
+    gaugeScreen.position.set(-0.36, 0.945, -0.475);
+    gaugeScreen.rotation.x = -0.10;
+    cg.add(gaugeScreen);
+
+    // Center infotainment MMI screen
+    const mmiC = document.createElement('canvas');
+    mmiC.width = 160; mmiC.height = 96;
+    const mmiCtx = mmiC.getContext('2d');
+    mmiCtx.fillStyle = '#0f1722'; mmiCtx.fillRect(0, 0, 160, 96);
+    mmiCtx.fillStyle = '#2d8eff'; mmiCtx.fillRect(0, 0, 160, 18);
+    mmiCtx.fillStyle = '#fff'; mmiCtx.font = 'bold 11px sans-serif'; mmiCtx.fillText('NSYSU NAV · 15:10', 8, 13);
+    mmiCtx.strokeStyle = '#38e079'; mmiCtx.lineWidth = 3; mmiCtx.beginPath(); mmiCtx.moveTo(22, 78); mmiCtx.quadraticCurveTo(75, 42, 132, 34); mmiCtx.stroke();
+    const mmiTex = new THREE.CanvasTexture(mmiC);
+    const mmiMesh = new THREE.Mesh(
+      new THREE.PlaneGeometry(0.26, 0.155),
+      new THREE.MeshBasicMaterial({ map: mmiTex })
+    );
+    mmiMesh.position.set(0.08, 0.91, -0.44);
+    mmiMesh.rotation.x = -0.14;
+    cg.add(mmiMesh);
+
+    // Left & Right A-pillars + top windshield header + interior rearview mirror
+    for (const sx of [-0.78, 0.78]) {
+      const pillar = new THREE.Mesh(new THREE.BoxGeometry(0.075, 0.84, 0.09), dashMat);
+      pillar.position.set(sx, 1.24, -0.52);
+      pillar.rotation.x = 0.56;
+      cg.add(pillar);
+      // Exterior wing mirror visible beside A-pillar
+      const wingArm = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.05, 0.07), hoodMat);
+      wingArm.position.set(sx + Math.sign(sx) * 0.11, 1.00, -0.62);
+      cg.add(wingArm);
+      const wingCap = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.10, 0.05), hoodMat);
+      wingCap.position.set(sx + Math.sign(sx) * 0.21, 1.02, -0.60);
+      cg.add(wingCap);
+      const wingGlass = new THREE.Mesh(new THREE.PlaneGeometry(0.11, 0.075), mirrorMat);
+      wingGlass.position.set(sx + Math.sign(sx) * 0.21, 1.02, -0.573);
+      cg.add(wingGlass);
+    }
+    const header = new THREE.Mesh(new THREE.BoxGeometry(1.62, 0.10, 0.22), dashMat);
+    header.position.set(0, 1.56, -0.26);
+    cg.add(header);
+    const rearMirror = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.07, 0.03), dashMat);
+    rearMirror.position.set(0, 1.44, -0.34);
+    cg.add(rearMirror);
+
+    // Center console + automatic transmission shifter lever!
+    const consoleBox = new THREE.Mesh(new THREE.BoxGeometry(0.30, 0.22, 0.90), dashMat);
+    consoleBox.position.set(0, 0.58, -0.18);
+    cg.add(consoleBox);
+    const shifterPivot = new THREE.Group();
+    shifterPivot.position.set(-0.02, 0.70, -0.24);
+    const stalk = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.018, 0.13, 8), trimMetal);
+    stalk.position.y = 0.065;
+    shifterPivot.add(stalk);
+    const knob = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.04, 0.08), dashMat);
+    knob.position.y = 0.135;
+    shifterPivot.add(knob);
+    cg.add(shifterPivot);
+
+    // 3-Spoke Sport Steering Wheel with live rotation pivot + Audi 4-Rings emblem!
+    const wheelMount = new THREE.Group();
+    wheelMount.position.set(-0.36, 0.85, -0.36);
+    wheelMount.rotation.x = 0.34;
+    const colShaft = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.05, 0.24, 10), dashMat);
+    colShaft.rotation.x = Math.PI / 2;
+    colShaft.position.z = -0.12;
+    wheelMount.add(colShaft);
+
+    const wheelPivot = new THREE.Group();
+    const rim = new THREE.Mesh(new THREE.TorusGeometry(0.185, 0.020, 10, 28), dashMat);
+    wheelPivot.add(rim);
+    const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.062, 0.062, 0.036, 16), dashMat);
+    hub.rotation.x = Math.PI / 2;
+    wheelPivot.add(hub);
+    for (const ang of [Math.PI, Math.PI * 0.55, -Math.PI * 0.55]) {
+      const spk = new THREE.Mesh(new THREE.BoxGeometry(0.032, 0.135, 0.018), trimMetal);
+      spk.position.set(Math.sin(ang) * 0.105, Math.cos(ang) * 0.105, 0);
+      spk.rotation.z = -ang;
+      wheelPivot.add(spk);
+    }
+    if (isAudi) {
+      for (let ri = 0; ri < 4; ri++) {
+        const ring = new THREE.Mesh(new THREE.TorusGeometry(0.014, 0.0028, 6, 14), trimMetal);
+        ring.position.set(-0.027 + ri * 0.018, 0.0, 0.021);
+        wheelPivot.add(ring);
+      }
+    }
+    wheelMount.add(wheelPivot);
+    cg.add(wheelMount);
+
+    let lastDashKey = '';
+    function updateDash(speedKmh, rpm, gear, autoGearNum) {
+      const spd = Math.round(speedKmh || 0);
+      const r = Math.round(rpm || 850);
+      const gStr = (gear === 'D' || gear === 'S') ? `${gear}${autoGearNum || 1}` : (gear || 'D');
+      const k = `${spd}_${Math.round(r / 150)}_${gStr}`;
+      if (k === lastDashKey) return;
+      lastDashKey = k;
+      dashCtx.fillStyle = '#0b1018';
+      dashCtx.fillRect(0, 0, 256, 112);
+      // Speed readout
+      dashCtx.fillStyle = '#eef6ff';
+      dashCtx.font = 'bold 46px monospace';
+      dashCtx.textAlign = 'center';
+      dashCtx.fillText(String(spd), 128, 62);
+      dashCtx.fillStyle = '#8fa3bc';
+      dashCtx.font = 'bold 12px sans-serif';
+      dashCtx.fillText('km/h', 128, 80);
+      // Gear badge
+      dashCtx.fillStyle = gStr.startsWith('S') ? '#ff4242' : (gStr === 'R' ? '#ff6b6b' : '#4cd995');
+      dashCtx.font = 'bold 28px monospace';
+      dashCtx.fillText(gStr, 214, 58);
+      // Brand tag
+      dashCtx.fillStyle = '#70849c';
+      dashCtx.font = 'bold 11px sans-serif';
+      dashCtx.fillText(isAudi ? 'AUDI VIRTUAL' : (isPickup ? 'CMC' : 'DIGITAL'), 44, 30);
+      // RPM bar across bottom
+      const pct = Math.max(0.06, Math.min(1, r / 7200));
+      dashCtx.fillStyle = '#1e2938';
+      dashCtx.fillRect(16, 92, 224, 12);
+      dashCtx.fillStyle = r >= 6000 ? '#ff3b30' : (r >= 4500 ? '#f6b24c' : '#38e079');
+      dashCtx.fillRect(16, 92, Math.round(224 * pct), 12);
+      dashTex.needsUpdate = true;
+    }
+    updateDash(0, 850, 'D', 1);
+    cg.visible = false;
+    return { group: cg, wheelPivot, shifterPivot, hoodMat, dashCanvas, dashCtx, dashTex, updateDash };
+  }
+
+  // === Real 3D First-Person Scooter / Bike Cockpit (Handlebars, LCD Dash, Windscreen, Mirrors) ===
+  function createScooterCockpit(modelId, colorHex) {
+    const sg = new THREE.Group();
+    const darkMat = new THREE.MeshStandardMaterial({ color: 0x1c2026, roughness: 0.68, metalness: 0.2 });
+    const metalMat = new THREE.MeshStandardMaterial({ color: 0xc8cfd6, roughness: 0.28, metalness: 0.72 });
+    const hoodMat = new THREE.MeshStandardMaterial({ color: colorHex !== undefined ? colorHex : 0x2c5c46, roughness: 0.22, metalness: 0.50 });
+    const visorMat = new THREE.MeshStandardMaterial({ color: 0x1d2b3a, roughness: 0.14, metalness: 0.4, transparent: true, opacity: 0.52 });
+    const mirrorMat = new THREE.MeshStandardMaterial({ color: 0x7cb0d1, roughness: 0.1, metalness: 0.85 });
+
+    // Front colored nose apron visible below eye line
+    const nose = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.26, 0.30), hoodMat);
+    nose.position.set(0, 0.78, -0.56);
+    nose.rotation.x = 0.28;
+    sg.add(nose);
+
+    const barPivot = new THREE.Group();
+    barPivot.position.set(0, 0.96, -0.42);
+    // Handlebar center shroud + tinted windscreen visor
+    const shroud = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.12, 0.18), hoodMat);
+    barPivot.add(shroud);
+    const visor = new THREE.Mesh(new THREE.BoxGeometry(0.30, 0.22, 0.025), visorMat);
+    visor.position.set(0, 0.16, -0.10);
+    visor.rotation.x = -0.35;
+    barPivot.add(visor);
+
+    // Live color LCD digital speedometer dash!
+    const dashCanvas = document.createElement('canvas');
+    dashCanvas.width = 192; dashCanvas.height = 96;
+    const dashCtx = dashCanvas.getContext('2d');
+    const dashTex = new THREE.CanvasTexture(dashCanvas);
+    if (THREE.sRGBEncoding) dashTex.encoding = THREE.sRGBEncoding;
+    const lcd = new THREE.Mesh(
+      new THREE.PlaneGeometry(0.18, 0.09),
+      new THREE.MeshBasicMaterial({ map: dashTex })
+    );
+    lcd.position.set(0, 0.068, 0.055);
+    lcd.rotation.x = -0.62;
+    barPivot.add(lcd);
+
+    // Left & right handlebar tubes, grips, brake levers, switch housings & chrome-stem mirrors!
+    for (const side of [-1, 1]) {
+      const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, 0.24, 8), darkMat);
+      arm.rotation.z = Math.PI / 2;
+      arm.position.set(side * 0.22, 0.0, 0.02);
+      arm.rotation.y = side * -0.18;
+      barPivot.add(arm);
+      const grip = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.14, 10), darkMat);
+      grip.rotation.z = Math.PI / 2;
+      grip.position.set(side * 0.34, 0.0, 0.045);
+      grip.rotation.y = side * -0.18;
+      barPivot.add(grip);
+      const lever = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.012, 0.016), metalMat);
+      lever.position.set(side * 0.31, -0.01, -0.02);
+      lever.rotation.y = side * -0.12;
+      barPivot.add(lever);
+      // Chrome mirror stem + mirror head
+      const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.007, 0.20, 6), metalMat);
+      stem.position.set(side * 0.22, 0.12, -0.02);
+      stem.rotation.z = side * -0.35;
+      barPivot.add(stem);
+      const mHead = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.072, 0.025), darkMat);
+      mHead.position.set(side * 0.29, 0.21, -0.02);
+      mHead.rotation.y = side * -0.25;
+      barPivot.add(mHead);
+      const mGlass = new THREE.Mesh(new THREE.PlaneGeometry(0.10, 0.056), mirrorMat);
+      mGlass.position.set(side * 0.29, 0.21, -0.006);
+      mGlass.rotation.y = side * -0.25;
+      barPivot.add(mGlass);
+    }
+
+    sg.add(barPivot);
+
+    let lastDashKey = '';
+    function updateDash(speedKmh, modelShort) {
+      const spd = Math.round(speedKmh || 0);
+      const k = `${spd}_${modelShort}`;
+      if (k === lastDashKey) return;
+      lastDashKey = k;
+      dashCtx.fillStyle = '#071422';
+      dashCtx.fillRect(0, 0, 192, 96);
+      dashCtx.strokeStyle = '#38d9f5'; dashCtx.lineWidth = 3;
+      dashCtx.strokeRect(4, 4, 184, 88);
+      dashCtx.fillStyle = '#38f2ff';
+      dashCtx.font = 'bold 44px monospace';
+      dashCtx.textAlign = 'center';
+      dashCtx.fillText(String(spd), 96, 58);
+      dashCtx.fillStyle = '#c8e4f5';
+      dashCtx.font = 'bold 12px sans-serif';
+      dashCtx.fillText(`${modelShort || 'SCOOTER'} · km/h`, 96, 80);
+      dashTex.needsUpdate = true;
+    }
+    updateDash(0, (MODELS[modelId] && MODELS[modelId].short) || 'MMBCU');
+    sg.visible = false;
+    return { group: sg, barPivot, hoodMat, dashCanvas, dashCtx, dashTex, updateDash };
+  }
+
   return {
     MODELS,
     prepare,
@@ -1713,6 +1986,8 @@ window.NSYSU.vehicles = (function () {
     claimVehicle,
     parkVehicleAt,
     createHeroVehicle,
+    createCarCockpit,
+    createScooterCockpit,
     getParkingLots: () => lots.concat(carLots),
     getScooterLots: () => lots,
     getCarLots: () => carLots,

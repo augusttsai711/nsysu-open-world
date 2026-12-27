@@ -16,18 +16,54 @@ window.NSYSU.gameplay = (function () {
   let wantedLevel = 0; // 0..3
   let wantedTimer = 0;
   let redLightCooldowns = {};
-  let deliveryJob = null; // { title, targetId, targetName, x, z, reward, timer, timeLimit }
+  let deliveryJob = null; // Multi-step interactive GTA job!
   let jobBeacon = null;
 
-  const DELIVERY_TEMPLATES = [
-    { title: '路易莎拿鐵急送', targetId: 'liberal_arts', targetName: '文學院 / 觀海平台', reward: 600, timeLimit: 95 },
-    { title: '活動中心早餐外送', targetId: 'wuling', targetName: '武嶺山莊', reward: 450, timeLimit: 80 },
-    { title: '隧道口載教授', targetId: 'library', targetName: '圖資大樓', reward: 800, timeLimit: 85 },
-    { title: '國研快遞專件', targetId: 'marine_sci', targetName: '海科院', reward: 700, timeLimit: 90 },
-    { title: '深夜鹽酥雞外送', targetId: 'cuiheng', targetName: '翠亨宿舍', reward: 550, timeLimit: 85 },
-    { title: '行政公文速遞', targetId: 'admin', targetName: '行政大樓', reward: 500, timeLimit: 75 },
-    { title: '海堤夕陽專車', targetId: 'seawall', targetName: '西子灣海堤道路', reward: 650, timeLimit: 90 },
-    { title: '蔣公行館咖啡豆補給', targetId: 'cks_villa', targetName: '蔣公行館（路易莎）', reward: 520, timeLimit: 80 }
+  const MISSION_TEMPLATES = [
+    {
+      title: '路易莎熱拿鐵急送', icon: '☕', type: 'fragile', reward: 650, tip: 250, timeLimit: 120,
+      stages: [
+        { targetId: 'cks_villa', targetName: '蔣公行館（路易莎）', actionLabel: '減速按 [E] 取餐', trigger: 'interact', maxKmh: 12, shirt: '#8b4513' },
+        { targetId: 'liberal_arts', targetName: '文學院 / 觀海平台', actionLabel: '減速按 [E] 送達熱拿鐵', trigger: 'interact', maxKmh: 12, shirt: '#2b6cb0' }
+      ]
+    },
+    {
+      title: '隧道口接教授趕課', icon: '🚕', type: 'taxi', reward: 850, tip: 250, timeLimit: 115,
+      stages: [
+        { targetId: 'tunnel', targetName: '西子灣隧道口', actionLabel: '停車按 [H] 鳴喇叭（或 [E]）接客', trigger: 'horn_or_e', maxKmh: 10, shirt: '#4a5568' },
+        { targetId: 'library', targetName: '圖資大樓', actionLabel: '完全停穩 (<8km/h) 按 [E] 下車', trigger: 'interact', maxKmh: 8, shirt: '#4a5568' }
+      ]
+    },
+    {
+      title: '活動中心防猴便當護送', icon: '🐒', type: 'monkey_guard', reward: 850, tip: 200, timeLimit: 125,
+      stages: [
+        { targetId: 'activity', targetName: '學生活動中心', actionLabel: '減速按 [E] 領取便當箱', trigger: 'interact', maxKmh: 12, shirt: '#d97706' },
+        { targetId: 'wuling', targetName: '武嶺山莊', actionLabel: '驅趕猴子 [X]/[Q] 後按 [E] 交付', trigger: 'monkey_guard', maxKmh: 12, shirt: '#2f855a' }
+      ]
+    },
+    {
+      title: '校園三站急件連單', icon: '📦', type: 'multi_stop', reward: 450, tip: 0, perStop: 300, timeLimit: 165,
+      stages: [
+        { targetId: 'ir_bldg', targetName: '國際研究大樓', actionLabel: '減速按 [E] 收件 (1/3)', trigger: 'interact', maxKmh: 12, shirt: '#2c5282' },
+        { targetId: 'admin', targetName: '行政大樓', actionLabel: '減速按 [E] 用印簽收 (2/3)', trigger: 'interact', maxKmh: 12, shirt: '#9b2c2c' },
+        { targetId: 'marine_sci', targetName: '海洋科學學院', actionLabel: '減速按 [E] 送達結案 (3/3)', trigger: 'interact', maxKmh: 12, shirt: '#0e7490' }
+      ]
+    },
+    {
+      title: '西灣海堤珍奶急送', icon: '🧋', type: 'fragile', reward: 700, tip: 200, timeLimit: 120,
+      stages: [
+        { targetId: 'seawall', targetName: '西子灣海堤道路', actionLabel: '減速按 [E] 取黑糖珍奶', trigger: 'interact', maxKmh: 12, shirt: '#b45309' },
+        { targetId: 'cuiheng', targetName: '翠亨山莊', actionLabel: '減速按 [E] 送達珍奶', trigger: 'interact', maxKmh: 12, shirt: '#6b46c1' }
+      ]
+    },
+    {
+      title: '行政公文快遞專線', icon: '📄', type: 'multi_stop', reward: 350, tip: 0, perStop: 300, timeLimit: 150,
+      stages: [
+        { targetId: 'admin', targetName: '行政大樓', actionLabel: '減速按 [E] 領取公文袋 (1/3)', trigger: 'interact', maxKmh: 12, shirt: '#9b2c2c' },
+        { targetId: 'mgmt', targetName: '社會科學與管理學院', actionLabel: '減速按 [E] 會簽 (2/3)', trigger: 'interact', maxKmh: 12, shirt: '#2d3748' },
+        { targetId: 'library', targetName: '圖資大樓', actionLabel: '減速按 [E] 送達歸檔 (3/3)', trigger: 'interact', maxKmh: 12, shirt: '#2b6cb0' }
+      ]
+    }
   ];
 
   function loadSave() {
@@ -101,6 +137,12 @@ window.NSYSU.gameplay = (function () {
   }
 
   function onCollisionEvent(kind, impSpd, label) {
+    if (deliveryJob && deliveryJob.carrying && (deliveryJob.type === 'fragile' || deliveryJob.type === 'taxi') && impSpd > 6.5) {
+      deliveryJob.integrity = Math.max(0, deliveryJob.integrity - 25);
+      if (window.NSYSU.ui) {
+        window.NSYSU.ui.toast(`☕ 糟糕！碰撞導致餐點灑出／乘客受驚（完整度 ${deliveryJob.integrity}%）`);
+      }
+    }
     if (kind === 'traffic' || kind === 'bus') {
       if (impSpd > 6.5) {
         addWanted(1, `撞擊行駛中 ${label}`);
@@ -125,7 +167,7 @@ window.NSYSU.gameplay = (function () {
     jobBeacon = null;
   }
 
-  function createJobBeacon(x, z) {
+  function createJobBeacon(x, z, shirtColor) {
     clearJobBeacon();
     if (!grp) return;
     const g = new THREE.Group();
@@ -145,8 +187,27 @@ window.NSYSU.gameplay = (function () {
     ring.position.y = 0.8;
     g.add(ring);
     g.userData.ring = ring;
+    // Visible 3D waiting customer / staff NPC standing right beside the golden beacon!
+    if (window.NSYSU.character && window.NSYSU.character.createCharacter) {
+      const npc = window.NSYSU.character.createCharacter({ shirtColor: shirtColor || '#e87a22' });
+      npc.group.position.set(2.2, 0.05, 0);
+      npc.group.rotation.y = -Math.PI * 0.5;
+      g.add(npc.group);
+      g.userData.npc = npc;
+    }
     grp.add(g);
     jobBeacon = g;
+  }
+
+  function applyMissionStageCoords(job) {
+    const st = job.stages[job.stageIdx];
+    job.x = st.x;
+    job.z = st.z;
+    job.targetName = st.targetName;
+    job.actionLabel = st.actionLabel;
+    job.maxKmh = st.maxKmh || 12;
+    job.trigger = st.trigger || 'interact';
+    createJobBeacon(st.x, st.z, st.shirt);
   }
 
   function toggleDeliveryMission() {
@@ -159,29 +220,107 @@ window.NSYSU.gameplay = (function () {
     }
     const p = window.NSYSU.player.getState();
     const defs = window.NSYSU.config.landmarkDefs;
-    const candidates = DELIVERY_TEMPLATES.map(tpl => {
-      const lm = defs.find(d => d.id === tpl.targetId);
-      if (!lm) return null;
-      return { ...tpl, x: lm.x, z: lm.z, dist: Math.hypot(lm.x - p.x, lm.z - p.z) };
+    const built = MISSION_TEMPLATES.map(tpl => {
+      const stages = tpl.stages.map(s => {
+        const lm = defs.find(d => d.id === s.targetId);
+        return lm ? { ...s, x: lm.x, z: lm.z } : null;
+      }).filter(Boolean);
+      if (stages.length !== tpl.stages.length) return null;
+      return {
+        ...tpl,
+        stages,
+        dist0: Math.hypot(stages[0].x - p.x, stages[0].z - p.z)
+      };
     }).filter(Boolean);
-    const far = candidates.filter(c => c.dist > 120);
-    const pool = far.length > 0 ? far : candidates;
-    if (!pool.length) return;
-    const chosen = pool[Math.floor(Math.random() * pool.length)];
+    if (!built.length) return;
+    // Pick a varied mission (preferring first pickup reasonably close or random)
+    const chosen = built[Math.floor(Math.random() * built.length)];
     deliveryJob = {
       title: chosen.title,
-      targetId: chosen.targetId,
-      targetName: chosen.targetName,
-      x: chosen.x,
-      z: chosen.z,
+      icon: chosen.icon,
+      type: chosen.type,
       reward: chosen.reward,
+      tip: chosen.tip || 0,
+      perStop: chosen.perStop || 0,
+      stages: chosen.stages,
+      stageIdx: 0,
+      totalStages: chosen.stages.length,
+      carrying: false,
+      integrity: 100,
       timer: chosen.timeLimit,
-      timeLimit: chosen.timeLimit
+      timeLimit: chosen.timeLimit,
+      x: chosen.stages[0].x,
+      z: chosen.stages[0].z,
+      targetName: chosen.stages[0].targetName,
+      actionLabel: chosen.stages[0].actionLabel,
+      maxKmh: chosen.stages[0].maxKmh || 12,
+      trigger: chosen.stages[0].trigger || 'interact'
     };
-    createJobBeacon(chosen.x, chosen.z);
+    applyMissionStageCoords(deliveryJob);
     if (window.NSYSU.ui) {
-      window.NSYSU.ui.toast(`📦 接獲任務：${chosen.title} → ${chosen.targetName}（報酬 $${chosen.reward} · 限時 ${chosen.timeLimit}s）`);
+      window.NSYSU.ui.toast(`${deliveryJob.icon} 接獲任務：${deliveryJob.title}（階段 1/${deliveryJob.totalStages}）→ ${deliveryJob.targetName}`);
     }
+  }
+
+  function handleMissionInteract(playerState, triggerKind = 'interact') {
+    if (!deliveryJob) return false;
+    const dist = Math.hypot(playerState.x - deliveryJob.x, playerState.z - deliveryJob.z);
+    if (dist > 22) return false;
+
+    const kmh = (playerState.speed || 0) * 3.6;
+    const st = deliveryJob.stages[deliveryJob.stageIdx];
+    const allowHorn = (st.trigger === 'horn_or_e');
+    if (triggerKind === 'horn' && !allowHorn) return false;
+
+    if (kmh > (st.maxKmh || 12)) {
+      if (window.NSYSU.ui) window.NSYSU.ui.toast(`⚠️ 請先減速到 ${st.maxKmh || 12} km/h 以下再互動！（目前 ${Math.round(kmh)} km/h）`);
+      return true;
+    }
+
+    if (st.trigger === 'monkey_guard' && window.NSYSU.entities && window.NSYSU.entities.getMonkeyPositions) {
+      const nearMonkey = window.NSYSU.entities.getMonkeyPositions().some(m => Math.hypot(m.x - deliveryJob.x, m.z - deliveryJob.z) < 14);
+      if (nearMonkey) {
+        if (window.NSYSU.ui) window.NSYSU.ui.toast('🐒 附近有台灣獼猴虎視眈眈！先按 [X] 驅趕或 [Q] 丟香蕉引開牠們！');
+        return true;
+      }
+    }
+
+    // Advance stage or complete mission!
+    const isLast = (deliveryJob.stageIdx >= deliveryJob.totalStages - 1);
+    if (!isLast) {
+      deliveryJob.stageIdx++;
+      deliveryJob.carrying = true;
+      if (deliveryJob.perStop > 0) {
+        addCash(deliveryJob.perStop, `${deliveryJob.title} 站點簽收`);
+      } else if (window.NSYSU.audio && window.NSYSU.audio.playCoin) {
+        window.NSYSU.audio.playCoin();
+      }
+      applyMissionStageCoords(deliveryJob);
+      if (window.NSYSU.ui) {
+        const nextMsg = deliveryJob.type === 'taxi'
+          ? `🧑‍🏫 教授已上車！請平穩載往「${deliveryJob.targetName}」（階段 ${deliveryJob.stageIdx + 1}/${deliveryJob.totalStages}）`
+          : `✅ 已完成階段 ${deliveryJob.stageIdx}/${deliveryJob.totalStages}！下一站：${deliveryJob.targetName}`;
+        window.NSYSU.ui.toast(nextMsg);
+      }
+      return true;
+    }
+
+    // Mission complete payout!
+    const intactTip = (deliveryJob.type === 'fragile' || deliveryJob.type === 'taxi')
+      ? Math.round(deliveryJob.tip * (deliveryJob.integrity / 100))
+      : deliveryJob.tip;
+    const speedBonus = Math.round(Math.max(0, deliveryJob.timer) * 2.5);
+    const total = deliveryJob.reward + intactTip + speedBonus;
+    const doneTitle = deliveryJob.title;
+    const doneIcon = deliveryJob.icon;
+    deliveryJob = null;
+    clearJobBeacon();
+    addCash(total, `${doneTitle} 完成`);
+    if (window.NSYSU.audio && window.NSYSU.audio.playDiscovery) window.NSYSU.audio.playDiscovery();
+    if (window.NSYSU.ui) {
+      window.NSYSU.ui.toast(`🎉 ${doneIcon} 任務「${doneTitle}」完成！獲得 $${total}（含小費 $${intactTip} + 速達 $${speedBonus}）`);
+    }
+    return true;
   }
 
   function spawnCollectibles() {
@@ -393,46 +532,46 @@ window.NSYSU.gameplay = (function () {
       }
     }
 
-    // Red-light violation camera check (driving car/scooter through RED light!)
+    // Gentler Red-light violation camera check (outer perimeter lights only, >32km/h, 40s cd, -$100, $200 cash floor!)
     for (const k of Object.keys(redLightCooldowns)) {
       redLightCooldowns[k] -= dt;
       if (redLightCooldowns[k] <= 0) delete redLightCooldowns[k];
     }
-    if ((playerState.mode === 'car' || playerState.mode === 'scooter') && playerState.speed > 4.2 &&
+    if ((playerState.mode === 'car' || playerState.mode === 'scooter') && playerState.speed > 9.0 &&
         window.NSYSU.roads && window.NSYSU.roads.getTrafficLightSignal) {
       const sig = window.NSYSU.roads.getTrafficLightSignal(playerState.x, playerState.z, playerState.vx, playerState.vz);
       if (sig && sig.state === 'red' && sig.dist < 8.5 && !redLightCooldowns[sig.name]) {
-        redLightCooldowns[sig.name] = 18.0;
+        redLightCooldowns[sig.name] = 40.0;
         const fl = document.getElementById('camera-flash');
         if (fl) {
           fl.classList.add('flash');
           setTimeout(() => fl.classList.remove('flash'), 75);
         }
-        spendCash(300, '闖紅燈罰鍰', true);
+        if (cash > 200) {
+          const fine = Math.min(100, cash - 200);
+          spendCash(fine, '闖紅燈罰鍰', true);
+          if (window.NSYSU.ui) window.NSYSU.ui.toast(`📸 【${sig.name}】超速闖紅燈！罰鍰 -$${fine}`);
+        } else if (window.NSYSU.ui) {
+          window.NSYSU.ui.toast(`📸 【${sig.name}】闖紅燈警告（低現金保護免罰）`);
+        }
         addWanted(1, '闖紅燈遭照相舉發');
-        if (window.NSYSU.ui) window.NSYSU.ui.toast(`📸 【${sig.name}】闖紅燈遭測速照相！罰鍰 -$300`);
       }
     }
 
-    // Update active GTA Delivery / Taxi job
+    // Update active multi-step interactive GTA mission (never auto-completes on touch — requires [E]/[H]!)
     if (deliveryJob) {
       deliveryJob.timer -= dt;
-      if (jobBeacon && jobBeacon.userData.ring) {
-        const s = 1 + Math.sin(performance.now() * 0.006) * 0.16;
-        jobBeacon.userData.ring.scale.setScalar(s);
-        jobBeacon.rotation.y += dt * 1.2;
+      if (jobBeacon) {
+        if (jobBeacon.userData.ring) {
+          const s = 1 + Math.sin(performance.now() * 0.006) * 0.16;
+          jobBeacon.userData.ring.scale.setScalar(s);
+          jobBeacon.userData.ring.rotation.z += dt * 1.2;
+        }
+        if (jobBeacon.userData.npc) {
+          jobBeacon.userData.npc.group.position.y = 0.05 + Math.abs(Math.sin(performance.now() * 0.005)) * 0.18;
+        }
       }
-      const dist = Math.hypot(playerState.x - deliveryJob.x, playerState.z - deliveryJob.z);
-      if (dist < 18) {
-        const speedBonus = Math.round(Math.max(0, deliveryJob.timer) * 4);
-        const total = deliveryJob.reward + speedBonus;
-        const doneTitle = deliveryJob.title;
-        deliveryJob = null;
-        clearJobBeacon();
-        addCash(total, `${doneTitle}（含速達獎金 +$${speedBonus}）`);
-        window.NSYSU.audio.playDiscovery();
-        if (window.NSYSU.ui) window.NSYSU.ui.toast(`🎉 任務完成！「${doneTitle}」獲得 $${total}（含速達 +$${speedBonus}）`);
-      } else if (deliveryJob.timer <= 0) {
+      if (deliveryJob.timer <= 0) {
         const failTitle = deliveryJob.title;
         deliveryJob = null;
         clearJobBeacon();
@@ -469,6 +608,7 @@ window.NSYSU.gameplay = (function () {
     isTurboUpgraded: () => turboUpgraded,
     unlockTurbo,
     toggleDeliveryMission,
+    handleMissionInteract,
     getDeliveryJob: () => deliveryJob
   };
 })();
