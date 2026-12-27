@@ -9,8 +9,8 @@ window.NSYSU.terrain = (function () {
   let coastSegs = [];
   let terrainMesh = null;
   let meshHeights = null;
-  let meshSegX = 255;
-  let meshSegZ = 319;
+  let meshSegX = 384;
+  let meshSegZ = 480;
   let oceanMesh = null;
   let oceanMat = null;
   let skyMesh = null;
@@ -60,7 +60,17 @@ window.NSYSU.terrain = (function () {
     // Spine D: 海工館 -> 海資館 -> 海科院 -> 造波池 coastal terrace
     [-292, -299, 6.0, -315, -445, 6.4, 44, 84],
     [-315, -445, 6.4, -365, -510, 6.8, 44, 84],
-    [-365, -510, 6.8, -450, -645, 6.5, 44, 84]
+    [-365, -510, 6.8, -450, -645, 6.5, 44, 84],
+    // Spine E: 武嶺山莊 (一～四村 & 米羅廣場) gentle hillside terrace (~11m–22m instead of 37m–59m DSM roof spikes!)
+    [-205, -245, 10.5, -162, -310, 14.5, 42, 86],   // 翠嶺道西口 -> 武嶺一村
+    [-162, -310, 14.5, -184, -395, 17.5, 44, 88],   // 武嶺一村 / 米羅廣場 -> 武嶺二村
+    [-184, -395, 17.5, -186, -488, 21.5, 44, 88],   // 武嶺二村 -> 武嶺三村
+    [-155, -345, 16.0, -126, -412, 19.5, 40, 82],   // 武嶺一村 -> 武嶺四村
+    // Spine F: 翠嶺道 west-to-central smooth campus climb (11m -> 15m -> 19m -> 32m, no cliff behind 活動中心!)
+    [-205, -245, 10.5, -120, -248, 14.8, 30, 66],
+    [-120, -248, 14.8, -50, -258, 18.2, 30, 68],
+    [-50, -258, 18.2, 60, -234, 24.5, 28, 66],
+    [60, -234, 24.5, 185, -216, 32.0, 26, 64]
   ];
 
   function correctCoastalDsmArtifact(x, z, rawH) {
@@ -218,10 +228,10 @@ window.NSYSU.terrain = (function () {
         if (ti && ti.s > 16 && ti.s < tunnelMeta.totalLen - 16 && ti.d < 14) skipGrade = true;
       }
       if (!skipGrade) {
-        h = window.NSYSU.roads.getGradedHeight(x, z, h);
         if (window.NSYSU.vehicles && window.NSYSU.vehicles.getLotGradedHeight) {
           h = window.NSYSU.vehicles.getLotGradedHeight(x, z, h);
         }
+        h = window.NSYSU.roads.getGradedHeight(x, z, h);
       }
     }
     return h;

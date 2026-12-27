@@ -38,8 +38,8 @@ window.NSYSU.roads = (function () {
     [-120.6, -122.0, 9.4],
     [-118.2, -142.0, 9.4],
     [-116.2, -154.0, 8.7],
-    [-113.5, -164.0, 7.7],
-    [-108.5, -175.0, 7.1]
+    [-113.5, -162.0, 7.7],
+    [-112.0, -166.0, 7.25]
   ];
 
   function getViaductInfo(x, z) {
@@ -57,7 +57,7 @@ window.NSYSU.roads = (function () {
         bestPx = px; bestPz = pz;
       }
     }
-    const inZ = z <= -45 && z >= -175;
+    const inZ = z <= -45 && z >= -166.2;
     const onDeck = inZ && bestD <= VIADUCT_HALF_W + 0.5;
     const insideSpan = z <= -74 && z >= -156 && bestD <= VIADUCT_HALF_W + 1.8;
     return { onDeck, insideSpan, deckY: bestY, soffitY: bestY - VIADUCT_THICK, d: bestD, halfW: VIADUCT_HALF_W, px: bestPx, pz: bestPz };
@@ -65,12 +65,12 @@ window.NSYSU.roads = (function () {
 
   const TIER_PRI = { main: 4, local: 3, paver: 2, trail: 1 };
   const LAYER_Y = {
-    trail: 0.36,
-    paver: 0.16,
-    curbBase: 0.20,
-    asphalt: 0.27,
-    roundabout: 0.28,
-    markings: 0.31
+    paver: 0.14,
+    trail: 0.15,
+    curbBase: 0.21,
+    asphalt: 0.28,
+    roundabout: 0.295,
+    markings: 0.325
   };
 
   function key(cx, cz) { return cx + ',' + cz; }
@@ -400,7 +400,9 @@ window.NSYSU.roads = (function () {
     viaductPiers = [];
     for (const ch of chains) {
       const n = ch.pts.length;
-      const smoothPasses = ch.pts.some(p => p[1] > 10) ? 6 : 4;
+      const isVeh = (ch.tier === 'main' || ch.tier === 'local');
+      const hasSlope = ch.pts.some(p => p[1] > 8);
+      const smoothPasses = hasSlope ? 12 : 4;
       for (let pass = 0; pass < smoothPasses; pass++) {
         const nextY = ch.pts.map(p => p[1]);
         for (let i = 1; i < n - 1; i++) {
@@ -410,19 +412,42 @@ window.NSYSU.roads = (function () {
         for (let i = 0; i < n; i++) ch.pts[i][1] = nextY[i];
       }
 
+      // Clamp maximum longitudinal grade on vehicle roads so zero vertical kinks occur near 武嶺 / 翠嶺道
+      if (isVeh && n >= 3) {
+        const maxGrade = 0.14;
+        for (let pass = 0; pass < 4; pass++) {
+          for (let i = 1; i < n - 1; i++) {
+            if (ch.locked[i]) continue;
+            const dPrev = Math.hypot(ch.pts[i][0] - ch.pts[i - 1][0], ch.pts[i][2] - ch.pts[i - 1][2]);
+            const dNext = Math.hypot(ch.pts[i + 1][0] - ch.pts[i][0], ch.pts[i + 1][2] - ch.pts[i][2]);
+            const minY = Math.max(ch.pts[i - 1][1] - dPrev * maxGrade, ch.pts[i + 1][1] - dNext * maxGrade);
+            const maxY = Math.min(ch.pts[i - 1][1] + dPrev * maxGrade, ch.pts[i + 1][1] + dNext * maxGrade);
+            if (minY <= maxY) {
+              ch.pts[i][1] = Math.max(minY, Math.min(maxY, ch.pts[i][1]));
+            } else {
+              ch.pts[i][1] = (ch.pts[i - 1][1] + ch.pts[i + 1][1]) * 0.5;
+            }
+          }
+        }
+      }
+
       // Register segments in fast 24m spatial grid for terrain grading & surface queries
+      ch.gridSegs = new Array(Math.max(0, n - 1)).fill(null);
       for (let i = 0; i < n - 1; i++) {
         const a = ch.pts[i], b = ch.pts[i + 1];
         const mx = (a[0] + b[0]) * 0.5, mz = (a[2] + b[2]) * 0.5;
         const vi = getViaductInfo(mx, mz);
         // Skip ground-level grading/deck on the main 蓮海路 viaduct span (covered by 3D concrete bridge!)
-        const isViaduct = (mz <= -46 && mz >= -172 && vi.d < 7.8 && (ch.tier === 'main' || (mz <= -74 && mz >= -156 && ch.tier === 'local')));
+        const isViaduct = (mz <= -46 && mz >= -166 && vi.d < 7.8 && (ch.tier === 'main' || (mz <= -74 && mz >= -156 && ch.tier === 'local')));
         if (isViaduct) continue;
-        addSegToGrid({
+        const seg = {
           ax: a[0], ay: a[1], az: a[2],
           bx: b[0], by: b[1], bz: b[2],
+          deckAy: null, deckBy: null,
           hw: ch.hw, tier: ch.tier, pri: TIER_PRI[ch.tier]
-        });
+        };
+        ch.gridSegs[i] = seg;
+        addSegToGrid(seg);
       }
     }
 
@@ -457,12 +482,13 @@ window.NSYSU.roads = (function () {
         const d = Math.hypot(x - (s.ax + dx * t), z - (s.az + dz * t));
 
         const py = s.ay + (s.by - s.ay) * t;
-        const isMtn = (s.tier === 'main' || s.tier === 'local') && py > 10.5;
-        const flatR = s.hw + (isMtn ? 4.4 : (s.tier === 'main' ? 1.4 : 0.9));
-        const blendR = s.hw + (isMtn ? 16.5 : (s.tier === 'main' ? 11.0 : (s.tier === 'local' ? 8.0 : 5.0)));
+        const isVehSeg = (s.tier === 'main' || s.tier === 'local');
+        const isMtn = isVehSeg && py > 9.5;
+        const flatR = s.hw + (isMtn ? 4.8 : (s.tier === 'main' ? 3.8 : (s.tier === 'local' ? 3.2 : 1.0)));
+        const blendR = s.hw + (isMtn ? 17.5 : (s.tier === 'main' ? 12.5 : (s.tier === 'local' ? 9.5 : 5.0)));
         if (d >= blendR) continue;
 
-        const targetY = isMtn ? py - 0.16 : py;
+        const targetY = isVehSeg ? (py - (isMtn ? 0.22 : 0.16)) : (py - 0.04);
         const inf = 1.0 - smoothstep(flatR, blendR, d);
         const wt = inf * (s.pri * s.pri) / Math.max(0.5, d - s.hw + 1.0);
         wSum += wt;
@@ -511,11 +537,11 @@ window.NSYSU.roads = (function () {
       const t = l2 > 1e-5 ? Math.max(0, Math.min(1, ((x - s.ax) * dx + (z - s.az) * dz) / l2)) : 0;
       const d = Math.hypot(x - (s.ax + dx * t), z - (s.az + dz * t));
       if (d <= s.hw + 0.35 && d < bestD) {
-        const py = s.ay + (s.by - s.ay) * t;
-        if (py > 10.5) {
-          bestD = d;
-          bestH = py + LAYER_Y.asphalt;
-        }
+        const syA = (s.deckAy !== null && s.deckAy !== undefined) ? s.deckAy : s.ay;
+        const syB = (s.deckBy !== null && s.deckBy !== undefined) ? s.deckBy : s.by;
+        const py = syA + (syB - syA) * t;
+        bestD = d;
+        bestH = py + LAYER_Y.asphalt;
       }
     }
     return bestH;
@@ -565,6 +591,25 @@ window.NSYSU.roads = (function () {
   function isNearJunction(x, z, r) {
     for (let i = 0; i < junctions.length; i++) {
       if (Math.hypot(x - junctions[i].x, z - junctions[i].z) < r) return true;
+    }
+    return false;
+  }
+
+  function isNearVehicleRoad(x, z, pad = 0.5) {
+    if (!prepared) return false;
+    for (let i = 0; i < roundabouts.length; i++) {
+      const rb = roundabouts[i];
+      if (Math.hypot(x - rb.x, z - rb.z) < rb.outerR + pad) return true;
+    }
+    const arr = grid.get(key(Math.floor(x / GRID_CELL), Math.floor(z / GRID_CELL)));
+    if (!arr) return false;
+    for (let i = 0; i < arr.length; i++) {
+      const s = arr[i];
+      if (s.tier !== 'main' && s.tier !== 'local') continue;
+      const dx = s.bx - s.ax, dz = s.bz - s.az;
+      const l2 = dx * dx + dz * dz;
+      const t = l2 > 1e-5 ? Math.max(0, Math.min(1, ((x - s.ax) * dx + (z - s.az) * dz) / l2)) : 0;
+      if (Math.hypot(x - (s.ax + dx * t), z - (s.az + dz * t)) < pad + s.hw) return true;
     }
     return false;
   }
@@ -654,7 +699,7 @@ window.NSYSU.roads = (function () {
         const dotDir = n0[0] * n1[0] + n0[1] * n1[1];
         let bx = n0[0] + n1[0], bz = n0[1] + n1[1];
         const bl = Math.hypot(bx, bz);
-        if (bl < 0.08) {
+        if (bl < 0.35 || dotDir < 0.15) {
           out.push({ nx: n0[0], nz: n0[1], scale: 1, bend: true });
         } else {
           bx /= bl; bz /= bl;
@@ -687,21 +732,23 @@ window.NSYSU.roads = (function () {
     const guardrailPosts = [];
     const cappedKeys = new Set();
 
-    // True horizontally level cross-section height for mountain roads (zero sideways banking/clipping!)
+    // True horizontally level cross-section height for vehicle roads (zero sideways banking/clipping!)
     function levelRoadY(p) {
       const m = meshH(p[0], p[2]);
-      const bl = smoothstep(9.0, 13.0, p[1]);
+      const bl = smoothstep(7.5, 11.5, p[1]);
       return m * (1 - bl) + p[1] * bl;
     }
 
-    function maybeCap(x, z, hw, force, fixedY) {
+    function maybeCap(x, z, hw, force, fixedY, omitCurb) {
       const ck = Math.round(x * 1.2) + ',' + Math.round(z * 1.2);
       if (cappedKeys.has(ck) && !force) return;
       cappedKeys.add(ck);
       if (fixedY !== undefined) {
-        // On sloped mountain roads, keep caps purely asphalt slightly under ribbon top so zero white curb arcs cut across lanes!
         const yFn = () => fixedY;
-        pushRoundCap(asphaltAcc, x, z, hw, LAYER_Y.asphalt - 0.02, yFn, 14, 9.0);
+        if (!omitCurb) {
+          pushRoundCap(curbBaseAcc, x, z, hw + 0.38, LAYER_Y.curbBase - 0.015, yFn, 14, 7.0);
+        }
+        pushRoundCap(asphaltAcc, x, z, hw, LAYER_Y.asphalt - (omitCurb ? 0.02 : 0.005), yFn, 14, 9.0);
       } else {
         pushRoundCap(curbBaseAcc, x, z, hw + 0.38, LAYER_Y.curbBase, meshH, 14, 7.0);
         pushRoundCap(asphaltAcc, x, z, hw, LAYER_Y.asphalt, meshH, 14, 9.0);
@@ -717,14 +764,61 @@ window.NSYSU.roads = (function () {
       let accDist = 0;
       let lampDist = 0;
 
-      // Round caps at endpoints of vehicle roads for clean joins
+      // Precompute collision-proof station elevations across L/C/R terrain samples for ALL vehicle roads
+      let stationY = null;
+      let stationMinM = null;
+      let stationMaxM = null;
       if (isVeh) {
+        stationY = new Float64Array(pts.length);
+        stationMinM = new Float64Array(pts.length);
+        stationMaxM = new Float64Array(pts.length);
+        for (let k = 0; k < pts.length; k++) {
+          const pk = pts[k];
+          const mk = miters[k];
+          const off = (ch.hw + 0.45) * mk.scale;
+          const mL = meshH(pk[0] - mk.nx * off, pk[2] - mk.nz * off);
+          const mC = meshH(pk[0], pk[2]);
+          const mR = meshH(pk[0] + mk.nx * off, pk[2] + mk.nz * off);
+          const maxCrossM = Math.max(mL, mC, mR);
+          const minCrossM = Math.min(mL, mC, mR);
+          stationMinM[k] = minCrossM;
+          stationMaxM[k] = maxCrossM;
+          const nearRbEdge = mainRb && Math.hypot(pk[0] - mainRb.x, pk[2] - mainRb.z) < mainRb.outerR + 2.5;
+          stationY[k] = nearRbEdge ? (mC - 0.01) : Math.max(levelRoadY(pk), maxCrossM + 0.05);
+        }
+        // One gentle smoothing pass while strictly enforcing stationY >= maxCrossM + 0.05 away from roundabout edge
+        const smoothY = new Float64Array(stationY);
+        for (let k = 1; k < pts.length - 1; k++) {
+          const nearRbEdge = mainRb && Math.hypot(pts[k][0] - mainRb.x, pts[k][2] - mainRb.z) < mainRb.outerR + 2.5;
+          if (nearRbEdge) {
+            smoothY[k] = stationY[k];
+          } else {
+            smoothY[k] = Math.max(
+              stationY[k - 1] * 0.22 + stationY[k] * 0.56 + stationY[k + 1] * 0.22,
+              stationMaxM[k] + 0.05
+            );
+          }
+        }
+        stationY = smoothY;
+        // Write exact deck heights back to spatial grid segments so physics matches rendered asphalt 1:1
+        if (ch.gridSegs) {
+          for (let k = 0; k < pts.length - 1; k++) {
+            const gs = ch.gridSegs[k];
+            if (gs) {
+              gs.deckAy = stationY[k];
+              gs.deckBy = stationY[k + 1];
+            }
+          }
+        }
+
+        // Round caps at endpoints of vehicle roads for clean joins
         const pS = pts[0], pE = pts[pts.length - 1];
+        const yS = stationY[0], yE = stationY[pts.length - 1];
         if (!mainRb || Math.hypot(pS[0] - mainRb.x, pS[2] - mainRb.z) > mainRb.outerR - 2) {
-          maybeCap(pS[0], pS[2], ch.hw, true);
+          maybeCap(pS[0], pS[2], ch.hw, true, yS > 7.5 ? yS : undefined, false);
         }
         if (!mainRb || Math.hypot(pE[0] - mainRb.x, pE[2] - mainRb.z) > mainRb.outerR - 2) {
-          maybeCap(pE[0], pE[2], ch.hw, true);
+          maybeCap(pE[0], pE[2], ch.hw, true, yE > 7.5 ? yE : undefined, false);
         }
       }
 
@@ -741,13 +835,13 @@ window.NSYSU.roads = (function () {
           const ti = terrainApi.getTunnelInfo(mx, mz);
           if (ti && ti.d < 14 && ti.s > 3 && ti.s < tMeta.totalLen - 3) continue;
         }
-        // Keep interior of the single real painted roundabout clean (except entering approach ends)
-        if (mainRb && Math.hypot(p0[0] - mainRb.x, p0[2] - mainRb.z) < mainRb.outerR - 2.0 &&
-            Math.hypot(p1[0] - mainRb.x, p1[2] - mainRb.z) < mainRb.outerR - 2.0) {
+        // Keep interior of the single real painted roundabout clean (stop approach roads cleanly at outer curb edge!)
+        if (mainRb && (Math.hypot(p0[0] - mainRb.x, p0[2] - mainRb.z) < mainRb.outerR - 0.5 &&
+            Math.hypot(p1[0] - mainRb.x, p1[2] - mainRb.z) < mainRb.outerR - 0.5)) {
           continue;
         }
         // Skip ground-level 蓮海路 & under-bridge service ribbon inside the 3D viaduct span
-        if (mz <= -46 && mz >= -172 && getViaductInfo(mx, mz).d < 7.8 && (ch.tier === 'main' || (mz <= -74 && mz >= -156 && ch.tier === 'local'))) {
+        if (mz <= -46 && mz >= -166 && getViaductInfo(mx, mz).d < 7.8 && (ch.tier === 'main' || (mz <= -74 && mz >= -156 && ch.tier === 'local'))) {
           continue;
         }
 
@@ -756,10 +850,11 @@ window.NSYSU.roads = (function () {
         const v1 = (accDist + segLen) / vScale;
 
         if (isVeh) {
-          const y0 = levelRoadY(p0);
-          const y1 = levelRoadY(p1);
-          const isMtn = (y0 > 12.0 || y1 > 12.0);
-          // Layer 2: concrete curb/shoulder border (horizontally level on mountain roads!)
+          const y0 = stationY[i];
+          const y1 = stationY[i + 1];
+          const isSloped = (y0 > 7.5 || y1 > 7.5);
+          const needsEmbank = ((y0 - stationMinM[i]) > 0.30 || (y1 - stationMinM[i + 1]) > 0.30);
+          // Layer 2: concrete curb/shoulder border (horizontally level across cross-section!)
           const cb0 = (ch.hw + 0.38) * m0.scale;
           const cb1 = (ch.hw + 0.38) * m1.scale;
           const cL0 = [p0[0] - m0.nx * cb0, y0 + LAYER_Y.curbBase, p0[2] - m0.nz * cb0];
@@ -771,7 +866,7 @@ window.NSYSU.roads = (function () {
           pushQuadWorldUV(curbBaseAcc, cL0, cC0, cL1, cC1, 7.0);
           pushQuadWorldUV(curbBaseAcc, cC0, cR0, cC1, cR1, 7.0);
 
-          // Layer 3: seamless world-space asphalt deck (strictly level across lane on hills!)
+          // Layer 3: seamless world-space asphalt deck (strictly >= maxCrossM + 0.05!)
           const hw0 = ch.hw * m0.scale;
           const hw1 = ch.hw * m1.scale;
           const aL0 = [p0[0] - m0.nx * hw0, y0 + LAYER_Y.asphalt, p0[2] - m0.nz * hw0];
@@ -783,20 +878,20 @@ window.NSYSU.roads = (function () {
           pushQuadWorldUV(asphaltAcc, aL0, aC0, aL1, aC1, 9.0);
           pushQuadWorldUV(asphaltAcc, aC0, aR0, aC1, aR1, 9.0);
 
-          // Sloped dark-stone embankment skirt anchoring mountain roads solidly onto Shoushan (zero floating lip!)
-          if (isMtn && !isNearJunction(mx, mz, 9.5)) {
+          // Sloped dark-stone embankment skirt anchoring downhill curbs solidly into terrain (zero floating lip!)
+          if (needsEmbank && !isNearJunction(mx, mz, 9.5)) {
             const eb0 = (ch.hw + 1.32) * m0.scale;
             const eb1 = (ch.hw + 1.32) * m1.scale;
-            const lBot0 = [p0[0] - m0.nx * eb0, y0 - 2.6, p0[2] - m0.nz * eb0];
-            const lBot1 = [p1[0] - m1.nx * eb1, y1 - 2.6, p1[2] - m1.nz * eb1];
-            const rBot0 = [p0[0] + m0.nx * eb0, y0 - 2.6, p0[2] + m0.nz * eb0];
-            const rBot1 = [p1[0] + m1.nx * eb1, y1 - 2.6, p1[2] + m1.nz * eb1];
+            const lBot0 = [p0[0] - m0.nx * eb0, Math.min(y0 - 2.6, stationMinM[i] - 0.6), p0[2] - m0.nz * eb0];
+            const lBot1 = [p1[0] - m1.nx * eb1, Math.min(y1 - 2.6, stationMinM[i + 1] - 0.6), p1[2] - m1.nz * eb1];
+            const rBot0 = [p0[0] + m0.nx * eb0, Math.min(y0 - 2.6, stationMinM[i] - 0.6), p0[2] + m0.nz * eb0];
+            const rBot1 = [p1[0] + m1.nx * eb1, Math.min(y1 - 2.6, stationMinM[i + 1] - 0.6), p1[2] + m1.nz * eb1];
             pushQuadWorldUV(embankAcc, cL0, cL1, lBot0, lBot1, 6.0);
             pushQuadWorldUV(embankAcc, cR1, cR0, rBot1, rBot0, 6.0);
           }
 
           if (m0.bend && (!mainRb || Math.hypot(p0[0] - mainRb.x, p0[2] - mainRb.z) > mainRb.outerR - 1)) {
-            maybeCap(p0[0], p0[2], ch.hw, false, isMtn ? y0 : undefined);
+            maybeCap(p0[0], p0[2], ch.hw, false, isSloped ? y0 : undefined, isSloped);
           }
 
           // Layer 4: crisp yellow dashed centerline trimmed back from junctions & roundabout
@@ -841,6 +936,11 @@ window.NSYSU.roads = (function () {
           }
         } else {
           // Layer 1: Conforming 3-vertex-across campus red-brick walkways & Shoushan wooden boardwalks
+          // Skip segments overlapping vehicle lanes so brick/steps terminate cleanly at asphalt curbs!
+          if (isNearVehicleRoad(mx, mz, 0.5)) {
+            accDist += segLen;
+            continue;
+          }
           const targetAcc = ch.tier === 'paver' ? paverAcc : trailAcc;
           const lift = ch.tier === 'paver' ? LAYER_Y.paver : LAYER_Y.trail;
           const hw0 = ch.hw * m0.scale;
@@ -865,11 +965,21 @@ window.NSYSU.roads = (function () {
       }
     }
 
-    // Stamp junction hub asphalt caps BEFORE finalizing so every T-junction / crossroad melts seamlessly!
+    // Stamp flat junction hub asphalt caps flush with incoming horizontal ribbons (zero white curb arcs!)
     for (const j of junctions) {
       if (mainRb && Math.hypot(j.x - mainRb.x, j.z - mainRb.z) < mainRb.outerR + 2) continue;
-      pushRoundCap(curbBaseAcc, j.x, j.z, j.maxHW + 0.55, LAYER_Y.curbBase, meshH, 16, 7.0);
-      pushRoundCap(asphaltAcc, j.x, j.z, j.maxHW + 0.15, LAYER_Y.asphalt, meshH, 16, 9.0);
+      const jr = j.maxHW + 0.55;
+      const jMaxM = Math.max(
+        meshH(j.x, j.z),
+        meshH(j.x + jr, j.z),
+        meshH(j.x - jr, j.z),
+        meshH(j.x, j.z + jr),
+        meshH(j.x, j.z - jr)
+      );
+      const jy = Math.max(j.y, jMaxM + 0.05);
+      const jFn = () => jy;
+      pushRoundCap(curbBaseAcc, j.x, j.z, jr, LAYER_Y.curbBase - 0.015, jFn, 16, 7.0);
+      pushRoundCap(asphaltAcc, j.x, j.z, j.maxHW + 0.15, LAYER_Y.asphalt - 0.005, jFn, 16, 9.0);
     }
 
     // Build layered meshes with guaranteed renderOrder & clean vertical separation -> ZERO green slits or curb bleed!

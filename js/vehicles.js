@@ -139,36 +139,37 @@ window.NSYSU.vehicles = (function () {
     youbike: ['「欸我剛感應解鎖 YouBike 欸！」', '「微笑單車超好騎，記得到站還車喔！」']
   };
 
-  // True-scale pre-verified 21 Official NSYSU Motorcycle Parking Complexes (1.06m stall width, 2-row & 4-row compounds!)
+  // True-scale pre-verified 22 Official NSYSU Motorcycle Parking Complexes (aligned with nsysu-guard, zero road overlap!)
   const PARKING_LOT_DEFS = [
     { id: 'P01', name: '翠嶺道兩側機車停放區', x: -88, z: -278, cols: 26, rows: 2, hasCanopy: false, yawHint: -0.35 },
-    { id: 'P02', name: '武嶺宿舍米羅廣場停車場', x: -252, z: -352, cols: 30, rows: 4, hasCanopy: true, yawHint: 1.57 },
-    { id: 'P03', name: '翠嶺道西側入口機車區', x: -192, z: -238, cols: 22, rows: 2, hasCanopy: false, yawHint: 0.05 },
-    { id: 'P04', name: '翠亨宿舍後方機車停車場', x: 252, z: -306, cols: 28, rows: 4, hasCanopy: false, yawHint: 0.0 },
+    { id: 'P02', name: '武嶺宿舍米羅廣場停車場', x: -179.0, z: -336.0, cols: 22, rows: 4, hasCanopy: true, yawHint: 1.57 },
+    { id: 'P03', name: '翠嶺道西側入口機車區', x: -192.0, z: -244.0, cols: 20, rows: 2, hasCanopy: false, yawHint: 0.05 },
+    { id: 'P04', name: '翠亨宿舍後方機車停車場', x: 252, z: -312, cols: 28, rows: 4, hasCanopy: false, yawHint: 0.0 },
     { id: 'P05', name: 'L棟機車停車場', x: 288, z: -142, cols: 32, rows: 4, hasCanopy: true, yawHint: -0.55 },
-    { id: 'P06', name: '生態步道區來賓機車停車場', x: 114, z: -134, cols: 18, rows: 2, hasCanopy: false, yawHint: 1.52 },
+    { id: 'P06', name: '生態步道區來賓機車停車場', x: 116, z: -146, cols: 16, rows: 2, hasCanopy: false, yawHint: 1.52 },
     { id: 'P07', name: '活動中心前路橋下停車場', x: -82, z: -152, cols: 24, rows: 2, hasCanopy: true, yawHint: 1.60 },
     { id: 'P08', name: '蔣公行館後方蓮海路橋下停車場', x: -120.8, z: -112.0, cols: 42, rows: 2, hasCanopy: false, underViaduct: true, yawHint: 1.55 },
     { id: 'P09', name: '海工館機車停車場', x: -236, z: -295, cols: 26, rows: 4, hasCanopy: false, yawHint: 1.55 },
     { id: 'P10', name: '海科院機車停車場', x: -296, z: -514, cols: 30, rows: 4, hasCanopy: true, yawHint: 0.0 },
     { id: 'P11', name: '海科院來賓機車停車場', x: -260, z: -472, cols: 22, rows: 2, hasCanopy: false, yawHint: 1.45 },
-    { id: 'P12', name: '海科院造波池旁機車停車場', x: -396, z: -612, cols: 24, rows: 2, hasCanopy: false, yawHint: 1.10 },
-    { id: 'P13', name: '文學院機車停車場（大）', x: -454, z: -820, cols: 30, rows: 4, hasCanopy: false, yawHint: 0.45 },
+    { id: 'P12', name: '海科院造波池旁機車停車場', x: -386, z: -622, cols: 20, rows: 2, hasCanopy: false, yawHint: 1.10 },
+    { id: 'P13', name: '文學院機車停車場（大）', x: -486.0, z: -814.0, cols: 28, rows: 4, hasCanopy: false, yawHint: 0.45 },
     { id: 'P14', name: '文學院機車停車場（小）', x: -518, z: -834, cols: 18, rows: 2, hasCanopy: false, yawHint: 1.10 },
     { id: 'P15', name: '文藝大樓東側彎道機車區', x: -302, z: -810, cols: 18, rows: 2, hasCanopy: false, yawHint: 1.14 },
-    { id: 'P16', name: '國研大樓來賓機車停車場', x: 20, z: 264, cols: 30, rows: 4, hasCanopy: false, yawHint: 0.0 },
-    { id: 'P17', name: '海堤來賓機車停車場', x: -105, z: 492, cols: 48, rows: 4, hasCanopy: false, yawHint: -0.26 },
-    { id: 'P18', name: '室外籃球場旁機車停放區', x: -84, z: 256, cols: 24, rows: 2, hasCanopy: false, yawHint: 0.0 },
+    { id: 'P16', name: '國研大樓來賓機車停車場', x: 75.5, z: 231.0, cols: 24, rows: 4, hasCanopy: false, yawHint: 0.0 },
+    { id: 'P17', name: '海堤來賓機車停車場', x: -110, z: 518, cols: 40, rows: 4, hasCanopy: false, yawHint: -0.26 },
+    { id: 'P18', name: '室外籃球場旁機車停放區', x: -84, z: 232, cols: 24, rows: 2, hasCanopy: false, yawHint: 0.0 },
     { id: 'P19', name: '單槓場旁機車停放區', x: -24, z: 324, cols: 20, rows: 2, hasCanopy: false, yawHint: 1.57 },
     { id: 'P20', name: '網球場旁機車停放區', x: -103, z: 346, cols: 20, rows: 2, hasCanopy: false, yawHint: 1.57 },
-    { id: 'P21', name: '司令台後方泳池前機車區', x: -62, z: 472, cols: 28, rows: 2, hasCanopy: false, yawHint: 0.0 }
+    { id: 'P21', name: '司令台後方泳池前機車區', x: -62, z: 472, cols: 28, rows: 2, hasCanopy: false, yawHint: 0.0 },
+    { id: 'P22', name: '國研大樓南側來賓機車停車場', x: 54.0, z: 385.0, cols: 28, rows: 4, hasCanopy: false, yawHint: 0.0 }
   ];
 
   // 5 True-Scale Campus Car Parking Zones (C01 holds user's VIP Audi A6 Sedan 40 TFSI 2.0L!)
   const CAR_LOT_DEFS = [
     { id: 'C01', name: '菩提樹廣場貴賓車位', x: 24, z: -4, cols: 5, rows: 1, yawHint: 1.57, isCarOnly: true, hasVipA6: true },
     { id: 'C02', name: '行政大樓汽車停車場', x: 34, z: 108, cols: 8, rows: 1, yawHint: 0.0, isCarOnly: true },
-    { id: 'C03', name: '海堤觀夕陽汽車停車帶', x: -28, z: 512, cols: 13, rows: 1, yawHint: -0.26, isCarOnly: true },
+    { id: 'C03', name: '海堤觀夕陽汽車停車帶', x: -28, z: 496, cols: 13, rows: 1, yawHint: -0.26, isCarOnly: true },
     { id: 'C04', name: '西子灣沙灘會館汽車區', x: -50, z: 186, cols: 7, rows: 1, yawHint: 1.52, isCarOnly: true },
     { id: 'C05', name: '海科院教職員汽車區', x: -334, z: -552, cols: 6, rows: 1, yawHint: 0.35, isCarOnly: true }
   ];
