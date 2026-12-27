@@ -284,6 +284,7 @@ foreach ($el in $osm.elements) {
         name = $roadName
         type = $hwType
         tunnel = $isTunnel
+        roundabout = ($t.junction -eq "roundabout")
         width = $width
         pts = $pts.ToArray()
       })

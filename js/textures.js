@@ -290,7 +290,41 @@ window.NSYSU.textures = (function () {
     const c = makeCanvas(512, 512);
     const ctx = c.getContext('2d');
 
-    if (kind === 'asphalt' || kind === 'asphalt_main') {
+    if (kind === 'asphalt_clean') {
+      // Seamless world-space aggregate dark asphalt (no baked stripes -> zero seams at bends/junctions!)
+      ctx.fillStyle = '#32363c';
+      ctx.fillRect(0, 0, 512, 512);
+      for (let i = 0; i < 18; i++) {
+        const px = Math.random() * 512, py = Math.random() * 512, r = 38 + Math.random() * 68;
+        const g = ctx.createRadialGradient(px, py, 2, px, py, r);
+        const col = Math.random() > 0.5 ? 'rgba(255,255,255,0.028)' : 'rgba(0,0,0,0.045)';
+        g.addColorStop(0, col); g.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.fillStyle = g;
+        for (const ox of [-512, 0, 512]) {
+          for (const oy of [-512, 0, 512]) {
+            ctx.beginPath(); ctx.arc(px + ox, py + oy, r, 0, Math.PI * 2); ctx.fill();
+          }
+        }
+      }
+      for (let i = 0; i < 9500; i++) {
+        const bright = Math.random() > 0.48;
+        ctx.fillStyle = bright ? 'rgba(225,229,235,0.058)' : 'rgba(10,12,15,0.11)';
+        const s = Math.random() > 0.85 ? 2 : 1.5;
+        ctx.fillRect(Math.random() * 512, Math.random() * 512, s, s);
+      }
+    } else if (kind === 'curb_flat') {
+      ctx.fillStyle = '#c8c3ba';
+      ctx.fillRect(0, 0, 512, 512);
+      for (let i = 0; i < 4500; i++) {
+        ctx.fillStyle = Math.random() > 0.5 ? 'rgba(255,255,255,0.07)' : 'rgba(40,38,34,0.09)';
+        ctx.fillRect(Math.random() * 512, Math.random() * 512, 2, 2);
+      }
+    } else if (kind === 'centerline_dash') {
+      ctx.clearRect(0, 0, 512, 512);
+      ctx.fillStyle = 'rgba(245, 198, 52, 0.96)';
+      ctx.fillRect(216, 40, 80, 190);
+      ctx.fillRect(216, 300, 80, 190);
+    } else if (kind === 'asphalt' || kind === 'asphalt_main') {
       // Dark aggregate asphalt with subtle tire-wear tracks
       ctx.fillStyle = '#33373d';
       ctx.fillRect(0, 0, 512, 512);
@@ -411,53 +445,79 @@ window.NSYSU.textures = (function () {
         ctx.fillRect(x, 24, 42, 464);
       }
     } else if (kind === 'roundabout') {
-      // Taiwanese single-lane campus roundabout asphalt marking (逆時針圓環標線!)
-      ctx.fillStyle = '#33373d';
+      // Authentic NSYSU 蓮海路「單車道標線圓環」: seamless asphalt + white hatched 槽化線 + green bike guide + ↺ arrows!
+      ctx.fillStyle = '#32363c';
       ctx.fillRect(0, 0, 512, 512);
-      for (let i = 0; i < 6000; i++) {
-        ctx.fillStyle = Math.random() > 0.45 ? 'rgba(220,225,232,0.06)' : 'rgba(10,12,15,0.11)';
-        ctx.fillRect(Math.random() * 512, Math.random() * 512, 2, 2);
+      for (let i = 0; i < 9000; i++) {
+        ctx.fillStyle = Math.random() > 0.48 ? 'rgba(225,229,235,0.055)' : 'rgba(10,12,15,0.11)';
+        ctx.fillRect(Math.random() * 512, Math.random() * 512, 1.8, 1.8);
       }
       const cx = 256, cy = 256;
-      // Outer solid white edge ring
-      ctx.strokeStyle = 'rgba(246, 244, 238, 0.92)';
-      ctx.lineWidth = 10;
-      ctx.beginPath(); ctx.arc(cx, cy, 240, 0, Math.PI * 2); ctx.stroke();
-      // Dashed lane guide ring
+      // Outer solid white ring border
+      ctx.strokeStyle = 'rgba(246, 244, 238, 0.94)';
+      ctx.lineWidth = 7;
+      ctx.beginPath(); ctx.arc(cx, cy, 244, 0, Math.PI * 2); ctx.stroke();
+
+      // Subtle green bicycle lane accent ring (單車道標線圓環!)
+      ctx.strokeStyle = 'rgba(56, 134, 88, 0.36)';
+      ctx.lineWidth = 22;
+      ctx.beginPath(); ctx.arc(cx, cy, 224, 0, Math.PI * 2); ctx.stroke();
+
+      // Yield dashed teeth ring
       ctx.save();
-      ctx.setLineDash([28, 22]);
-      ctx.strokeStyle = 'rgba(245, 198, 56, 0.85)';
-      ctx.lineWidth = 6;
-      ctx.beginPath(); ctx.arc(cx, cy, 174, 0, Math.PI * 2); ctx.stroke();
+      ctx.setLineDash([18, 16]);
+      ctx.strokeStyle = 'rgba(244, 242, 236, 0.85)';
+      ctx.lineWidth = 5;
+      ctx.beginPath(); ctx.arc(cx, cy, 206, 0, Math.PI * 2); ctx.stroke();
       ctx.restore();
-      // Inner solid white ring bordering central island
-      ctx.strokeStyle = 'rgba(246, 244, 238, 0.92)';
-      ctx.lineWidth = 9;
-      ctx.beginPath(); ctx.arc(cx, cy, 114, 0, Math.PI * 2); ctx.stroke();
-      // 4 crisp counterclockwise curved arrows (逆時針行駛箭頭)
-      ctx.fillStyle = 'rgba(250, 250, 246, 0.92)';
-      ctx.strokeStyle = 'rgba(250, 250, 246, 0.92)';
-      ctx.lineWidth = 10;
+
+      // 4 crisp white counterclockwise directional lane arrows (逆時針箭頭)
+      ctx.fillStyle = 'rgba(248, 248, 244, 0.94)';
+      ctx.strokeStyle = 'rgba(248, 248, 244, 0.94)';
+      ctx.lineWidth = 8;
       for (let k = 0; k < 4; k++) {
-        const a0 = k * Math.PI * 0.5 + 0.18;
-        const a1 = a0 + 0.46;
+        const a0 = k * Math.PI * 0.5 + 0.25;
+        const a1 = a0 + 0.44;
         ctx.beginPath();
-        ctx.arc(cx, cy, 176, a0, a1);
+        ctx.arc(cx, cy, 174, a0, a1);
         ctx.stroke();
-        // Arrowhead (counterclockwise in canvas y-down -> decreasing angle)
-        const ax = cx + Math.cos(a0) * 176;
-        const ay = cy + Math.sin(a0) * 176;
+        const ax = cx + Math.cos(a0) * 174;
+        const ay = cy + Math.sin(a0) * 174;
         ctx.save();
         ctx.translate(ax, ay);
         ctx.rotate(a0 - Math.PI * 0.5);
         ctx.beginPath();
-        ctx.moveTo(0, -18);
-        ctx.lineTo(-14, 8);
-        ctx.lineTo(14, 8);
+        ctx.moveTo(0, -16);
+        ctx.lineTo(-12, 7);
+        ctx.lineTo(12, 7);
         ctx.closePath();
         ctx.fill();
         ctx.restore();
       }
+
+      // Inner white diagonal hatched channelization apron (槽化線, r = 84..134)
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(cx, cy, 134, 0, Math.PI * 2);
+      ctx.arc(cx, cy, 84, 0, Math.PI * 2, true);
+      ctx.clip();
+      ctx.fillStyle = '#383d44';
+      ctx.fillRect(0, 0, 512, 512);
+      ctx.strokeStyle = 'rgba(244, 242, 236, 0.88)';
+      ctx.lineWidth = 7;
+      for (let d = -512; d < 1024; d += 22) {
+        ctx.beginPath();
+        ctx.moveTo(d, 0);
+        ctx.lineTo(d + 512, 512);
+        ctx.stroke();
+      }
+      ctx.restore();
+
+      // Solid white rings framing the hatched channelization apron
+      ctx.strokeStyle = 'rgba(246, 244, 238, 0.94)';
+      ctx.lineWidth = 6;
+      ctx.beginPath(); ctx.arc(cx, cy, 134, 0, Math.PI * 2); ctx.stroke();
+      ctx.beginPath(); ctx.arc(cx, cy, 84, 0, Math.PI * 2); ctx.stroke();
     } else {
       ctx.fillStyle = '#8b6f4e';
       ctx.fillRect(0, 0, 512, 512);
@@ -471,6 +531,9 @@ window.NSYSU.textures = (function () {
     if (kind === 'crosswalk' || kind === 'roundabout') {
       tex.wrapS = THREE.ClampToEdgeWrapping;
       tex.wrapT = THREE.ClampToEdgeWrapping;
+    } else if (kind === 'centerline_dash') {
+      tex.wrapS = THREE.ClampToEdgeWrapping;
+      tex.wrapT = THREE.RepeatWrapping;
     }
     cache[key] = tex;
     return tex;

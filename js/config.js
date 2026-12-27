@@ -259,15 +259,15 @@ window.NSYSU.config = {
     },
     {
       id: 'rb_activity',
-      name: '活動中心圓環',
-      en: 'Activity Center Roundabout',
+      name: '蓮海路標線圓環（活動中心口）',
+      en: 'Activity Center Marked Roundabout',
       category: '校門/交通',
       icon: '🔄',
       match: null,
       offset: [0, 0],
       radius: 26,
-      lat: 22.62812, lon: 120.26438,
-      desc: '蓮海路與學生活動中心旁的單車道標線圓環，逆時針禮讓環內來車，騎著曼巴過彎超有感覺！'
+      lat: 22.62814, lon: 120.26447,
+      desc: '中山大學總務處與學生會透過參與式設計啟用的「單車道標線圓環」，配合槽化線與逆時針標線簡化三岔路口動線，禮讓環內來車與行人。'
     },
     {
       id: 'shoushan_peak',

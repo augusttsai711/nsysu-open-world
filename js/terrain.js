@@ -8,6 +8,9 @@ window.NSYSU.terrain = (function () {
   let tunnelMeta = null;
   let coastSegs = [];
   let terrainMesh = null;
+  let meshHeights = null;
+  let meshSegX = 255;
+  let meshSegZ = 319;
   let oceanMesh = null;
   let oceanMat = null;
   let skyMesh = null;
@@ -170,9 +173,36 @@ window.NSYSU.terrain = (function () {
     return h;
   }
 
-  // Walkable surface height (accounts for 西子灣隧道 floor, road deck height & Bodhi Plaza stepped disc!)
+  // Exact barycentric height on the rendered THREE.PlaneGeometry triangle!
+  // Matches r128 PlaneGeometry after rotateX(-PI/2): row 0 = -Z (zMin), row segZ = +Z (zMax),
+  // triangle split diagonal is from (ix, iz+1) [c] to (ix+1, iz) [b].
+  function getMeshHeight(x, z) {
+    if (!meshHeights || !dem) return getTerrainHeight(x, z);
+    const u = (x - dem.xMin) / (dem.xMax - dem.xMin);
+    const v = (z - dem.zMin) / (dem.zMax - dem.zMin);
+    if (u <= 0 || u >= 1 || v <= 0 || v >= 1) return getTerrainHeight(x, z);
+    const gx = u * meshSegX;
+    const gz = v * meshSegZ;
+    const ix = Math.min(meshSegX - 1, Math.max(0, Math.floor(gx)));
+    const iz = Math.min(meshSegZ - 1, Math.max(0, Math.floor(gz)));
+    const fx = gx - ix;
+    const fz = gz - iz;
+    const stride = meshSegX + 1;
+    const h00 = meshHeights[iz * stride + ix];         // a
+    const h10 = meshHeights[iz * stride + ix + 1];     // b
+    const h01 = meshHeights[(iz + 1) * stride + ix];   // c
+    const h11 = meshHeights[(iz + 1) * stride + ix + 1]; // d
+    if (fx + fz <= 1.0) {
+      // Triangle (a, c, b)
+      return h00 + (h10 - h00) * fx + (h01 - h00) * fz;
+    }
+    // Triangle (c, d, b)
+    return h11 + (h01 - h11) * (1 - fx) + (h10 - h11) * (1 - fz);
+  }
+
+  // Walkable surface height (accounts for 西子灣隧道 floor, exact terrain triangle + road deck + Bodhi Plaza!)
   function getSurfaceHeight(x, z, currentY) {
-    const th = getTerrainHeight(x, z);
+    const th = meshHeights ? getMeshHeight(x, z) : getTerrainHeight(x, z);
     if (tunnelMeta) {
       const info = getTunnelInfo(x, z);
       if (info && info.insideCorridor) {
@@ -183,15 +213,10 @@ window.NSYSU.terrain = (function () {
       }
     }
     let y = th;
-    // Lift shoes & MMBCU wheels flush onto prepared road decks & exact roundabout deck heights
+    // Lift shoes & MMBCU wheels flush onto prepared road decks & exact roundabout surface
     if (window.NSYSU.roads && window.NSYSU.roads.isPrepared()) {
-      const rbY = window.NSYSU.roads.getRoundaboutDeckY ? window.NSYSU.roads.getRoundaboutDeckY(x, z) : null;
-      if (rbY !== null) {
-        y = Math.max(y, rbY);
-      } else {
-        const roadOff = window.NSYSU.roads.getRoadSurfaceOffset(x, z);
-        if (roadOff > 0) y += roadOff;
-      }
+      const roadOff = window.NSYSU.roads.getRoadSurfaceOffset(x, z);
+      if (roadOff > 0) y += roadOff;
     }
     // Bodhi Plaza stepped red-brick deck & National Emblem pedestal (walkable on top without sinking!)
     const plaza = window.NSYSU.config && window.NSYSU.config.landmarkDefs.find(d => d.id === 'plaza');
@@ -219,13 +244,14 @@ window.NSYSU.terrain = (function () {
   function buildTerrainMesh(scene) {
     const width = dem.xMax - dem.xMin;
     const depth = dem.zMax - dem.zMin;
-    const segX = 210;
-    const segZ = 270;
+    const segX = meshSegX;
+    const segZ = meshSegZ;
     const geo = new THREE.PlaneGeometry(width, depth, segX, segZ);
     geo.rotateX(-Math.PI / 2);
     geo.translate((dem.xMin + dem.xMax) * 0.5, 0, (dem.zMin + dem.zMax) * 0.5);
 
     const pos = geo.attributes.position;
+    meshHeights = new Float32Array(pos.count);
     const colors = new Float32Array(pos.count * 3);
     const c = new THREE.Color();
 
@@ -242,11 +268,14 @@ window.NSYSU.terrain = (function () {
           const endFade = ti.s < 0 ? Math.max(0, 1 + ti.s / 18)
             : (ti.s > tunnelMeta.totalLen ? Math.max(0, 1 - (ti.s - tunnelMeta.totalLen) / 18) : 1.0);
           const blend = radial * endFade;
-          y = y * (1 - blend) + (ti.floorY - 0.35) * blend;
+          // At portal mouth, grade terrain to floorY - 0.25 so approach asphalt (+0.27) meets tunnel floor (+0.02) flush!
+          const mouthOffset = (ti.s >= 0 && ti.s <= tunnelMeta.totalLen) ? -0.35 : -0.25;
+          y = y * (1 - blend) + (ti.floorY + mouthOffset) * blend;
         }
       }
 
       pos.setY(i, y);
+      meshHeights[i] = y;
     }
 
     geo.computeVertexNormals();
@@ -308,7 +337,7 @@ window.NSYSU.terrain = (function () {
 
     const wallMat = new THREE.MeshStandardMaterial({ color: 0x3b3834, roughness: 0.95, side: THREE.DoubleSide });
     const floorMat = new THREE.MeshStandardMaterial({
-      map: window.NSYSU.textures.getRoadTexture('asphalt'),
+      map: window.NSYSU.textures.getRoadTexture('asphalt_clean'),
       roughness: 0.9
     });
     const archTrimMat = new THREE.MeshStandardMaterial({ color: 0x7a6552, roughness: 0.85, side: THREE.DoubleSide });
@@ -324,48 +353,53 @@ window.NSYSU.terrain = (function () {
       const infoA = getTunnelInfo(a[0], a[1]);
       const infoB = getTunnelInfo(b[0], b[1]);
       const yMid = (infoA.floorY + infoB.floorY) * 0.5;
+      const dy = infoB.floorY - infoA.floorY;
+      const segLen3D = Math.hypot(len, dy);
+      const pitch = Math.atan2(dy, len);
       const angle = Math.atan2(b[1] - a[1], b[0] - a[0]);
 
       const segGrp = new THREE.Group();
       segGrp.position.set(midX, yMid, midZ);
+      // Apply pitch around local Z first, then yaw around Y so local +X aligns strictly from A to B in 3D!
+      segGrp.rotation.order = 'YZX';
       segGrp.rotation.y = -angle;
+      segGrp.rotation.z = pitch;
 
-      // Floor
-      const floorGeo = new THREE.PlaneGeometry(len + 1.5, hw * 2);
-      floorGeo.rotateX(-Math.PI / 2);
+      // Solid sloped floor slab whose top surface sits at y = +0.02 (flush with approach road deck)
+      const floorGeo = new THREE.BoxGeometry(segLen3D + 2.2, 0.5, hw * 2 + 0.4);
       const floorMesh = new THREE.Mesh(floorGeo, floorMat);
-      floorMesh.position.y = 0.08;
+      floorMesh.position.y = -0.23;
       segGrp.add(floorMesh);
 
       // Arch ceiling shell (half cylinder oriented cleanly overhead along X axis!)
       // Default CylinderGeometry has axis Y; theta in [0, PI] has X >= 0.
       // rotateZ(PI/2) maps (x, y, z) -> (-y, x, z), so Y >= 0 arches OVER the tunnel from -hw to +hw!
-      const cylGeo = new THREE.CylinderGeometry(hw + 0.15, hw + 0.15, len + 2.2, 20, 1, true, 0, Math.PI);
+      const cylGeo = new THREE.CylinderGeometry(hw + 0.15, hw + 0.15, segLen3D + 2.6, 20, 1, true, 0, Math.PI);
       cylGeo.rotateZ(Math.PI / 2);
       const archMesh = new THREE.Mesh(cylGeo, wallMat);
       archMesh.position.y = 2.0;
       segGrp.add(archMesh);
 
       // Side vertical walls (solid floor-to-springline on BOTH sides)
-      const wallGeo = new THREE.PlaneGeometry(len + 2.2, 2.6);
+      const wallGeo = new THREE.PlaneGeometry(segLen3D + 2.6, 2.8);
       const leftW = new THREE.Mesh(wallGeo, wallMat);
-      leftW.position.set(0, 1.1, -hw);
+      leftW.position.set(0, 1.0, -hw);
       segGrp.add(leftW);
       const rightW = new THREE.Mesh(wallGeo, wallMat);
-      rightW.position.set(0, 1.1, hw);
+      rightW.position.set(0, 1.0, hw);
       segGrp.add(rightW);
 
       // Dark outer rock backing wall so terrain underside can never bleed through
-      const outerGeo = new THREE.CylinderGeometry(hw + 0.9, hw + 0.9, len + 2.2, 16, 1, true, 0, Math.PI);
+      const outerGeo = new THREE.CylinderGeometry(hw + 0.9, hw + 0.9, segLen3D + 2.6, 16, 1, true, 0, Math.PI);
       outerGeo.rotateZ(Math.PI / 2);
       const outerMesh = new THREE.Mesh(outerGeo, archTrimMat);
       outerMesh.position.y = 2.0;
       segGrp.add(outerMesh);
 
       // Ceiling sodium lamps every ~22m
-      const nLamps = Math.max(1, Math.floor(len / 22));
+      const nLamps = Math.max(1, Math.floor(segLen3D / 22));
       for (let k = 0; k < nLamps; k++) {
-        const lx = -len * 0.5 + (k + 0.5) * (len / nLamps);
+        const lx = -segLen3D * 0.5 + (k + 0.5) * (segLen3D / nLamps);
         const lamp = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.16, 0.4), lampMat);
         lamp.position.set(lx, th - 0.15, 0);
         segGrp.add(lamp);
@@ -729,6 +763,7 @@ window.NSYSU.terrain = (function () {
     buildScene,
     getRawDemHeight,
     getTerrainHeight,
+    getMeshHeight,
     getSurfaceHeight,
     getNormal,
     getTunnelInfo,

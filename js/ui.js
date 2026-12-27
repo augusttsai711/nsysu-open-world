@@ -428,14 +428,14 @@ window.NSYSU.ui = (function () {
     } else if (lm.id === 'liberal_arts') {
       tx = lm.x - 8; tz = lm.z + 12; yaw = Math.PI * 0.45;
     } else if (lm.id === 'rb_activity') {
-      const rb = window.NSYSU.roads && window.NSYSU.roads.getRoundabouts().find(r => r.id === 'rb_activity');
+      const rb = window.NSYSU.roads && window.NSYSU.roads.getRoundabouts()[0];
       if (rb) {
-        tx = rb.x;
-        tz = rb.z + rb.innerR + 4.0;
-        optY = rb.deckY;
-        yaw = 0;
+        tx = rb.x - 1.5;
+        tz = rb.z + 11.2;
+        optY = (window.NSYSU.terrain.getMeshHeight ? window.NSYSU.terrain.getMeshHeight(tx, tz) : rb.y) + 0.08;
+        yaw = -0.15;
       } else {
-        tx = -115; tz = -170; yaw = 0;
+        tx = -107.8; tz = -170.7; yaw = -0.15;
       }
     }
     window.NSYSU.player.teleport(tx, tz, optY, yaw);
