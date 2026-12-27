@@ -1147,38 +1147,72 @@ window.NSYSU.vehicles = (function () {
 
   function buildLotVisuals(lot, meshH) {
     const tx = window.NSYSU.textures;
-    const cy = meshH(lot.x, lot.z) + 0.28;
+    const cy = meshH(lot.x, lot.z) + 0.085;
     lot.deckY = cy;
+    const cosY = Math.cos(lot.yaw), sinY = Math.sin(lot.yaw);
+    const toWorld = (lx, lz) => [lot.x + lx * cosY + lz * sinY, lot.z - lx * sinY + lz * cosY];
+    const hw = lot.width * 0.5, hd = lot.depth * 0.5;
 
-    const padGeo = new THREE.PlaneGeometry(lot.width, lot.depth);
-    padGeo.rotateX(-Math.PI / 2);
-    const pad = new THREE.Mesh(padGeo, new THREE.MeshStandardMaterial({
-      map: tx.getParkingLotTexture(lot.cols, lot.rows, lot.isCarOnly),
-      roughness: 0.88,
-      polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3
-    }));
-    pad.position.set(lot.x, cy, lot.z);
-    pad.rotation.y = lot.yaw;
-    pad.renderOrder = 3;
-    pad.receiveShadow = true;
-    grp.add(pad);
+    // Drape parking lot pad strictly onto terrain.json triangles (ZERO buried corners or floating crests!)
+    if (window.NSYSU.terrain && window.NSYSU.terrain.drapePolyToAcc) {
+      const lotAcc = { pos: [], uv: [], idx: [] };
+      const cTL = toWorld(-hw, -hd), cTR = toWorld(hw, -hd), cBR = toWorld(hw, hd), cBL = toWorld(-hw, hd);
+      window.NSYSU.terrain.drapePolyToAcc([
+        [cTL[0], cTL[1], 0, 1],
+        [cTR[0], cTR[1], 1, 1],
+        [cBR[0], cBR[1], 1, 0],
+        [cBL[0], cBL[1], 0, 0]
+      ], 0.085, lotAcc, 0);
+      if (lotAcc.idx.length >= 3) {
+        const padGeo = new THREE.BufferGeometry();
+        padGeo.setAttribute('position', new THREE.Float32BufferAttribute(lotAcc.pos, 3));
+        padGeo.setAttribute('uv', new THREE.Float32BufferAttribute(lotAcc.uv, 2));
+        padGeo.setIndex(lotAcc.idx);
+        padGeo.computeVertexNormals();
+        const pad = new THREE.Mesh(padGeo, new THREE.MeshStandardMaterial({
+          map: tx.getParkingLotTexture(lot.cols, lot.rows, lot.isCarOnly),
+          roughness: 0.88, side: THREE.DoubleSide,
+          polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3
+        }));
+        pad.renderOrder = 3;
+        pad.receiveShadow = true;
+        grp.add(pad);
+      }
+    } else {
+      const padGeo = new THREE.PlaneGeometry(lot.width, lot.depth);
+      padGeo.rotateX(-Math.PI / 2);
+      const pad = new THREE.Mesh(padGeo, new THREE.MeshStandardMaterial({
+        map: tx.getParkingLotTexture(lot.cols, lot.rows, lot.isCarOnly),
+        roughness: 0.88, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3
+      }));
+      pad.position.set(lot.x, cy, lot.z);
+      pad.rotation.y = lot.yaw;
+      pad.renderOrder = 3; pad.receiveShadow = true;
+      grp.add(pad);
+    }
 
-    // Sleek 4.8m high translucent frosted polycarbonate carports (dual spans on 4-row lots!)
+    // Sleek 4.8m high translucent frosted polycarbonate carports anchored flush to terrain at every post!
     if (lot.hasCanopy) {
       const canGrp = new THREE.Group();
-      canGrp.position.set(lot.x, cy, lot.z);
-      canGrp.rotation.y = lot.yaw;
-      const roofY = 4.8;
+      const maxCornerY = Math.max(
+        meshH(...toWorld(-hw, -hd)), meshH(...toWorld(hw, -hd)),
+        meshH(...toWorld(hw, hd)), meshH(...toWorld(-hw, hd)), meshH(lot.x, lot.z)
+      );
+      const roofWorldY = maxCornerY + 4.4;
       const roofMat = new THREE.MeshStandardMaterial({ color: 0x8fb0c9, roughness: 0.35, metalness: 0.25, transparent: true, opacity: 0.62 });
       const beamMat = new THREE.MeshStandardMaterial({ color: 0x3b444e, roughness: 0.55, metalness: 0.65 });
       const roof = new THREE.Mesh(new THREE.BoxGeometry(lot.width + 0.6, 0.14, lot.depth + 0.4), roofMat);
-      roof.position.y = roofY; roof.castShadow = true; roof.receiveShadow = true;
+      roof.position.set(lot.x, roofWorldY, lot.z);
+      roof.rotation.y = lot.yaw;
+      roof.castShadow = true; roof.receiveShadow = true;
       canGrp.add(roof);
-      const postGeo = new THREE.CylinderGeometry(0.095, 0.11, roofY, 8);
       for (const sx of [-lot.width * 0.47, 0, lot.width * 0.47]) {
         for (const sz of [-lot.depth * 0.46, lot.depth * 0.46]) {
-          const p = new THREE.Mesh(postGeo, beamMat);
-          p.position.set(sx, roofY * 0.5, sz);
+          const [px, pz] = toWorld(sx, sz);
+          const pyBot = meshH(px, pz) - 0.15;
+          const postH = Math.max(1.5, roofWorldY - pyBot);
+          const p = new THREE.Mesh(new THREE.CylinderGeometry(0.095, 0.11, postH, 8), beamMat);
+          p.position.set(px, pyBot + postH * 0.5, pz);
           canGrp.add(p);
         }
       }
@@ -1186,11 +1220,10 @@ window.NSYSU.vehicles = (function () {
     }
 
     // Authentic NSYSU Blue P Signboard
-    const cosY = Math.cos(lot.yaw), sinY = Math.sin(lot.yaw);
     const lxS = lot.width * 0.5 + 0.9, lzS = lot.depth * 0.42;
     const sx = lot.x + lxS * cosY + lzS * sinY;
     const sz = lot.z - lxS * sinY + lzS * cosY;
-    const sy = meshH(sx, sz) + 0.18;
+    const sy = meshH(sx, sz) + 0.05;
     const signGrp = new THREE.Group();
     signGrp.position.set(sx, sy, sz);
     signGrp.rotation.y = lot.yaw;
@@ -1215,22 +1248,23 @@ window.NSYSU.vehicles = (function () {
         const lz = rowFracs[ri] * lot.depth;
         const wx = lot.x + lx * cosY + lz * sinY;
         const wz = lot.z - lx * sinY + lz * cosY;
+        const vy = meshH(wx, wz) + 0.095;
         const faceOut = (ri === 0 || ri === 2) ? Math.PI : 0;
         const vYaw = lot.yaw + faceOut + (Math.random() - 0.5) * (lot.isCarOnly ? 0.03 : 0.08);
 
         if (lot.isCarOnly) {
           if (lot.hasVipA6 && c === 0) {
             // User's beloved Audi A6 Sedan 40 TFSI 2.0L (Daytona Gray, AUD-4020)!
-            addParkedEntry('audi_a6', wx, cy, wz, vYaw, 0x4b525c, 'AUD-4020');
+            addParkedEntry('audi_a6', wx, vy, wz, vYaw, 0x4b525c, 'AUD-4020');
           } else if (lot.hasVipA6 && c === 1) {
-            addParkedEntry('audi_a6', wx, cy, wz, vYaw, 0xf2f5f9, 'AUD-2024');
+            addParkedEntry('audi_a6', wx, vy, wz, vYaw, 0xf2f5f9, 'AUD-2024');
           } else {
             const cr = Math.random();
             const mId = cr < 0.28 ? 'audi_a6' : (cr < 0.78 ? 'sedan' : 'pickup');
-            addParkedEntry(mId, wx, cy, wz, vYaw);
+            addParkedEntry(mId, wx, vy, wz, vYaw);
           }
         } else {
-          addParkedEntry(randomScooterModel(), wx, cy, wz, vYaw);
+          addParkedEntry(randomScooterModel(), wx, vy, wz, vYaw);
         }
       }
     }

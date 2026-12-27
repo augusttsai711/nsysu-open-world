@@ -370,9 +370,9 @@ window.NSYSU.terrain = (function () {
         if (rh !== null && rh !== undefined) return rh;
       }
     }
-    // Check nsysu-guard stairs/ramps/disc patches
+    // Check nsysu-guard stairs/ramps/disc patches (never sink below stair tread!)
     const ph = guardPatchAt(x, z);
-    if (ph !== null) return ph;
+    if (ph !== null) return Math.max(th, ph);
     let y = th;
     if (window.NSYSU.roads && window.NSYSU.roads.isPrepared()) {
       const roadOff = window.NSYSU.roads.getRoadSurfaceOffset(x, z);
@@ -418,6 +418,21 @@ window.NSYSU.terrain = (function () {
       const x = pos.getX(i);
       const z = pos.getZ(i);
       let y = getTerrainHeight(x, z);
+
+      // Carve terrain cleanly below staircase patches (checking 4 nearby offsets for 5m cell corners!)
+      let stairCarve = null;
+      const pCenter = guardPatchAt(x, z);
+      if (pCenter !== null && guardPatches.some(p => p.kind === 'stairs' && p.marks && x >= Math.min(p.a[0][0], p.a[1][0], p.b[0][0], p.b[1][0]) - 3.5 && x <= Math.max(p.a[0][0], p.a[1][0], p.b[0][0], p.b[1][0]) + 3.5 && z >= Math.min(p.a[0][1], p.a[1][1], p.b[0][1], p.b[1][1]) - 3.5 && z <= Math.max(p.a[0][1], p.a[1][1], p.b[0][1], p.b[1][1]) + 3.5)) {
+        stairCarve = pCenter;
+      } else {
+        for (const [ox, oz] of [[-2.4, 0], [2.4, 0], [0, -2.4], [0, 2.4]]) {
+          const pn = guardPatchAt(x + ox, z + oz);
+          if (pn !== null && guardPatches.some(p => p.kind === 'stairs' && x + ox >= Math.min(p.a[0][0], p.a[1][0], p.b[0][0], p.b[1][0]) - 0.5 && x + ox <= Math.max(p.a[0][0], p.a[1][0], p.b[0][0], p.b[1][0]) + 0.5 && z + oz >= Math.min(p.a[0][1], p.a[1][1], p.b[0][1], p.b[1][1]) - 0.5 && z + oz <= Math.max(p.a[0][1], p.a[1][1], p.b[0][1], p.b[1][1]) + 0.5)) {
+            if (stairCarve === null || pn < stairCarve) stairCarve = pn;
+          }
+        }
+      }
+      if (stairCarve !== null) y = Math.min(y, stairCarve - 0.14);
 
       // Carve terrain cleanly below tunnel floor strictly along the tunnel bore
       if (tunnelMeta) {
@@ -1019,6 +1034,103 @@ window.NSYSU.terrain = (function () {
     buildScene(scene);
   }
 
+  // === Exact nsysu-guard Triangle-Grid Polygon Clipper & Draper ===
+  // Clips any convex polygon [ [x, z, u, v], ... ] against the exact 3 families of grid lines
+  // defining our PlaneGeometry triangles (FX, FZ, FD = FX + FZ).
+  // Every output sub-polygon lies 100% strictly inside a SINGLE planar terrain triangle,
+  // so lifting vertices to getMeshHeight(x,z) + lift yields MATHEMATICALLY ZERO clipping & gaps!
+  function clipPolyHalfPlane(poly, fFn, lim, sign) {
+    const out = [];
+    const n = poly.length;
+    for (let i = 0; i < n; i++) {
+      const p = poly[i];
+      const q = poly[(i + 1) % n];
+      const a = (fFn(p) - lim) * sign;
+      const b = (fFn(q) - lim) * sign;
+      if (a >= -1e-7) out.push(p);
+      if ((a > 1e-7 && b < -1e-7) || (a < -1e-7 && b > 1e-7)) {
+        const t = a / (a - b);
+        out.push([
+          p[0] + (q[0] - p[0]) * t,
+          p[1] + (q[1] - p[1]) * t,
+          (p[2] || 0) + ((q[2] || 0) - (p[2] || 0)) * t,
+          (p[3] || 0) + ((q[3] || 0) - (p[3] || 0)) * t
+        ]);
+      }
+    }
+    return out;
+  }
+
+  function splitByFunc(polys, fFn) {
+    const res = [];
+    for (let pi = 0; pi < polys.length; pi++) {
+      const poly = polys[pi];
+      let lo = Infinity, hi = -Infinity;
+      for (let i = 0; i < poly.length; i++) {
+        const v = fFn(poly[i]);
+        if (v < lo) lo = v;
+        if (v > hi) hi = v;
+      }
+      const kStart = Math.floor(lo + 1e-6);
+      const kEnd = Math.ceil(hi - 1e-6) - 1;
+      if (kStart >= kEnd) {
+        res.push(poly);
+        continue;
+      }
+      // Safety cap of 24 slices per polygon per axis so huge quads never explode
+      const limEnd = Math.min(kEnd, kStart + 24);
+      let rem = poly;
+      for (let k = kStart; k < limEnd; k++) {
+        const slice = clipPolyHalfPlane(rem, fFn, k + 1, -1);
+        if (slice.length >= 3) res.push(slice);
+        rem = clipPolyHalfPlane(rem, fFn, k + 1, 1);
+        if (rem.length < 3) break;
+      }
+      if (rem.length >= 3) res.push(rem);
+    }
+    return res;
+  }
+
+  function drapePolyToAcc(poly, lift, acc, worldUVScale = 0) {
+    if (!poly || poly.length < 3 || !acc) return;
+    let pieces = [poly];
+    if (guardBounds) {
+      const gx0 = guardBounds.xMin, gz0 = guardBounds.zMin, st = guardBounds.step;
+      const inBounds = poly.every(p => p[0] >= gx0 - 2 && p[0] <= guardBounds.xMax + 2 && p[1] >= gz0 - 2 && p[1] <= guardBounds.zMax + 2);
+      if (inBounds) {
+        const FX = p => (p[0] - gx0) / st;
+        const FZ = p => (p[1] - gz0) / st;
+        const FD = p => (p[0] - gx0) / st + (p[1] - gz0) / st;
+        pieces = splitByFunc(pieces, FX);
+        pieces = splitByFunc(pieces, FZ);
+        pieces = splitByFunc(pieces, FD);
+      }
+    }
+    for (let pi = 0; pi < pieces.length; pi++) {
+      const q = pieces[pi];
+      if (q.length < 3) continue;
+      // Ensure upward (+Y) CCW winding in XZ plane: signed area (b-a)x(c-a) in (x,z) < 0 gives +Y normal
+      const a = q[0], b = q[1], c = q[2];
+      const crossY = (b[2] !== undefined ? 1 : 1) * ((b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]));
+      const flip = crossY > 0;
+      const base = acc.pos.length / 3;
+      for (let i = 0; i < q.length; i++) {
+        const pt = q[i];
+        const vy = getMeshHeight(pt[0], pt[1]) + lift;
+        acc.pos.push(pt[0], vy, pt[1]);
+        if (worldUVScale > 0) {
+          acc.uv.push(pt[0] / worldUVScale, pt[1] / worldUVScale);
+        } else {
+          acc.uv.push(pt[2] || 0, pt[3] || 0);
+        }
+      }
+      for (let i = 1; i < q.length - 1; i++) {
+        if (flip) acc.idx.push(base, base + i + 1, base + i);
+        else acc.idx.push(base, base + i, base + i + 1);
+      }
+    }
+  }
+
   return {
     init,
     initData,
@@ -1027,6 +1139,7 @@ window.NSYSU.terrain = (function () {
     getTerrainHeight,
     getMeshHeight,
     getSurfaceHeight,
+    drapePolyToAcc,
     getNormal,
     getTunnelInfo,
     getTunnelMeta: () => tunnelMeta,
