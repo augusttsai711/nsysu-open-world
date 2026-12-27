@@ -267,8 +267,12 @@ window.NSYSU.terrain = (function () {
       }
     }
     let y = th;
-    // Lift shoes & MMBCU wheels flush onto prepared road decks & exact roundabout surface
+    // Check 2-level 蓮海路 elevated viaduct overpass/underpass & exact level mountain road deck height!
     if (window.NSYSU.roads && window.NSYSU.roads.isPrepared()) {
+      if (window.NSYSU.roads.getRoadSurfaceHeight) {
+        const rh = window.NSYSU.roads.getRoadSurfaceHeight(x, z, currentY);
+        if (rh !== null && rh !== undefined) return rh;
+      }
       const roadOff = window.NSYSU.roads.getRoadSurfaceOffset(x, z);
       if (roadOff > 0) y += roadOff;
     }

@@ -863,6 +863,44 @@ window.NSYSU.textures = (function () {
     return tex;
   }
 
+  function getLouisaSignTexture() {
+    if (cache.louisaSign) return cache.louisaSign;
+    const c = makeCanvas(512, 160);
+    const ctx = c.getContext('2d');
+    ctx.fillStyle = '#2b1810';
+    ctx.fillRect(0, 0, 512, 160);
+    ctx.strokeStyle = '#e87a1e';
+    ctx.lineWidth = 10;
+    ctx.strokeRect(6, 6, 500, 148);
+    // Warm orange Louisa circular coffee medallion
+    ctx.fillStyle = '#e87a1e';
+    ctx.beginPath(); ctx.arc(82, 80, 50, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = '#fff3e4';
+    ctx.lineWidth = 4;
+    ctx.beginPath(); ctx.arc(82, 80, 40, 0, Math.PI * 2); ctx.stroke();
+    // Stylized coffee cup silhouette
+    ctx.fillStyle = '#fff8f0';
+    ctx.fillRect(62, 68, 34, 28);
+    ctx.strokeStyle = '#fff8f0';
+    ctx.lineWidth = 4;
+    ctx.beginPath(); ctx.arc(96, 82, 9, -Math.PI * 0.5, Math.PI * 0.5); ctx.stroke();
+    ctx.fillRect(58, 98, 42, 5);
+    // Brand typography
+    ctx.fillStyle = '#ffffff';
+    ctx.font = 'bold 46px "Segoe UI", Arial, sans-serif';
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('LOUISA COFFEE', 148, 62);
+    ctx.fillStyle = '#ffb366';
+    ctx.font = 'bold 24px "Microsoft JhengHei", "Noto Sans TC", sans-serif';
+    ctx.fillText('路易莎咖啡 · 西子灣蔣公行館門市', 150, 114);
+    const tex = configureTex(c, 1, 1, true);
+    tex.wrapS = THREE.ClampToEdgeWrapping;
+    tex.wrapT = THREE.ClampToEdgeWrapping;
+    cache.louisaSign = tex;
+    return tex;
+  }
+
   function setNightEmissiveIntensity(intensity) {
     Object.keys(cache).forEach(k => {
       if (k.startsWith('mat_')) {
@@ -884,6 +922,7 @@ window.NSYSU.textures = (function () {
     getParkingLotTexture,
     getParkingSignTexture,
     getVehiclePlateAndBadgeTexture,
+    getLouisaSignTexture,
     setNightEmissiveIntensity
   };
 })();

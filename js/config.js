@@ -124,14 +124,14 @@ window.NSYSU.config = {
     },
     {
       id: 'cks_villa',
-      name: '蔣公行館 / 西灣藝廊',
-      en: 'Sizihwan Memorial Hall / Gallery',
+      name: '蔣公行館 / 路易莎咖啡 Louisa Coffee',
+      en: 'Louisa Coffee (Sizihwan Memorial Hall)',
       category: '古蹟/秘境',
       icon: '☕',
       match: '蔣介石行館',
       radius: 35,
       lat: 22.62733, lon: 120.26473,
-      desc: '坐落於海景第一排的歷史古蹟，如今結合藝文展覽與景觀咖啡廳，是下午放空看海的絕佳去處。'
+      desc: '海景第一排的歷史古蹟現為超人氣「路易莎咖啡 Louisa Coffee 西子灣蔣公行館門市」，戶外露天座可邊喝莊園拿鐵邊看夕陽；後方即是被蓮海路高架橋完整覆蓋的路橋下機車停車場（P08）！'
     },
     {
       id: 'beach',
@@ -356,6 +356,7 @@ window.NSYSU.config = {
   // Snacks and collectible coin spots
   snackVendors: [
     { name: '活動中心早餐店', lat: 22.62835, lon: 120.26478, snack: '蛋餅＋大冰奶', icon: '🥪' },
+    { name: '路易莎咖啡（蔣公行館門市）', lat: 22.62733, lon: 120.26455, snack: '莊園拿鐵＋腿排瑪芬堡', icon: '☕' },
     { name: '西灣海堤攤販', lat: 22.62615, lon: 120.26248, snack: '西灣黑糖珍奶', icon: '🧋' },
     { name: '隧道口超商', lat: 22.62472, lon: 120.26930, snack: '香蕉誘餌束', icon: '🍌' },
     { name: '武嶺補給站', lat: 22.62958, lon: 120.26412, snack: '飯糰與豆漿', icon: '🍙' }

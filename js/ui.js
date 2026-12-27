@@ -463,11 +463,21 @@ window.NSYSU.ui = (function () {
   }
 
   function fastTravelToParkingLot(lt) {
-    const offD = lt.depth * 0.5 + 3.8;
-    const tx = lt.x + Math.sin(lt.yaw) * offD;
-    const tz = lt.z + Math.cos(lt.yaw) * offD;
-    const ty = window.NSYSU.terrain.getSurfaceHeight(tx, tz);
-    window.NSYSU.player.teleport(tx, tz, ty, lt.yaw);
+    let tx, tz, ty, yaw;
+    if (lt.underViaduct) {
+      // Teleport cleanly into the lower aisle underneath 蓮海路高架橋 looking straight down P08!
+      tx = lt.x;
+      tz = lt.z + 24.0;
+      ty = lt.y + 0.35;
+      yaw = 0.0;
+    } else {
+      const offD = lt.depth * 0.5 + 3.8;
+      tx = lt.x + Math.sin(lt.yaw) * offD;
+      tz = lt.z + Math.cos(lt.yaw) * offD;
+      ty = window.NSYSU.terrain.getSurfaceHeight(tx, tz);
+      yaw = lt.yaw;
+    }
+    window.NSYSU.player.teleport(tx, tz, ty, yaw);
     const modal = document.getElementById('map-modal');
     if (modal) modal.classList.remove('open');
     toast(`🅿️ 已傳送至「${lt.id} ${lt.name}」`);
@@ -493,6 +503,10 @@ window.NSYSU.ui = (function () {
       tx = lm.x - 18; tz = lm.z + 28; yaw = Math.PI * 0.1;
     } else if (lm.id === 'library') {
       tx = lm.x - 28; tz = lm.z + 12; yaw = Math.PI * 0.42;
+    } else if (lm.id === 'cks_villa') {
+      // Frame both Louisa Coffee (蔣公行館) outdoor patio & the elevated 蓮海路 viaduct behind it!
+      tx = -106.5; tz = -70.0; yaw = -0.35;
+      optY = window.NSYSU.terrain.getSurfaceHeight(tx, tz, 4.8);
     } else if (lm.id === 'beach') {
       tx = lm.x - 36; tz = lm.z; yaw = Math.PI * 0.5;
     } else if (lm.id === 'liberal_arts') {

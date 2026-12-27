@@ -602,6 +602,15 @@ window.NSYSU.player = (function () {
       const res = bld.resolveBuildingCollision(nx, nz, state.y, sp.colRadius);
       if (Math.hypot(res.x - nx, res.z - nz) > 0.05) state.carThrottleSpd *= 0.3;
       state.x = res.x; state.z = res.z;
+      // Keep car safely inside 蓮海路高架橋 side concrete barriers when driving on top!
+      if (window.NSYSU.roads && window.NSYSU.roads.getViaductInfo) {
+        const vi = window.NSYSU.roads.getViaductInfo(state.x, state.z);
+        if (vi.onDeck && state.y >= vi.deckY - 1.8 && vi.d > vi.halfW - 1.15) {
+          const dx = state.x - vi.px, dz = state.z - vi.pz, dl = Math.hypot(dx, dz) || 1;
+          state.x = vi.px + (dx / dl) * (vi.halfW - 1.15);
+          state.z = vi.pz + (dz / dl) * (vi.halfW - 1.15);
+        }
+      }
       const surfY = terrain.getSurfaceHeight(state.x, state.z, state.y);
       state.y = Math.max(0.15, surfY);
       state.onGround = true;
@@ -631,6 +640,14 @@ window.NSYSU.player = (function () {
       const colRadius = sp ? sp.colRadius : 0.6;
       const res = bld.resolveBuildingCollision(nx, nz, state.y, colRadius);
       state.x = res.x; state.z = res.z;
+      if (window.NSYSU.roads && window.NSYSU.roads.getViaductInfo) {
+        const vi = window.NSYSU.roads.getViaductInfo(state.x, state.z);
+        if (vi.onDeck && state.y >= vi.deckY - 1.8 && vi.d > vi.halfW - 0.85) {
+          const dx = state.x - vi.px, dz = state.z - vi.pz, dl = Math.hypot(dx, dz) || 1;
+          state.x = vi.px + (dx / dl) * (vi.halfW - 0.85);
+          state.z = vi.pz + (dz / dl) * (vi.halfW - 0.85);
+        }
+      }
 
       const surfY = terrain.getSurfaceHeight(state.x, state.z, state.y);
       const roof = bld.getRooftopUnder(state.x, state.z, state.y);
@@ -750,6 +767,13 @@ window.NSYSU.player = (function () {
     if (state.insideTunnel) {
       const ti = window.NSYSU.terrain.getTunnelInfo(cx, cz);
       if (ti) cy = Math.min(cy, ti.floorY + 4.8);
+    }
+    // Keep camera cleanly beneath the 蓮海路高架橋 concrete soffit when exploring P08 underneath!
+    if (window.NSYSU.roads && window.NSYSU.roads.getViaductInfo) {
+      const vi = window.NSYSU.roads.getViaductInfo(state.x, state.z);
+      if (vi && vi.insideSpan && state.y < vi.deckY - 1.8) {
+        cy = Math.min(cy, vi.soffitY - 0.55);
+      }
     }
     camera.position.lerp(new THREE.Vector3(cx, cy, cz), Math.min(1, dt * 14));
     camera.lookAt(state.x, targetY, state.z);

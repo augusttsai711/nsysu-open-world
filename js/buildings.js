@@ -438,21 +438,25 @@ window.NSYSU.buildings = (function () {
             }
           }
           if (bestEdge) {
-            const sTex = window.NSYSU.textures.getBuildingSignTexture(hitSign.zh, hitSign.en);
-            const signW = Math.min(11, Math.max(6, bestEdge.len * 0.42));
+            const isLouisa = b.name.includes('蔣介石行館');
+            const sTex = isLouisa && window.NSYSU.textures.getLouisaSignTexture
+              ? window.NSYSU.textures.getLouisaSignTexture()
+              : window.NSYSU.textures.getBuildingSignTexture(hitSign.zh, hitSign.en);
+            const signW = isLouisa ? Math.max(9.5, Math.min(11.5, bestEdge.len * 0.48)) : Math.min(11, Math.max(6, bestEdge.len * 0.42));
+            const signH = isLouisa ? 3.1 : 2.7;
             const sMesh = new THREE.Mesh(
-              new THREE.PlaneGeometry(signW, 2.7),
+              new THREE.PlaneGeometry(signW, signH),
               new THREE.MeshBasicMaterial({ map: sTex, side: THREE.FrontSide })
             );
             const groundEdge = terrain.getTerrainHeight(bestEdge.mx, bestEdge.mz);
             const sy = Math.min(topY - 2.4, Math.max(groundEdge, 1.5) + 5.8);
-            sMesh.position.set(bestEdge.mx + bestEdge.nx * 0.35, sy, bestEdge.mz + bestEdge.nz * 0.35);
+            sMesh.position.set(bestEdge.mx + bestEdge.nx * 0.38, sy, bestEdge.mz + bestEdge.nz * 0.38);
             sMesh.lookAt(bestEdge.mx + bestEdge.nx * 10, sy, bestEdge.mz + bestEdge.nz * 10);
             grp.add(sMesh);
-            // Entrance canopy flush against the same wall edge
+            // Entrance canopy flush against the same wall edge (Louisa warm espresso awning!)
             const canopy = new THREE.Mesh(
               new THREE.BoxGeometry(Math.min(10, Math.max(5.5, bestEdge.len * 0.32)), 0.42, 3.2),
-              trimMat
+              isLouisa ? new THREE.MeshStandardMaterial({ color: 0x3b2216, roughness: 0.75 }) : trimMat
             );
             canopy.position.set(bestEdge.mx + bestEdge.nx * 1.4, Math.max(groundEdge, 1.5) + 3.5, bestEdge.mz + bestEdge.nz * 1.4);
             canopy.lookAt(bestEdge.mx + bestEdge.nx * 10, Math.max(groundEdge, 1.5) + 3.5, bestEdge.mz + bestEdge.nz * 10);
@@ -611,6 +615,33 @@ window.NSYSU.buildings = (function () {
         addCircleCollider(rb.x, rb.z, rb.innerR + 0.3, rb.y + 4.5);
       }
     }
+
+    // Solid anti-clipping colliders for 蓮海路高架橋 reinforced-concrete bridge piers!
+    if (window.NSYSU.roads && window.NSYSU.roads.getViaductPiers) {
+      for (const pr of window.NSYSU.roads.getViaductPiers()) {
+        addCircleCollider(pr.x, pr.z, pr.r, pr.topY);
+      }
+    }
+
+    // Cozy Louisa Coffee outdoor seaside patio right outside 蔣公行館!
+    const lxP = -97.5, lzP = -92.0;
+    const lyP = Math.max(4.4, terrain.getTerrainHeight(lxP, lzP));
+    const patio = new THREE.Group();
+    patio.position.set(lxP, lyP, lzP);
+    const deck = new THREE.Mesh(new THREE.BoxGeometry(8.2, 0.22, 16.5), new THREE.MeshStandardMaterial({ color: 0x7a5134, roughness: 0.9 }));
+    deck.position.y = 0.11; deck.receiveShadow = true; patio.add(deck);
+    const umbMat = new THREE.MeshStandardMaterial({ color: 0xe87a1e, roughness: 0.65 });
+    const tableMat = new THREE.MeshStandardMaterial({ color: 0xf0e6d8, roughness: 0.5 });
+    const poleMat = new THREE.MeshStandardMaterial({ color: 0x3b2416, roughness: 0.6 });
+    for (const dz of [-5.2, -1.8, 1.8, 5.2]) {
+      const tbl = new THREE.Mesh(new THREE.CylinderGeometry(0.65, 0.65, 0.08, 12), tableMat);
+      tbl.position.set(0, 0.92, dz); patio.add(tbl);
+      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 2.55, 8), poleMat);
+      pole.position.set(0, 1.35, dz); patio.add(pole);
+      const top = new THREE.Mesh(new THREE.ConeGeometry(1.55, 0.55, 8), umbMat);
+      top.position.set(0, 2.65, dz); top.castShadow = true; patio.add(top);
+    }
+    grp.add(patio);
 
     // Solid anti-clipping colliders for tunnel portal stone piers!
     const tMeta = terrain.getTunnelMeta();
@@ -865,7 +896,7 @@ window.NSYSU.buildings = (function () {
       const x = dem.xMin + Math.random() * (dem.xMax - dem.xMin);
       const z = dem.zMin + Math.random() * (dem.zMax - dem.zMin);
       const y = terrain.getTerrainHeight(x, z);
-      if (y > 15 && !isInsideAnyBuilding(x, z, 3.0) && !isNearRoad(x, z, 3.2) && !inParking(x, z)) {
+      if (y > 15 && !isInsideAnyBuilding(x, z, 3.0) && !isNearRoad(x, z, 6.2) && !inParking(x, z)) {
         const ti = terrain.getTunnelInfo(x, z);
         if (ti && ti.insideCorridor && y < ti.floorY + 12) continue;
         forest.push({ x, y, z, s: 0.95 + Math.random() * 1.1, rot: Math.random() * 6.28 });

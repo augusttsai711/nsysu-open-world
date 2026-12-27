@@ -148,7 +148,7 @@ window.NSYSU.vehicles = (function () {
     { id: 'P05', name: 'L棟機車停車場', x: 288, z: -142, cols: 32, rows: 4, hasCanopy: true, yawHint: -0.55 },
     { id: 'P06', name: '生態步道區來賓機車停車場', x: 114, z: -134, cols: 18, rows: 2, hasCanopy: false, yawHint: 1.52 },
     { id: 'P07', name: '活動中心前路橋下停車場', x: -82, z: -152, cols: 24, rows: 2, hasCanopy: true, yawHint: 1.60 },
-    { id: 'P08', name: '蔣公行館後方路橋下停車場', x: -54, z: -114, cols: 22, rows: 2, hasCanopy: true, yawHint: 1.56 },
+    { id: 'P08', name: '蔣公行館後方蓮海路橋下停車場', x: -120.8, z: -112.0, cols: 42, rows: 2, hasCanopy: false, underViaduct: true, yawHint: 1.55 },
     { id: 'P09', name: '海工館機車停車場', x: -236, z: -295, cols: 26, rows: 4, hasCanopy: false, yawHint: 1.55 },
     { id: 'P10', name: '海科院機車停車場', x: -296, z: -514, cols: 30, rows: 4, hasCanopy: true, yawHint: 0.0 },
     { id: 'P11', name: '海科院來賓機車停車場', x: -260, z: -472, cols: 22, rows: 2, hasCanopy: false, yawHint: 1.45 },
@@ -943,14 +943,14 @@ window.NSYSU.vehicles = (function () {
       const cellW = 1.06; // Real Taiwanese campus scooter stall width!
       const depth = def.rows >= 4 ? 15.0 : 7.6;
       const width = def.cols * cellW + 2.0;
-      const y = Math.max(1.5, terrainApi.getRawDemHeight(def.x, def.z));
+      const y = def.underViaduct ? 4.4 : Math.max(1.5, terrainApi.getRawDemHeight(def.x, def.z));
       lots.push({ ...def, isOfficial: true, isCarOnly: false, cellW, width, depth, yaw: def.yawHint || 0, y, cap: def.cols * def.rows });
     }
     for (const def of CAR_LOT_DEFS) {
       const cellW = 2.85;
       const depth = 6.2;
       const width = def.cols * cellW + 1.8;
-      const y = Math.max(1.5, terrainApi.getRawDemHeight(def.x, def.z));
+      const y = def.underViaduct ? 4.4 : Math.max(1.5, terrainApi.getRawDemHeight(def.x, def.z));
       carLots.push({ ...def, isOfficial: true, isCarOnly: true, cellW, width, depth, yaw: def.yawHint || 0, y, cap: def.cols });
     }
     prepared = true;
@@ -980,6 +980,7 @@ window.NSYSU.vehicles = (function () {
     let bestW = 0, wSum = 0, hSum = 0;
     for (let i = 0; i < all.length; i++) {
       const lt = all[i];
+      if (lt.underViaduct) continue; // Under-bridge pocket is graded by roads.getGradedHeight!
       const flatR = Math.max(lt.width, lt.depth) * 0.52 + 1.2;
       const blendR = flatR + 9.0;
       const d = Math.hypot(x - lt.x, z - lt.z);
@@ -1086,7 +1087,7 @@ window.NSYSU.vehicles = (function () {
 
   function buildLotVisuals(lot, meshH) {
     const tx = window.NSYSU.textures;
-    const cy = meshH(lot.x, lot.z) + 0.28;
+    const cy = lot.underViaduct ? Math.max(4.4, meshH(lot.x, lot.z)) + 0.28 : meshH(lot.x, lot.z) + 0.28;
     lot.deckY = cy;
 
     const padGeo = new THREE.PlaneGeometry(lot.width, lot.depth);
@@ -1129,7 +1130,7 @@ window.NSYSU.vehicles = (function () {
     const lxS = lot.width * 0.5 + 0.9, lzS = lot.depth * 0.42;
     const sx = lot.x + lxS * cosY + lzS * sinY;
     const sz = lot.z - lxS * sinY + lzS * cosY;
-    const sy = meshH(sx, sz) + 0.18;
+    const sy = lot.underViaduct ? Math.max(4.4, meshH(sx, sz)) + 0.18 : meshH(sx, sz) + 0.18;
     const signGrp = new THREE.Group();
     signGrp.position.set(sx, sy, sz);
     signGrp.rotation.y = lot.yaw;
@@ -1414,7 +1415,7 @@ window.NSYSU.vehicles = (function () {
       ag.t = (ag.t + dt * ag.speedT * ag.speedScale) % 1;
       const p = ag.curve.getPointAt(ag.t);
       const pn = ag.curve.getPointAt((ag.t + 0.012) % 1);
-      const py = Math.max(0.4, terrain.getSurfaceHeight(p.x, p.z));
+      const py = Math.max(0.4, terrain.getSurfaceHeight(p.x, p.z, 10.5));
       const yaw = Math.atan2(-(pn.x - p.x), -(pn.z - p.z));
       ag.x = p.x; ag.y = py; ag.z = p.z; ag.yaw = yaw;
       ag.hero.group.position.set(p.x, py, p.z);
