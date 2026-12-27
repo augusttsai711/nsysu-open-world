@@ -75,7 +75,7 @@ window.NSYSU.roads = (function () {
     const touchesTunnel = r.pts.some(p => Math.hypot(p[0] - 122.7, p[1] - 148.8) < 12);
 
     if (['primary', 'secondary', 'tertiary', 'unclassified', 'residential'].includes(t) ||
-        n.includes('蓮海路') || n.includes('柴山大路') || n.includes('翠亨道') ||
+        n.includes('蓮海路') || n.includes('柴山大路') || n.includes('翠亨道') || n.includes('翠嶺道') ||
         n.includes('中山大學海堤道路') || touchesTunnel) {
       // Narrow splitter legs within 32m of the single-lane roundabout so throats taper smoothly
       const nearRb = rbCenter && r.pts.some(p => Math.hypot(p[0] - rbCenter.x, p[1] - rbCenter.z) < 32);
@@ -83,7 +83,7 @@ window.NSYSU.roads = (function () {
       return {
         tier: 'main',
         width: isNarrowLeg ? 5.2 : 7.4,
-        hasCenterline: !isNarrowLeg && !n.includes('翠亨道')
+        hasCenterline: !isNarrowLeg && !n.includes('翠亨道') && !n.includes('翠嶺道')
       };
     }
     if (['service', 'living_street'].includes(t)) {
@@ -819,7 +819,8 @@ window.NSYSU.roads = (function () {
           const px = mainRb.x + Math.cos(ang) * rad;
           const pz = mainRb.z + Math.sin(ang) * rad;
           rbPos.push(px, meshH(px, pz) + LAYER_Y.roundabout, pz);
-          rbUV.push(0.5 + (Math.cos(ang) * rFrac) * 0.5, 0.5 + (Math.sin(ang) * rFrac) * 0.5);
+          // flipY=true maps v=1 to Canvas Top (-Z North), keeping CCW arrows un-mirrored!
+          rbUV.push(0.5 + (Math.cos(ang) * rFrac) * 0.5, 0.5 - (Math.sin(ang) * rFrac) * 0.5);
         }
       }
       const stride = angSegs + 1;
@@ -870,6 +871,29 @@ window.NSYSU.roads = (function () {
         bol.position.set(Math.cos(ba) * (mainRb.innerR - 0.12), 0.38, Math.sin(ba) * (mainRb.innerR - 0.12));
         islandGrp.add(bol);
       }
+      // Compact Taiwanese blue circular 「遵行方向 ↺」 roundabout sign facing approaching traffic!
+      const signPost = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.04, 0.045, 1.35, 8),
+        new THREE.MeshStandardMaterial({ color: 0xb0b7bf, roughness: 0.45, metalness: 0.6 })
+      );
+      signPost.position.set(0, 0.72, mainRb.innerR * 0.62);
+      islandGrp.add(signPost);
+      const rbSignTex = tx.getKeepRightRoundaboutSignTexture();
+      const rbSignMat = new THREE.MeshBasicMaterial({ map: rbSignTex, transparent: true, side: THREE.FrontSide });
+      const rbSignF = new THREE.Mesh(new THREE.CircleGeometry(0.32, 24), rbSignMat);
+      rbSignF.position.set(0, 1.48, mainRb.innerR * 0.62 + 0.03);
+      islandGrp.add(rbSignF);
+      const rbSignB = new THREE.Mesh(new THREE.CircleGeometry(0.32, 24), rbSignMat);
+      rbSignB.position.set(0, 1.48, mainRb.innerR * 0.62 - 0.03);
+      rbSignB.rotation.y = Math.PI;
+      islandGrp.add(rbSignB);
+      const rbSignBack = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.32, 0.32, 0.04, 24),
+        new THREE.MeshStandardMaterial({ color: 0xd0d5dc, roughness: 0.5, metalness: 0.4 })
+      );
+      rbSignBack.rotation.x = Math.PI / 2;
+      rbSignBack.position.set(0, 1.48, mainRb.innerR * 0.62);
+      islandGrp.add(rbSignBack);
       grp.add(islandGrp);
       mainRb.deckY = cy;
     }

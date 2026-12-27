@@ -16,7 +16,7 @@
       <h1>NSYSU.io 西子灣開放世界</h1>
       <p class="welcome-sub">
         輸入暱稱與房間代碼即可與朋友在 1:1 復刻的<strong>國立中山大學</strong>同樂！<br>
-        穿過西子灣隧道、騎車衝文學院、飛越沙灘、小心柴山獼猴搶早餐！
+        全校 <strong>21 座真實機車停車場</strong>與 <strong>10 款台灣常見載具</strong>，像 GTA 一樣按 <code>F</code> 路邊隨便騎走！
       </p>
       <div class="io-lobby-form">
         <div class="io-field">
@@ -119,7 +119,7 @@
   <!-- Bottom Center Mode Bar -->
   <div id="hud-bottom" class="glass hud-layer">
     <button class="mode-btn active" data-mode="walk"><span class="m-key">1</span><span class="m-icon">🚶</span><span class="m-lbl">步行</span></button>
-    <button class="mode-btn" data-mode="scooter"><span class="m-key">2</span><span class="m-icon">🐍</span><span class="m-lbl">曼巴</span></button>
+    <button class="mode-btn" data-mode="scooter"><span class="m-key">2</span><span class="m-icon">🛵</span><span class="m-lbl">載具</span></button>
     <button class="mode-btn" data-mode="bike"><span class="m-key">3</span><span class="m-icon">🚲</span><span class="m-lbl">單車</span></button>
     <button class="mode-btn" data-mode="kayak"><span class="m-key">4</span><span class="m-icon">🛶</span><span class="m-lbl">獨木舟</span></button>
     <button class="mode-btn" data-mode="glider"><span class="m-key">5</span><span class="m-icon">🪂</span><span class="m-lbl">滑翔翼</span></button>
@@ -130,8 +130,9 @@
       <div id="speed-unit">km/h</div>
     </div>
     <div class="hud-divider"></div>
+    <button id="btn-enter-veh" class="action-pill" title="路邊搶騎 / 上下車 (F)">🛵 上下車 [F]</button>
     <button id="btn-banana" class="action-pill" title="丟出香蕉誘餌分散獼猴 (Q)">🍌 [Q]</button>
-    <button id="btn-shoo" class="action-pill" title="拍手驅趕附近獼猴 (F)">👏 [F]</button>
+    <button id="btn-shoo" class="action-pill" title="拍手驅趕附近獼猴 (X)">👏 [X]</button>
     <button id="btn-map-open" class="action-pill" title="開啟全螢幕校園地圖 (M)">🗺️ [M]</button>
   </div>
 
@@ -176,12 +177,13 @@
         <div><span class="kbd">Shift</span></div><div>衝刺 / 加速</div>
         <div><span class="kbd">Space</span></div><div>跳躍（高空墜落時再按一次張開滑翔翼！無人機模式下為上升）</div>
         <div>滑鼠拖曳 / 雙擊</div><div>轉動視角（滾輪調整鏡頭距離）</div>
-        <div><span class="kbd">1</span> ~ <span class="kbd">5</span></div><div>切換：步行 / <strong>SYM 曼巴 MMBCU</strong> / YouBike 單車 / 西灣獨木舟 / 壽山滑翔翼</div>
-        <div><span class="kbd">G</span></div><div>切換 <strong>曼巴 MMBCU</strong> 車色（曠野綠 / 幻光白 / 曼巴黑 / 幻影藍）</div>
+        <div><span class="kbd">F</span> / <span class="kbd">E</span></div><div><strong>GTA 自由上下車</strong>：靠近路邊或停車場任一車輛（曼巴／JET SL+／勁戰／DRGBT／Gogoro／Many／迪爵／轎車／發財車）直接騎走或攔車借騎！</div>
+        <div><span class="kbd">1</span> ~ <span class="kbd">5</span></div><div>切換：步行 / 載具（曼巴或上次騎乘車種）/ YouBike 單車 / 西灣獨木舟 / 壽山滑翔翼</div>
+        <div><span class="kbd">G</span></div><div>切換目前騎乘／駕駛載具的原廠烤漆車色</div>
         <div><span class="kbd">P</span></div><div>自由無人機空拍模式（<span class="kbd">C</span> 下降）</div>
         <div><span class="kbd">V</span></div><div>切換 第一人稱 / 第三人稱 視角</div>
-        <div><span class="kbd">E</span></div><div>互動：搭乘或下車「中山環校公車」/ 向攤販購買早餐珍奶</div>
-        <div><span class="kbd">Q</span> / <span class="kbd">F</span></div><div>丟香蕉誘餌 / 拍手驅趕台灣獼猴</div>
+        <div><span class="kbd">E</span></div><div>互動：搭乘或下車「中山環校公車」/ 向攤販購買早餐珍奶 / 上下車</div>
+        <div><span class="kbd">Q</span> / <span class="kbd">X</span></div><div>丟香蕉誘餌 / 拍手驅趕台灣獼猴</div>
         <div><span class="kbd">H</span></div><div>騎車按喇叭・鈴聲 / 步行時隱藏或顯示 HUD</div>
         <div><span class="kbd">M</span></div><div>開啟互動式校園地圖與快速傳送</div>
       </div>
@@ -199,6 +201,7 @@
   <script src="js/roads.js"></script>
   <script src="js/buildings.js"></script>
   <script src="js/mmbcu.js"></script>
+  <script src="js/vehicles.js"></script>
   <script src="js/character.js"></script>
   <script src="js/player.js"></script>
   <script src="js/entities.js"></script>

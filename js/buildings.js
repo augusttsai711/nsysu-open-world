@@ -233,6 +233,13 @@ window.NSYSU.buildings = (function () {
       }
     }
 
+    // 4. Solid collision against all ACTIVE parked scooters/cars/YouBikes (stolen ones disappear!)
+    if (window.NSYSU.vehicles && window.NSYSU.vehicles.resolveParkedCollision) {
+      const vr = window.NSYSU.vehicles.resolveParkedCollision(nx, nz, y, radius);
+      nx = vr.x;
+      nz = vr.z;
+    }
+
     return { x: nx, z: nz, hit };
   }
 
@@ -598,7 +605,7 @@ window.NSYSU.buildings = (function () {
       addBoxCollider(monX, monZ, 1.32, 4.45, -0.18, monY + 4.2);
     }
 
-    // Solid anti-clipping colliders for all 3 Roundabout Central Islands!
+    // Solid anti-clipping collider for the real NSYSU roundabout center island!
     if (window.NSYSU.roads && window.NSYSU.roads.getRoundabouts) {
       for (const rb of window.NSYSU.roads.getRoundabouts()) {
         addCircleCollider(rb.x, rb.z, rb.innerR + 0.3, rb.y + 4.5);
@@ -620,37 +627,7 @@ window.NSYSU.buildings = (function () {
       }
     }
 
-    // Parked campus scooter bays filled exclusively with SYM MMBCU (曼巴 158)!
-    if (window.NSYSU.mmbcu) {
-      const bays = [
-        { lmId: 'plaza', offX: -12, offZ: 14, count: 4, yaw: Math.PI * 0.42 },
-        { lmId: 'admin', offX: -16, offZ: 18, count: 5, yaw: Math.PI * 0.5 },
-        { lmId: 'activity', offX: -14, offZ: 10, count: 5, yaw: Math.PI * 0.5 },
-        { lmId: 'seawall', offX: 8, offZ: 0, count: 4, yaw: Math.PI * 0.48 },
-        { lmId: 'wuling', offX: -10, offZ: 12, count: 4, yaw: Math.PI * 0.4 }
-      ];
-      const cwIds = ['mambaGreen', 'mambaGreen', 'pearlWhite', 'obsidianBlack', 'steelBlue'];
-      let idx = 0;
-      for (const bay of bays) {
-        const lm = window.NSYSU.config.landmarkDefs.find(d => d.id === bay.lmId);
-        if (!lm) continue;
-        for (let k = 0; k < bay.count; k++) {
-          const sx = lm.x + bay.offX;
-          const sz = lm.z + bay.offZ + k * 2.1;
-          const sy = Math.max(0.4, terrain.getSurfaceHeight(sx, sz));
-          const m = window.NSYSU.mmbcu.createMMBCU({
-            colorway: cwIds[idx % cwIds.length],
-            lod: 'low',
-            plate: 'MB-' + (101 + idx)
-          });
-          m.group.position.set(sx, sy, sz);
-          m.group.rotation.y = bay.yaw;
-          grp.add(m.group);
-          addCircleCollider(sx, sz, 0.85, sy + 1.5);
-          idx++;
-        }
-      }
-    }
+    // Parked scooters, cars & YouBikes across all 21 official lots are now managed by js/vehicles.js!
 
     // Iconic Seawall Tetrapods (西子灣消波塊!) & Beach Umbrellas
     const tetraGeo = new THREE.ConeGeometry(1.7, 2.6, 3);

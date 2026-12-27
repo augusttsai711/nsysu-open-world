@@ -1,20 +1,25 @@
-/* NSYSU Open World - Multi-Mode Player & Vehicle Controller + Smooth Camera */
+/* NSYSU.io - Multi-Mode Player & GTA-Style Free-Roam Vehicle Controller */
 window.NSYSU = window.NSYSU || {};
 
 window.NSYSU.player = (function () {
   const state = {
     x: 0, y: 8, z: 0,
     vx: 0, vy: 0, vz: 0,
-    yaw: Math.PI * 0.45,  // Facing west-ish toward Sizihwan sea at spawn
+    yaw: Math.PI * 0.45,
     pitch: 0.18,
     camYaw: Math.PI * 0.45,
     camPitch: 0.22,
     camDist: 10.5,
     firstPerson: false,
-    mode: 'walk', // 'walk' | 'scooter' | 'bike' | 'kayak' | 'glider' | 'drone' | 'bus'
+    mode: 'walk', // 'walk' | 'scooter' | 'car' | 'bike' | 'kayak' | 'glider' | 'drone' | 'bus'
+    vehModel: '',
+    vehName: '',
+    vehColorName: '',
+    vehPlate: '',
     onGround: true,
     inWater: false,
     speed: 0,
+    carThrottleSpd: 0,
     snacks: 2,
     bananas: 3,
     ridingBus: false,
@@ -24,11 +29,9 @@ window.NSYSU.player = (function () {
 
   let avatarGrp = null;
   let charParts = null;
-  let mmbcuParts = null;
-  let mmbcuColorIdx = 0;
-  let scooterMesh = null;
-  let scooterLight = null;
-  let bikeMesh = null;
+  let activeVehMount = null;   // Group holding the dynamically mounted hero vehicle
+  let currentVehicle = null;   // { modelId, colorHex, colorName, plate, spec, hero }
+  let lastVehicleInfo = { modelId: 'mmbcu', colorHex: 0x2c5c46, colorName: '曠野綠', plate: 'NSU-158' };
   let kayakMesh = null;
   let gliderMesh = null;
 
@@ -36,45 +39,15 @@ window.NSYSU.player = (function () {
   let pointerLocked = false;
   let isDragging = false;
   let lastMouseX = 0, lastMouseY = 0;
-  let walkAnim = 0;
 
   function buildAvatar(scene) {
     avatarGrp = new THREE.Group();
 
-    // Refined articulated collegiate student avatar with auto-helmet
     charParts = window.NSYSU.character.createCharacter({ shirtColor: '#2663a8' });
     avatarGrp.add(charParts.group);
 
-    // Authentic SYM MMBCU (曼巴 158) GT Sport-Tourer Scooter!
-    mmbcuParts = window.NSYSU.mmbcu.createMMBCU({
-      colorway: 'mambaGreen',
-      lod: 'high',
-      withLight: true,
-      plate: 'NSU-158'
-    });
-    scooterMesh = mmbcuParts.group;
-    scooterLight = mmbcuParts.headlight;
-    scooterMesh.visible = false;
-    avatarGrp.add(scooterMesh);
-
-    const wheelMat = new THREE.MeshStandardMaterial({ color: 0x1a1d20, roughness: 0.9 });
-
-    // YouBike style Campus Bicycle
-    bikeMesh = new THREE.Group();
-    const yMat = new THREE.MeshStandardMaterial({ color: 0xf4b632, roughness: 0.4, metalness: 0.25 });
-    const frame = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.55, 1.45), yMat);
-    frame.position.y = 0.65;
-    bikeMesh.add(frame);
-    const bwGeo = new THREE.TorusGeometry(0.32, 0.045, 8, 16);
-    bwGeo.rotateY(Math.PI / 2);
-    const bwF = new THREE.Mesh(bwGeo, wheelMat); bwF.position.set(0, 0.34, -0.68); bikeMesh.add(bwF);
-    const bwR = new THREE.Mesh(bwGeo, wheelMat); bwR.position.set(0, 0.34, 0.68); bikeMesh.add(bwR);
-    const bBar = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.64, 6), new THREE.MeshStandardMaterial({ color: 0x333333 }));
-    bBar.rotation.z = Math.PI / 2;
-    bBar.position.set(0, 1.06, -0.58);
-    bikeMesh.add(bBar);
-    bikeMesh.visible = false;
-    avatarGrp.add(bikeMesh);
+    activeVehMount = new THREE.Group();
+    avatarGrp.add(activeVehMount);
 
     // Sizihwan Sea Kayak (西灣獨木舟)
     kayakMesh = new THREE.Group();
@@ -95,16 +68,13 @@ window.NSYSU.player = (function () {
 
     // Shoushan Paraglider canopy (壽山滑翔翼)
     gliderMesh = new THREE.Group();
-    const wingMat = new THREE.MeshStandardMaterial({ color: 0xf7b731, side: THREE.DoubleSide, roughness: 0.55 });
-    const wingGeo = new THREE.BoxGeometry(7.2, 0.18, 2.2);
-    const wing = new THREE.Mesh(wingGeo, wingMat);
+    const wing = new THREE.Mesh(new THREE.BoxGeometry(7.2, 0.18, 2.2), new THREE.MeshStandardMaterial({ color: 0xf7b731, side: THREE.DoubleSide, roughness: 0.55 }));
     wing.position.set(0, 3.6, 0);
     wing.castShadow = true;
     gliderMesh.add(wing);
     const wingAccent = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.22, 2.26), new THREE.MeshStandardMaterial({ color: 0xeb3b5a, roughness: 0.55 }));
     wingAccent.position.set(0, 3.62, 0);
     gliderMesh.add(wingAccent);
-    // Subtle angled wingtips for realistic paraglider silhouette
     for (const side of [-1, 1]) {
       const tip = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.16, 2.1), new THREE.MeshStandardMaterial({ color: 0x227093, roughness: 0.55 }));
       tip.position.set(side * 4.15, 3.3, 0);
@@ -125,12 +95,125 @@ window.NSYSU.player = (function () {
     scene.add(avatarGrp);
   }
 
+  function clearActiveHero() {
+    while (activeVehMount.children.length > 0) {
+      activeVehMount.remove(activeVehMount.children[0]);
+    }
+    currentVehicle = null;
+    state.vehModel = '';
+    state.vehName = '';
+    state.vehColorName = '';
+    state.vehPlate = '';
+    state.carThrottleSpd = 0;
+  }
+
+  function mountVehicle(vehData) {
+    if (!window.NSYSU.vehicles) return;
+    clearActiveHero();
+    const hero = window.NSYSU.vehicles.createHeroVehicle(vehData.modelId, vehData.colorHex, vehData.plate, true);
+    activeVehMount.add(hero.group);
+    currentVehicle = {
+      modelId: hero.modelId,
+      colorHex: hero.colorHex,
+      colorName: hero.colorName,
+      plate: hero.plate,
+      spec: hero.spec,
+      hero
+    };
+    lastVehicleInfo = {
+      modelId: hero.modelId,
+      colorHex: hero.colorHex,
+      colorName: hero.colorName,
+      plate: hero.plate
+    };
+    state.mode = hero.spec.kind; // 'scooter' | 'car' | 'bike'
+    state.vehModel = hero.modelId;
+    state.vehName = hero.spec.name;
+    state.vehColorName = hero.colorName;
+    state.vehPlate = hero.plate;
+    state.carThrottleSpd = 0;
+    if (hero.spec.kind === 'car') {
+      state.camDist = Math.max(state.camDist, 10.2);
+    }
+    updateVehicleMeshes();
+    if (window.NSYSU.ui) window.NSYSU.ui.syncModeButtons(state.mode === 'car' ? 'scooter' : state.mode);
+  }
+
+  function dismountAndPark() {
+    if (!currentVehicle) {
+      state.mode = 'walk';
+      updateVehicleMeshes();
+      if (window.NSYSU.ui) window.NSYSU.ui.syncModeButtons('walk');
+      return;
+    }
+    const vehInfo = {
+      modelId: currentVehicle.modelId,
+      colorHex: currentVehicle.colorHex,
+      colorName: currentVehicle.colorName,
+      plate: currentVehicle.plate
+    };
+    const isCar = currentVehicle.spec.kind === 'car';
+    const px = state.x, pz = state.z, pyaw = state.yaw;
+    const py = window.NSYSU.terrain.getSurfaceHeight(px, pz, state.y);
+    if (window.NSYSU.vehicles) {
+      window.NSYSU.vehicles.parkVehicleAt(vehInfo, px, py, pz, pyaw);
+    }
+    // Step cleanly off to the left side of the vehicle
+    const sideOff = isCar ? 1.8 : 1.25;
+    const sx = px - Math.cos(pyaw) * sideOff;
+    const sz = pz + Math.sin(pyaw) * sideOff;
+    const res = window.NSYSU.buildings.resolveBuildingCollision(sx, sz, py, 0.55);
+    state.x = res.x;
+    state.z = res.z;
+    state.y = window.NSYSU.terrain.getSurfaceHeight(state.x, state.z, state.y);
+    state.vx = 0; state.vz = 0; state.speed = 0;
+    clearActiveHero();
+    state.mode = 'walk';
+    updateVehicleMeshes();
+    if (window.NSYSU.ui) {
+      window.NSYSU.ui.syncModeButtons('walk');
+      window.NSYSU.ui.toast(`🅿️ 已將「${window.NSYSU.vehicles.MODELS[vehInfo.modelId].short}（${vehInfo.plate}）」停在路邊`);
+    }
+  }
+
+  function tryClaimOrEnterVehicle() {
+    if (!window.NSYSU.vehicles) return false;
+    const cand = window.NSYSU.vehicles.findNearestClaimable(state.x, state.z, 5.6);
+    if (!cand) return false;
+    const vData = window.NSYSU.vehicles.claimVehicle(cand);
+    if (!vData) return false;
+    state.x = cand.x;
+    state.z = cand.z;
+    state.y = window.NSYSU.terrain.getSurfaceHeight(cand.x, cand.z, state.y);
+    if (cand.type === 'traffic' && cand.entry) {
+      state.yaw = cand.entry.yaw;
+      state.camYaw = cand.entry.yaw;
+    } else if (cand.entry) {
+      state.yaw = cand.entry.yaw;
+    }
+    mountVehicle(vData);
+    if (cand.type === 'parked' && window.NSYSU.ui) {
+      window.NSYSU.ui.toast(`🔑 騎走「${vData.spec.name}」(${vData.colorName} · ${vData.plate})`);
+    }
+    return true;
+  }
+
+  function handleVehicleToggleF() {
+    if (state.mode === 'scooter' || state.mode === 'car' || state.mode === 'bike') {
+      dismountAndPark();
+      return;
+    }
+    if (state.mode === 'walk') {
+      if (tryClaimOrEnterVehicle()) return;
+      // Fallback: if no vehicle right next to player, keep F handy for shooing monkeys!
+      if (window.NSYSU.entities) window.NSYSU.entities.shooMonkeys(state.x, state.z);
+    }
+  }
+
   function bindInput(canvas) {
     window.addEventListener('keydown', e => {
       const tag = document.activeElement && document.activeElement.tagName;
-      if (tag === 'INPUT' || tag === 'TEXTAREA') {
-        return; // Allow typing nicknames & chat messages without moving player!
-      }
+      if (tag === 'INPUT' || tag === 'TEXTAREA') return;
       if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) {
         if (!document.getElementById('map-modal').classList.contains('open')) e.preventDefault();
       }
@@ -153,15 +236,19 @@ window.NSYSU.player = (function () {
         state.firstPerson = !state.firstPerson;
         window.NSYSU.ui.toast(state.firstPerson ? '📷 第一人稱視角' : '🎥 第三人稱視角');
       } else if (e.code === 'KeyH') {
-        if (state.mode === 'bike' || state.mode === 'scooter') {
-          window.NSYSU.audio.playBell();
-          window.NSYSU.ui.toast(state.mode === 'bike' ? '🔔 叮鈴叮鈴！借過一下～' : '📢 叭叭！');
+        if (state.mode === 'bike' || state.mode === 'scooter' || state.mode === 'car') {
+          const kind = state.mode === 'car' ? 'car' : (state.mode === 'bike' ? 'bike' : 'scooter');
+          if (window.NSYSU.audio.playHorn) window.NSYSU.audio.playHorn(kind);
+          else window.NSYSU.audio.playBell();
+          window.NSYSU.ui.toast(kind === 'car' ? '📢 叭——！（汽車喇叭）' : (kind === 'bike' ? '🔔 叮鈴叮鈴！借過一下～' : '📢 叭叭！'));
         } else {
           document.body.classList.toggle('hud-hidden');
         }
       } else if (e.code === 'KeyG') {
-        cycleMmbcuColor();
+        cycleVehicleColor();
       } else if (e.code === 'KeyF') {
+        handleVehicleToggleF();
+      } else if (e.code === 'KeyX') {
         if (window.NSYSU.entities) window.NSYSU.entities.shooMonkeys(state.x, state.z);
       } else if (e.code === 'KeyQ') {
         tossBanana();
@@ -177,7 +264,6 @@ window.NSYSU.player = (function () {
 
     window.addEventListener('keyup', e => { keys[e.code] = false; });
 
-    // Seamless dual camera look: Pointer Lock OR click-and-drag fallback!
     canvas.addEventListener('mousedown', e => {
       if (e.button === 0 || e.button === 2) {
         isDragging = true;
@@ -220,9 +306,7 @@ window.NSYSU.player = (function () {
     state.bananas--;
     const fx = -Math.sin(state.camYaw);
     const fz = -Math.cos(state.camYaw);
-    const tx = state.x + fx * 11;
-    const tz = state.z + fz * 11;
-    if (window.NSYSU.entities) window.NSYSU.entities.dropBanana(tx, tz);
+    if (window.NSYSU.entities) window.NSYSU.entities.dropBanana(state.x + fx * 11, state.z + fz * 11);
     window.NSYSU.ui.toast('🍌 丟出香蕉誘餌！附近獼猴被分散注意力了！');
   }
 
@@ -235,14 +319,13 @@ window.NSYSU.player = (function () {
       window.NSYSU.ui.toast('🚌 已從環校公車下車');
       return;
     }
-    // Check bus proximity
     if (window.NSYSU.entities && window.NSYSU.entities.isNearBus(state.x, state.z)) {
+      if (currentVehicle) dismountAndPark();
       state.ridingBus = true;
       state.mode = 'bus';
       window.NSYSU.ui.toast('🚌 已搭乘中山環校公車！按 [E] 隨時下車。');
       return;
     }
-    // Check snack vendor proximity
     for (const v of window.NSYSU.config.snackVendors) {
       if (Math.hypot(state.x - v.x, state.z - v.z) < 10) {
         state.snacks = Math.min(5, state.snacks + 1);
@@ -252,25 +335,53 @@ window.NSYSU.player = (function () {
         return;
       }
     }
+    // GTA convenience: [E] also claims/dismounts vehicles when not next to bus or snack booth!
+    if (state.mode === 'walk') {
+      tryClaimOrEnterVehicle();
+    } else if (state.mode === 'scooter' || state.mode === 'car' || state.mode === 'bike') {
+      dismountAndPark();
+    }
   }
 
   function findNearestWaterPoint(x, z) {
-    // Search westward toward Taiwan Strait in small steps
     for (let step = 1; step <= 60; step++) {
       const tx = x - step * 12;
-      if (window.NSYSU.terrain.getTerrainHeight(tx, z) < -0.5) {
-        return { x: tx - 8, z };
-      }
+      if (window.NSYSU.terrain.getTerrainHeight(tx, z) < -0.5) return { x: tx - 8, z };
     }
-    // Fallback off Sizihwan Beach
     const b = window.NSYSU.config.latLonToXZ(22.6252, 120.2610);
     return { x: b.x, z: b.z };
   }
 
   function setMode(newMode) {
-    if (state.ridingBus && newMode !== 'bus') {
-      state.ridingBus = false;
+    if (state.ridingBus && newMode !== 'bus') state.ridingBus = false;
+
+    if (newMode === 'walk') {
+      if (currentVehicle) {
+        dismountAndPark();
+        return;
+      }
+      state.mode = 'walk';
+      updateVehicleMeshes();
+      if (window.NSYSU.ui) window.NSYSU.ui.syncModeButtons('walk');
+      return;
     }
+
+    if (newMode === 'scooter') {
+      if (state.mode === 'walk' && tryClaimOrEnterVehicle()) return;
+      if (currentVehicle && (currentVehicle.spec.kind === 'scooter' || currentVehicle.spec.kind === 'car')) return;
+      if (currentVehicle) dismountAndPark();
+      mountVehicle(lastVehicleInfo);
+      return;
+    }
+
+    if (newMode === 'bike') {
+      if (currentVehicle && currentVehicle.modelId === 'youbike') return;
+      if (currentVehicle) dismountAndPark();
+      mountVehicle({ modelId: 'youbike', colorHex: 0xf5be2a, colorName: '微笑黃', plate: 'UBK-201' });
+      return;
+    }
+
+    if (currentVehicle) dismountAndPark();
     if (newMode === 'kayak') {
       if (window.NSYSU.terrain.getTerrainHeight(state.x, state.z) > -0.2) {
         const wp = findNearestWaterPoint(state.x, state.z);
@@ -280,7 +391,6 @@ window.NSYSU.player = (function () {
       }
     }
     if (newMode === 'glider') {
-      // Launch upward gently so glider works anywhere (or jump off 文學院/柴山!)
       const g = window.NSYSU.terrain.getSurfaceHeight(state.x, state.z, state.y);
       if (state.y < g + 8) {
         state.y = g + 26;
@@ -293,22 +403,36 @@ window.NSYSU.player = (function () {
     if (window.NSYSU.ui) window.NSYSU.ui.syncModeButtons(newMode);
   }
 
-  function cycleMmbcuColor() {
-    if (!mmbcuParts || !window.NSYSU.mmbcu) return;
-    mmbcuColorIdx = (mmbcuColorIdx + 1) % window.NSYSU.mmbcu.COLORWAYS.length;
-    const cw = window.NSYSU.mmbcu.applyColorway(mmbcuParts, window.NSYSU.mmbcu.COLORWAYS[mmbcuColorIdx].id);
-    window.NSYSU.ui.toast(`🐍 曼巴 MMBCU 車色已切換：${cw.name}`);
+  function cycleVehicleColor() {
+    if (!currentVehicle || !currentVehicle.spec) return;
+    const cols = currentVehicle.spec.colors;
+    const idx = Math.max(0, cols.findIndex(c => c.hex === currentVehicle.colorHex));
+    const next = cols[(idx + 1) % cols.length];
+    currentVehicle.colorHex = next.hex;
+    currentVehicle.colorName = next.name;
+    state.vehColorName = next.name;
+    lastVehicleInfo.colorHex = next.hex;
+    lastVehicleInfo.colorName = next.name;
+    if (currentVehicle.modelId === 'mmbcu' && window.NSYSU.mmbcu) {
+      const cwMap = { 0x2c5c46: 'mambaGreen', 0xdce3e8: 'pearlWhite', 0x20252c: 'obsidianBlack', 0x2d4f6b: 'steelBlue' };
+      window.NSYSU.mmbcu.applyColorway(currentVehicle.hero, cwMap[next.hex] || 'mambaGreen');
+    } else if (currentVehicle.hero && currentVehicle.hero.bodyMat) {
+      currentVehicle.hero.bodyMat.color.setHex(next.hex);
+    }
+    window.NSYSU.ui.toast(`🎨 「${currentVehicle.spec.short}」烤漆已切換：${next.name}`);
   }
 
   function updateVehicleMeshes() {
     if (!avatarGrp || !charParts) return;
-    scooterMesh.visible = (state.mode === 'scooter');
-    bikeMesh.visible = (state.mode === 'bike');
+    activeVehMount.visible = !!currentVehicle && (state.mode === 'scooter' || state.mode === 'car' || state.mode === 'bike');
     kayakMesh.visible = (state.mode === 'kayak');
     gliderMesh.visible = (state.mode === 'glider');
     charParts.group.visible = !state.firstPerson && state.mode !== 'drone' && state.mode !== 'bus';
     if (state.mode === 'scooter') {
       charParts.group.position.set(0, 0.28, 0.16);
+    } else if (state.mode === 'car') {
+      charParts.group.position.set(-0.36, -0.10, -0.05);
+      charParts.group.visible = false; // Seated inside cabin glasshouse
     } else if (state.mode === 'bike') {
       charParts.group.position.set(0, 0.28, 0.14);
     } else if (state.mode === 'kayak') {
@@ -326,17 +450,16 @@ window.NSYSU.player = (function () {
     const ground = window.NSYSU.terrain.getSurfaceHeight(x, z, optionalY !== undefined ? optionalY : undefined);
     state.y = optionalY !== undefined ? Math.max(optionalY, ground) : Math.max(0.1, ground);
     state.vx = 0; state.vy = 0; state.vz = 0;
-    state.graceTimer = 4.5; // Brief monkey-theft grace window after fast travel!
+    state.carThrottleSpd = 0;
+    state.graceTimer = 4.5;
     if (optionalYaw !== undefined) {
       state.yaw = optionalYaw;
       state.camYaw = optionalYaw;
     }
-    if (state.mode === 'kayak' && window.NSYSU.terrain.getTerrainHeight(x, z) > 0) {
-      state.mode = 'walk';
-    }
+    if (state.mode === 'kayak' && window.NSYSU.terrain.getTerrainHeight(x, z) > 0) state.mode = 'walk';
     if (state.mode === 'bus') state.mode = 'walk';
     updateVehicleMeshes();
-    if (window.NSYSU.ui) window.NSYSU.ui.syncModeButtons(state.mode);
+    if (window.NSYSU.ui) window.NSYSU.ui.syncModeButtons(state.mode === 'car' ? 'scooter' : state.mode);
   }
 
   function update(dt, camera, isNight) {
@@ -344,11 +467,10 @@ window.NSYSU.player = (function () {
     const terrain = window.NSYSU.terrain;
     const bld = window.NSYSU.buildings;
 
-    if (scooterLight) {
-      scooterLight.intensity = (state.mode === 'scooter' && isNight > 0.25) ? 2.2 : 0;
+    if (currentVehicle && currentVehicle.hero && currentVehicle.hero.headlight) {
+      currentVehicle.hero.headlight.intensity = ((state.mode === 'scooter' || state.mode === 'car') && isNight > 0.25) ? 2.4 : 0;
     }
 
-    // Riding AI Campus Shuttle Bus
     if (state.ridingBus && window.NSYSU.entities) {
       const bp = window.NSYSU.entities.getBusPose();
       state.x = bp.x; state.y = bp.y + 1.8; state.z = bp.z;
@@ -360,7 +482,6 @@ window.NSYSU.player = (function () {
     }
     avatarGrp.visible = (state.mode !== 'drone');
 
-    // Read movement input
     let fIn = 0, rIn = 0;
     if (keys['KeyW'] || keys['ArrowUp']) fIn += 1;
     if (keys['KeyS'] || keys['ArrowDown']) fIn -= 1;
@@ -378,7 +499,6 @@ window.NSYSU.player = (function () {
     const mLen = Math.hypot(moveX, moveZ);
     if (mLen > 1e-4) { moveX /= mLen; moveZ /= mLen; }
 
-    // Drone Free Camera Mode
     if (state.mode === 'drone') {
       const dSpeed = sprint ? 85 : 32;
       state.x += moveX * dSpeed * dt;
@@ -399,7 +519,6 @@ window.NSYSU.player = (function () {
 
     if (state.graceTimer > 0) state.graceTimer -= dt;
     const baseTerrainY = terrain.getTerrainHeight(state.x, state.z);
-    // Update tunnel detection
     const tiCheck = terrain.getTunnelInfo(state.x, state.z);
     state.insideTunnel = !!(tiCheck && tiCheck.strictlyInside && state.y < tiCheck.floorY + 8);
     const isOcean = baseTerrainY < -0.25;
@@ -407,19 +526,13 @@ window.NSYSU.player = (function () {
 
     if (state.mode === 'glider') {
       const glideFwd = 15 + (fIn > 0 ? 7 : (fIn < 0 ? -4 : 0));
-      // Turn smoothly with A/D or mouse yaw
       if (rIn !== 0) state.camYaw -= rIn * 1.45 * dt;
-      const gx = -Math.sin(state.camYaw);
-      const gz = -Math.cos(state.camYaw);
-      state.vx = gx * glideFwd;
-      state.vz = gz * glideFwd;
-      // Gentle sink rate + thermal updrafts over Shoushan ridges!
+      const gx = -Math.sin(state.camYaw), gz = -Math.cos(state.camYaw);
+      state.vx = gx * glideFwd; state.vz = gz * glideFwd;
       const ridgeUpdraft = (baseTerrainY > 38 && state.y < 190) ? 2.6 : 0;
       const diveRate = (fIn > 0 ? -3.4 : (fIn < 0 ? -0.9 : -1.8)) + ridgeUpdraft;
       state.vy = THREE.MathUtils.lerp(state.vy, keys['Space'] ? 3.2 : diveRate, dt * 3);
-      state.x += state.vx * dt;
-      state.y += state.vy * dt;
-      state.z += state.vz * dt;
+      state.x += state.vx * dt; state.y += state.vy * dt; state.z += state.vz * dt;
       state.yaw = state.camYaw;
 
       const ground = terrain.getSurfaceHeight(state.x, state.z, state.y);
@@ -437,100 +550,102 @@ window.NSYSU.player = (function () {
       state.speed = Math.hypot(state.vx, state.vz);
     } else if (state.mode === 'kayak') {
       const kSpeed = sprint ? 14.5 : 10.0;
-      const tvx = moveX * kSpeed;
-      const tvz = moveZ * kSpeed;
-      state.vx = THREE.MathUtils.lerp(state.vx, tvx, dt * 3.5);
-      state.vz = THREE.MathUtils.lerp(state.vz, tvz, dt * 3.5);
-      const nx = state.x + state.vx * dt;
-      const nz = state.z + state.vz * dt;
-      if (terrain.getTerrainHeight(nx, nz) < 0.25) {
-        state.x = nx; state.z = nz;
-      } else {
-        state.vx *= -0.2; state.vz *= -0.2;
-      }
+      state.vx = THREE.MathUtils.lerp(state.vx, moveX * kSpeed, dt * 3.5);
+      state.vz = THREE.MathUtils.lerp(state.vz, moveZ * kSpeed, dt * 3.5);
+      const nx = state.x + state.vx * dt, nz = state.z + state.vz * dt;
+      if (terrain.getTerrainHeight(nx, nz) < 0.25) { state.x = nx; state.z = nz; }
+      else { state.vx *= -0.2; state.vz *= -0.2; }
       state.y = 0.05 + Math.sin(performance.now() * 0.003) * 0.08;
-      if (mLen > 0.1) {
-        state.yaw = lerpAngle(state.yaw, Math.atan2(-moveX, -moveZ), dt * 5);
-      }
+      if (mLen > 0.1) state.yaw = lerpAngle(state.yaw, Math.atan2(-moveX, -moveZ), dt * 5);
       state.speed = Math.hypot(state.vx, state.vz);
+    } else if (state.mode === 'car' && currentVehicle) {
+      // Authentic arcade car throttle + reverse steering!
+      const sp = currentVehicle.spec;
+      const maxF = sprint ? sp.sprintSpd : sp.maxSpd;
+      const targetSpd = fIn > 0 ? maxF : (fIn < 0 ? -maxF * 0.42 : 0);
+      state.carThrottleSpd = THREE.MathUtils.lerp(state.carThrottleSpd, targetSpd, Math.min(1, dt * (fIn !== 0 ? sp.accel * 0.65 : 4.2)));
+      if (Math.abs(state.carThrottleSpd) > 0.4 && rIn !== 0) {
+        const dirSign = state.carThrottleSpd >= 0 ? 1 : -1;
+        state.yaw -= rIn * sp.turnRate * dirSign * Math.min(1, Math.abs(state.carThrottleSpd) / 8) * dt;
+      }
+      state.vx = -Math.sin(state.yaw) * state.carThrottleSpd;
+      state.vz = -Math.cos(state.yaw) * state.carThrottleSpd;
+      let nx = state.x + state.vx * dt;
+      let nz = state.z + state.vz * dt;
+      const ti = terrain.getTunnelInfo(nx, nz);
+      state.insideTunnel = !!(ti && ti.strictlyInside && state.y < ti.floorY + 8);
+      if (state.insideTunnel && ti.d > (terrain.getTunnelMeta().halfWidth - 1.35)) {
+        const pushBack = (ti.d - (terrain.getTunnelMeta().halfWidth - 1.35));
+        const dx = nx - ti.px, dz = nz - ti.pz, dl = Math.hypot(dx, dz) || 1;
+        nx -= (dx / dl) * pushBack; nz -= (dz / dl) * pushBack;
+      }
+      const res = bld.resolveBuildingCollision(nx, nz, state.y, sp.colRadius);
+      if (Math.hypot(res.x - nx, res.z - nz) > 0.05) state.carThrottleSpd *= 0.3;
+      state.x = res.x; state.z = res.z;
+      const surfY = terrain.getSurfaceHeight(state.x, state.z, state.y);
+      state.y = Math.max(0.15, surfY);
+      state.onGround = true;
+      state.speed = Math.abs(state.carThrottleSpd);
     } else {
-      // Walk / Swim / Scooter / Bike
+      // Walk / Swim / Scooter / Bike using per-model spec!
+      const sp = currentVehicle ? currentVehicle.spec : null;
       let maxSpd = state.inWater ? 5.2 : (sprint ? 11.2 : 6.6);
       let accel = 10.0;
-      if (state.mode === 'scooter') { maxSpd = sprint ? 27 : 20; accel = 7.5; }
-      else if (state.mode === 'bike') { maxSpd = sprint ? 17 : 12.5; accel = 8.0; }
-
-      const tvx = moveX * maxSpd;
-      const tvz = moveZ * maxSpd;
-      state.vx = THREE.MathUtils.lerp(state.vx, tvx, Math.min(1, dt * accel));
-      state.vz = THREE.MathUtils.lerp(state.vz, tvz, Math.min(1, dt * accel));
+      if (sp) {
+        maxSpd = sprint ? sp.sprintSpd : sp.maxSpd;
+        accel = sp.accel;
+      }
+      state.vx = THREE.MathUtils.lerp(state.vx, moveX * maxSpd, Math.min(1, dt * accel));
+      state.vz = THREE.MathUtils.lerp(state.vz, moveZ * maxSpd, Math.min(1, dt * accel));
 
       let nx = state.x + state.vx * dt;
       let nz = state.z + state.vz * dt;
-
-      // Tunnel corridor lateral guardrail when inside 西子灣隧道
       const ti = terrain.getTunnelInfo(nx, nz);
       state.insideTunnel = !!(ti && ti.strictlyInside && state.y < ti.floorY + 8);
       if (state.insideTunnel && ti.d > (terrain.getTunnelMeta().halfWidth - 0.9)) {
         const pushBack = (ti.d - (terrain.getTunnelMeta().halfWidth - 0.9));
-        const dx = nx - ti.px, dz = nz - ti.pz;
-        const dl = Math.hypot(dx, dz) || 1;
-        nx -= (dx / dl) * pushBack;
-        nz -= (dz / dl) * pushBack;
+        const dx = nx - ti.px, dz = nz - ti.pz, dl = Math.hypot(dx, dz) || 1;
+        nx -= (dx / dl) * pushBack; nz -= (dz / dl) * pushBack;
       }
 
-      // Building footprint collision (unless above rooftop!)
-      const colRadius = state.mode === 'scooter' ? 0.9 : 0.6;
+      const colRadius = sp ? sp.colRadius : 0.6;
       const res = bld.resolveBuildingCollision(nx, nz, state.y, colRadius);
-      state.x = res.x;
-      state.z = res.z;
+      state.x = res.x; state.z = res.z;
 
-      // Determine surface under feet (terrain, tunnel floor, or rooftop!)
       const surfY = terrain.getSurfaceHeight(state.x, state.z, state.y);
       const roof = bld.getRooftopUnder(state.x, state.z, state.y);
       state.onRooftop = roof ? roof.col.name : null;
       const targetGround = roof ? Math.max(surfY, roof.y) : surfY;
 
       if (isOcean && targetGround < -0.25 && state.y <= 0.45) {
-        // Swimming in Taiwan Strait
         state.y = THREE.MathUtils.lerp(state.y, -0.35 + Math.sin(performance.now() * 0.004) * 0.08, dt * 6);
-        state.vy = 0;
-        state.onGround = false;
+        state.vy = 0; state.onGround = false;
       } else {
-        // Gravity & Jump
         state.vy -= 22 * dt;
         state.y += state.vy * dt;
         if (state.y <= targetGround) {
-          state.y = targetGround;
-          state.vy = 0;
-          state.onGround = true;
+          state.y = targetGround; state.vy = 0; state.onGround = true;
         } else {
           state.onGround = false;
         }
-
         if (keys['Space']) {
           if (state.onGround) {
             state.vy = state.mode === 'walk' ? 9.2 : 6.2;
             state.onGround = false;
           } else if (state.y > targetGround + 4.5 && state.vy < 0) {
-            // Auto-deploy paraglider in mid-air when pressing Space off a cliff/rooftop!
             setMode('glider');
           }
         }
       }
-
       if (mLen > 0.05) {
-        const targetYaw = Math.atan2(-moveX, -moveZ);
-        state.yaw = lerpAngle(state.yaw, targetYaw, dt * (state.mode === 'walk' ? 11 : 7));
+        state.yaw = lerpAngle(state.yaw, Math.atan2(-moveX, -moveZ), dt * (state.mode === 'walk' ? 11 : (sp ? sp.turnRate * 2.5 : 7)));
       }
       state.speed = Math.hypot(state.vx, state.vz);
     }
 
-    // World bounds soft clamp
     state.x = Math.max(-1350, Math.min(720, state.x));
     state.z = Math.max(-1350, Math.min(1150, state.z));
 
-    // Animate articulated student avatar + SYM MMBCU 曼巴 wheels, steering & brake fang taillights!
     avatarGrp.position.set(state.x, state.y, state.z);
     avatarGrp.rotation.y = state.yaw;
     if (charParts && window.NSYSU.character) {
@@ -543,14 +658,20 @@ window.NSYSU.player = (function () {
         dt
       });
     }
-    if (mmbcuParts && state.mode === 'scooter') {
-      const spin = -state.speed * dt / 0.24;
-      mmbcuParts.wheelF.rotation.x += spin;
-      mmbcuParts.wheelR.rotation.x += spin;
-      mmbcuParts.steerGrp.rotation.y = THREE.MathUtils.lerp(mmbcuParts.steerGrp.rotation.y, -rIn * 0.22, dt * 10);
-      // Brighten separated viper-fang LED taillights while braking!
-      const braking = fIn < 0;
-      mmbcuParts.tailMat.emissiveIntensity = braking ? 3.2 : 1.3;
+    if (currentVehicle && currentVehicle.hero) {
+      const h = currentVehicle.hero;
+      const wRad = state.mode === 'car' ? 0.34 : 0.24;
+      const dirMul = (state.mode === 'car' && state.carThrottleSpd < 0) ? 1 : -1;
+      const spin = dirMul * state.speed * dt / wRad;
+      if (h.wheels) {
+        for (const w of h.wheels) w.rotation.x += spin;
+      }
+      if (h.steerGrp) {
+        h.steerGrp.rotation.y = THREE.MathUtils.lerp(h.steerGrp.rotation.y, -rIn * 0.22, dt * 10);
+      }
+      if (h.tailMat) {
+        h.tailMat.emissiveIntensity = (fIn < 0) ? 3.2 : 1.3;
+      }
     }
 
     if (state.mode === 'scooter' || state.mode === 'bike') {
@@ -562,7 +683,7 @@ window.NSYSU.player = (function () {
     }
 
     updateVehicleMeshes();
-    updateCamera(camera, dt, state.y + (state.mode === 'glider' ? 2.4 : 1.75));
+    updateCamera(camera, dt, state.y + (state.mode === 'glider' ? 2.4 : (state.mode === 'car' ? 2.1 : 1.75)));
   }
 
   function updateCamera(camera, dt, targetY) {
@@ -574,13 +695,13 @@ window.NSYSU.player = (function () {
       camera.rotation.z = 0;
       return;
     }
-    const dist = state.mode === 'glider' ? Math.max(12, state.camDist) : (state.mode === 'bus' ? 15 : state.camDist);
+    const dist = state.mode === 'glider' ? Math.max(12, state.camDist)
+      : (state.mode === 'bus' ? 15 : (state.mode === 'car' ? Math.max(9.8, state.camDist) : state.camDist));
     const cosP = Math.cos(state.camPitch);
     const dirX = Math.sin(state.camYaw) * cosP;
     const dirZ = Math.cos(state.camYaw) * cosP;
     const dirY = Math.sin(state.camPitch);
 
-    // Camera wall anti-clipping: march 7 samples along the spring arm so camera never clips inside buildings!
     let safeDist = dist;
     if (!state.insideTunnel && window.NSYSU.buildings) {
       for (let step = 1; step <= 7; step++) {
@@ -600,7 +721,6 @@ window.NSYSU.player = (function () {
     let cy = targetY + dirY * safeDist + 1.1;
     const minTerrain = window.NSYSU.terrain.getSurfaceHeight(cx, cz, cy) + 0.85;
     if (cy < minTerrain && !state.insideTunnel) cy = minTerrain;
-    // Keep camera tighter inside the tunnel so it never clips outside mountain roof
     if (state.insideTunnel) {
       const ti = window.NSYSU.terrain.getTunnelInfo(cx, cz);
       if (ti) cy = Math.min(cy, ti.floorY + 4.8);
@@ -619,15 +739,11 @@ window.NSYSU.player = (function () {
   function init(scene, canvas) {
     buildAvatar(scene);
     bindInput(canvas);
-    // Iconic NSYSU opening frame: standing on the red-brick Bodhi Plaza facing the
-    // 「國立中山大學」校碑, parked SYM MMBCU 曼巴 scooters, red-brick campus & sunset bay!
     const plaza = window.NSYSU.config.landmarkDefs.find(d => d.id === 'plaza');
     const sx = plaza ? plaza.x - 24 : -18;
     const sz = plaza ? plaza.z + 9 : 9;
     state.camPitch = 0.09;
     state.camDist = 6.8;
-    // Facing slightly east-northeast (+X, -Z) so the camera frames the red-brick monument,
-    // Emblem Circle, red-brick 行政大樓 & towering 圖資大樓!
     teleport(sx, sz, undefined, -Math.PI * 0.44);
   }
 
@@ -643,7 +759,9 @@ window.NSYSU.player = (function () {
     setMode,
     teleport,
     setShirtColor,
-    cycleMmbcuColor,
+    handleVehicleToggleF,
+    cycleVehicleColor,
+    cycleMmbcuColor: cycleVehicleColor,
     getState: () => state,
     isOnRooftop: () => !!state.onRooftop
   };

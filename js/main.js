@@ -35,12 +35,14 @@ window.NSYSU.game = (function () {
 
     timeOfDay = window.NSYSU.config.defaultTimeOfDay;
 
-    // Build real-world subsystems (two-stage terrain/roadbed grading!)
+    // Build real-world subsystems (three-stage terrain/roadbed/parking-pad grading!)
     window.NSYSU.terrain.initData(data);
     if (window.NSYSU.roads) window.NSYSU.roads.prepare(data, window.NSYSU.terrain);
+    if (window.NSYSU.vehicles) window.NSYSU.vehicles.prepare(data, window.NSYSU.terrain);
     window.NSYSU.terrain.buildScene(scene);
     if (window.NSYSU.roads) window.NSYSU.roads.build(scene, window.NSYSU.terrain);
     window.NSYSU.buildings.init(scene, data);
+    if (window.NSYSU.vehicles) window.NSYSU.vehicles.build(scene, window.NSYSU.terrain);
     window.NSYSU.player.init(scene, canvas);
     window.NSYSU.entities.init(scene);
     window.NSYSU.gameplay.init(scene);
@@ -73,6 +75,7 @@ window.NSYSU.game = (function () {
     window.NSYSU.buildings.updateNightLights(envState.isNight, envState.sunsetFactor);
     if (window.NSYSU.roads) window.NSYSU.roads.updateNightLights(envState.isNight, envState.sunsetFactor);
     window.NSYSU.player.update(dt, camera, envState.isNight);
+    if (window.NSYSU.vehicles) window.NSYSU.vehicles.update(dt, pState, envState.isNight);
     window.NSYSU.entities.update(dt, pState);
     const nearestLm = window.NSYSU.gameplay.update(dt, pState);
     const localScore = window.NSYSU.gameplay.getDiscovered().size * 100 + window.NSYSU.gameplay.getCollectedCount() * 150;
@@ -82,6 +85,7 @@ window.NSYSU.game = (function () {
       distCoast: window.NSYSU.terrain.distToCoast(pState.x, pState.z),
       inWater: pState.inWater,
       mode: pState.mode,
+      vehModel: pState.vehModel,
       speed: pState.speed,
       y: pState.y,
       isNight: envState.isNight > 0.5

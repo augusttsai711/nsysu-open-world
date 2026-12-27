@@ -471,31 +471,31 @@ window.NSYSU.textures = (function () {
       ctx.beginPath(); ctx.arc(cx, cy, 206, 0, Math.PI * 2); ctx.stroke();
       ctx.restore();
 
-      // 4 crisp white counterclockwise directional lane arrows (逆時針箭頭)
-      ctx.fillStyle = 'rgba(248, 248, 244, 0.94)';
-      ctx.strokeStyle = 'rgba(248, 248, 244, 0.94)';
-      ctx.lineWidth = 8;
+      // 4 crisp white strictly counter-clockwise directional lane arrows (逆時針: 南->東->北->西)
+      ctx.fillStyle = 'rgba(248, 248, 244, 0.96)';
+      ctx.strokeStyle = 'rgba(248, 248, 244, 0.96)';
+      ctx.lineWidth = 9;
       for (let k = 0; k < 4; k++) {
-        const a0 = k * Math.PI * 0.5 + 0.25;
-        const a1 = a0 + 0.44;
+        const aStart = k * Math.PI * 0.5 + 0.55;
+        const aEnd = k * Math.PI * 0.5 - 0.05;
         ctx.beginPath();
-        ctx.arc(cx, cy, 174, a0, a1);
+        ctx.arc(cx, cy, 172, aStart, aEnd, true);
         ctx.stroke();
-        const ax = cx + Math.cos(a0) * 174;
-        const ay = cy + Math.sin(a0) * 174;
-        ctx.save();
-        ctx.translate(ax, ay);
-        ctx.rotate(a0 - Math.PI * 0.5);
+        const ax = cx + Math.cos(aEnd) * 172;
+        const ay = cy + Math.sin(aEnd) * 172;
+        const tx = Math.sin(aEnd);
+        const ty = -Math.cos(aEnd);
+        const nx = -ty;
+        const ny = tx;
         ctx.beginPath();
-        ctx.moveTo(0, -16);
-        ctx.lineTo(-12, 7);
-        ctx.lineTo(12, 7);
+        ctx.moveTo(ax + tx * 22, ay + ty * 22);
+        ctx.lineTo(ax - tx * 6 + nx * 15, ay - ty * 6 + ny * 15);
+        ctx.lineTo(ax - tx * 6 - nx * 15, ay - ty * 6 - ny * 15);
         ctx.closePath();
         ctx.fill();
-        ctx.restore();
       }
 
-      // Inner white diagonal hatched channelization apron (槽化線, r = 84..134)
+      // Inner counter-clockwise angled channelization stripes (槽化線, r = 84..134)
       ctx.save();
       ctx.beginPath();
       ctx.arc(cx, cy, 134, 0, Math.PI * 2);
@@ -505,10 +505,11 @@ window.NSYSU.textures = (function () {
       ctx.fillRect(0, 0, 512, 512);
       ctx.strokeStyle = 'rgba(244, 242, 236, 0.88)';
       ctx.lineWidth = 7;
-      for (let d = -512; d < 1024; d += 22) {
+      for (let m = 0; m < 24; m++) {
+        const ang = (m / 24) * Math.PI * 2;
         ctx.beginPath();
-        ctx.moveTo(d, 0);
-        ctx.lineTo(d + 512, 512);
+        ctx.moveTo(cx + Math.cos(ang) * 85, cy + Math.sin(ang) * 85);
+        ctx.lineTo(cx + Math.cos(ang - 0.36) * 133, cy + Math.sin(ang - 0.36) * 133);
         ctx.stroke();
       }
       ctx.restore();
@@ -649,6 +650,166 @@ window.NSYSU.textures = (function () {
     return tex;
   }
 
+  function getKeepRightRoundaboutSignTexture() {
+    if (cache.rbSignTex) return cache.rbSignTex;
+    const c = makeCanvas(256, 256);
+    const ctx = c.getContext('2d');
+    ctx.clearRect(0, 0, 256, 256);
+    ctx.fillStyle = '#1557a8';
+    ctx.beginPath(); ctx.arc(128, 128, 122, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 10;
+    ctx.beginPath(); ctx.arc(128, 128, 110, 0, Math.PI * 2); ctx.stroke();
+    // 3 bold white counter-clockwise circulation arrows (遵行方向 ↺)
+    ctx.strokeStyle = '#ffffff';
+    ctx.fillStyle = '#ffffff';
+    ctx.lineWidth = 15;
+    for (let k = 0; k < 3; k++) {
+      const aStart = -Math.PI * 0.5 + k * (Math.PI * 2 / 3) + 1.2;
+      const aEnd = -Math.PI * 0.5 + k * (Math.PI * 2 / 3) + 0.15;
+      ctx.beginPath();
+      ctx.arc(128, 128, 62, aStart, aEnd, true);
+      ctx.stroke();
+      const ax = 128 + Math.cos(aEnd) * 62;
+      const ay = 128 + Math.sin(aEnd) * 62;
+      const tx = Math.sin(aEnd);
+      const ty = -Math.cos(aEnd);
+      const nx = -ty, ny = tx;
+      ctx.beginPath();
+      ctx.moveTo(ax + tx * 24, ay + ty * 24);
+      ctx.lineTo(ax - tx * 10 + nx * 18, ay - ty * 10 + ny * 18);
+      ctx.lineTo(ax - tx * 10 - nx * 18, ay - ty * 10 - ny * 18);
+      ctx.closePath();
+      ctx.fill();
+    }
+    const tex = configureTex(c, 1, 1, true);
+    tex.wrapS = THREE.ClampToEdgeWrapping;
+    tex.wrapT = THREE.ClampToEdgeWrapping;
+    cache.rbSignTex = tex;
+    return tex;
+  }
+
+  function getParkingLotTexture(cols = 6, rows = 2, isCar = false) {
+    const key = `pk_${cols}_${rows}_${isCar ? 1 : 0}`;
+    if (cache[key]) return cache[key];
+    const c = makeCanvas(512, 512);
+    const ctx = c.getContext('2d');
+    ctx.fillStyle = '#2f343b';
+    ctx.fillRect(0, 0, 512, 512);
+    for (let i = 0; i < 6500; i++) {
+      ctx.fillStyle = Math.random() > 0.48 ? 'rgba(225,230,236,0.05)' : 'rgba(10,12,15,0.12)';
+      ctx.fillRect(Math.random() * 512, Math.random() * 512, 2, 2);
+    }
+    // Outer white border line
+    ctx.strokeStyle = 'rgba(244, 242, 236, 0.88)';
+    ctx.lineWidth = 6;
+    ctx.strokeRect(8, 8, 496, 496);
+
+    const padX = 24;
+    const usableW = 512 - padX * 2;
+    const cellW = usableW / Math.max(1, cols);
+    const depth = rows >= 2 ? 158 : 310;
+    const topY = 20;
+    const botY = 512 - 20 - depth;
+
+    ctx.strokeStyle = 'rgba(246, 246, 240, 0.92)';
+    ctx.lineWidth = isCar ? 5 : 4;
+    // Draw row 0 stalls (along top)
+    for (let i = 0; i <= cols; i++) {
+      const sx = padX + i * cellW;
+      ctx.beginPath();
+      ctx.moveTo(sx, topY);
+      ctx.lineTo(sx, topY + depth);
+      ctx.stroke();
+    }
+    ctx.beginPath();
+    ctx.moveTo(padX, topY);
+    ctx.lineTo(512 - padX, topY);
+    ctx.stroke();
+    // Subtle wheel stop bar
+    ctx.fillStyle = 'rgba(236, 188, 56, 0.82)';
+    for (let i = 0; i < cols; i++) {
+      ctx.fillRect(padX + i * cellW + cellW * 0.22, topY + 18, cellW * 0.56, 6);
+    }
+
+    if (rows >= 2) {
+      // Bottom row stalls
+      for (let i = 0; i <= cols; i++) {
+        const sx = padX + i * cellW;
+        ctx.beginPath();
+        ctx.moveTo(sx, botY);
+        ctx.lineTo(sx, botY + depth);
+        ctx.stroke();
+      }
+      ctx.beginPath();
+      ctx.moveTo(padX, botY + depth);
+      ctx.lineTo(512 - padX, botY + depth);
+      ctx.stroke();
+      ctx.fillStyle = 'rgba(236, 188, 56, 0.82)';
+      for (let i = 0; i < cols; i++) {
+        ctx.fillRect(padX + i * cellW + cellW * 0.22, botY + depth - 24, cellW * 0.56, 6);
+      }
+      // Center aisle dashed guide line
+      ctx.save();
+      ctx.setLineDash([22, 18]);
+      ctx.strokeStyle = 'rgba(244, 242, 236, 0.45)';
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.moveTo(28, 256);
+      ctx.lineTo(484, 256);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    const tex = configureTex(c, 1, 1, true);
+    tex.wrapS = THREE.ClampToEdgeWrapping;
+    tex.wrapT = THREE.ClampToEdgeWrapping;
+    cache[key] = tex;
+    return tex;
+  }
+
+  function getParkingSignTexture(code, title, sub = '國立中山大學 · 機車停車場') {
+    const key = 'psign_' + code + '_' + title;
+    if (cache[key]) return cache[key];
+    const c = makeCanvas(512, 192);
+    const ctx = c.getContext('2d');
+    ctx.fillStyle = '#f8f9fb';
+    ctx.fillRect(0, 0, 512, 192);
+    ctx.fillStyle = '#1456a0';
+    ctx.fillRect(0, 0, 148, 192);
+    ctx.fillRect(148, 0, 364, 54);
+    ctx.strokeStyle = '#1456a0';
+    ctx.lineWidth = 10;
+    ctx.strokeRect(5, 5, 502, 182);
+    // Big white P badge
+    ctx.fillStyle = '#ffffff';
+    ctx.font = 'bold 116px "Segoe UI", Arial, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('P', 74, 96);
+    // Code pill
+    ctx.fillStyle = '#ffd166';
+    ctx.font = 'bold 30px monospace';
+    ctx.textAlign = 'left';
+    ctx.fillText(code, 168, 30);
+    ctx.fillStyle = '#e5eef8';
+    ctx.font = 'bold 20px "Microsoft JhengHei", "Noto Sans TC", sans-serif';
+    ctx.fillText(sub, 250, 30);
+    // Title
+    ctx.fillStyle = '#142235';
+    ctx.font = 'bold 36px "Microsoft JhengHei", "Noto Sans TC", sans-serif';
+    ctx.fillText(title, 168, 108);
+    // Small footer
+    ctx.fillStyle = '#4e5d73';
+    ctx.font = 'bold 20px "Microsoft JhengHei", "Noto Sans TC", sans-serif';
+    ctx.fillText('按 [F] / [E] 即可騎走任一車輛', 168, 156);
+    const tex = configureTex(c, 1, 1, true);
+    tex.wrapS = THREE.ClampToEdgeWrapping;
+    tex.wrapT = THREE.ClampToEdgeWrapping;
+    cache[key] = tex;
+    return tex;
+  }
+
   function setNightEmissiveIntensity(intensity) {
     Object.keys(cache).forEach(k => {
       if (k.startsWith('mat_')) {
@@ -666,6 +827,9 @@ window.NSYSU.textures = (function () {
     getWaterNormalCanvas,
     getTunnelSignTexture,
     getBuildingSignTexture,
+    getKeepRightRoundaboutSignTexture,
+    getParkingLotTexture,
+    getParkingSignTexture,
     setNightEmissiveIntensity
   };
 })();

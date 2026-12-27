@@ -124,6 +124,11 @@ window.NSYSU.ui = (function () {
       toast(m ? '已靜音' : '已開啟環境音效');
     });
     document.getElementById('btn-photo')?.addEventListener('click', () => window.NSYSU.gameplay.takePhoto());
+    document.getElementById('btn-enter-veh')?.addEventListener('click', () => {
+      if (window.NSYSU.player && window.NSYSU.player.handleVehicleToggleF) {
+        window.NSYSU.player.handleVehicleToggleF();
+      }
+    });
     document.getElementById('btn-shoo')?.addEventListener('click', () => {
       const p = window.NSYSU.player.getState();
       window.NSYSU.entities.shooMonkeys(p.x, p.z);
@@ -147,13 +152,23 @@ window.NSYSU.ui = (function () {
         // If clicking near a landmark dot, snap cleanly to that landmark
         let snapped = null;
         for (const lm of window.NSYSU.config.landmarkDefs) {
-          if (Math.hypot(lm.x - wxz.x, lm.z - wxz.z) < 42) { snapped = lm; break; }
+          if (Math.hypot(lm.x - wxz.x, lm.z - wxz.z) < 38) { snapped = lm; break; }
         }
         if (snapped) fastTravel(snapped);
         else {
-          window.NSYSU.player.teleport(wxz.x, wxz.z);
-          toggleMap();
-          toast('✨ 已傳送至指定座標！');
+          let pLot = null;
+          if (window.NSYSU.vehicles && window.NSYSU.vehicles.getParkingLots) {
+            for (const lt of window.NSYSU.vehicles.getParkingLots()) {
+              if (Math.hypot(lt.x - wxz.x, lt.z - wxz.z) < 30) { pLot = lt; break; }
+            }
+          }
+          if (pLot) {
+            fastTravelToParkingLot(pLot);
+          } else {
+            window.NSYSU.player.teleport(wxz.x, wxz.z);
+            toggleMap();
+            toast('✨ 已傳送至指定座標！');
+          }
         }
       });
     }
@@ -281,7 +296,7 @@ window.NSYSU.ui = (function () {
       }
     }
 
-    // Draw 3 real NSYSU Roundabouts on minimap & full-screen map!
+    // Draw the 1 real NSYSU counter-clockwise marked roundabout on minimap & full-screen map!
     if (window.NSYSU.roads && window.NSYSU.roads.getRoundabouts) {
       for (const rb of window.NSYSU.roads.getRoundabouts()) {
         const rp = worldToCanvas(rb.x, rb.z, w, h);
@@ -297,6 +312,26 @@ window.NSYSU.ui = (function () {
         ctx.arc(rp.cx, rp.cy, rPx * 0.42, 0, Math.PI * 2);
         ctx.fillStyle = '#3a8744';
         ctx.fill();
+      }
+    }
+
+    // Draw all 21 official NSYSU motorcycle parking lots as blue P badges!
+    if (window.NSYSU.vehicles && window.NSYSU.vehicles.getParkingLots) {
+      for (const lt of window.NSYSU.vehicles.getParkingLots()) {
+        const lp = worldToCanvas(lt.x, lt.z, w, h);
+        const s = showLabels ? 6.8 : 3.2;
+        ctx.fillStyle = '#1456a0';
+        ctx.fillRect(lp.cx - s, lp.cy - s, s * 2, s * 2);
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = showLabels ? 1.2 : 0.7;
+        ctx.strokeRect(lp.cx - s, lp.cy - s, s * 2, s * 2);
+        if (showLabels) {
+          ctx.fillStyle = '#ffffff';
+          ctx.font = 'bold 9px Arial, sans-serif';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText('P', lp.cx, lp.cy + 0.5);
+        }
       }
     }
 
@@ -401,6 +436,38 @@ window.NSYSU.ui = (function () {
       el.addEventListener('click', () => fastTravel(lm));
       sb.appendChild(el);
     }
+
+    // Add all 21 official NSYSU motorcycle parking lots section!
+    if (window.NSYSU.vehicles && window.NSYSU.vehicles.getParkingLots) {
+      const lots = window.NSYSU.vehicles.getParkingLots();
+      if (lots.length > 0) {
+        const hdr = document.createElement('div');
+        hdr.style.cssText = 'font-size:11px;font-weight:700;color:#7cb7de;padding:10px 4px 4px;border-top:1px solid rgba(255,255,255,0.12);margin-top:6px;';
+        hdr.textContent = `🅿️ 校園機車停車場（${lots.length}處真實車格）`;
+        sb.appendChild(hdr);
+        for (const lt of lots) {
+          const el = document.createElement('div');
+          el.className = 'lm-item';
+          el.innerHTML = `
+            <div class="lm-top"><span>🅿️ ${lt.id} ${lt.name}</span><span>➤</span></div>
+            <div class="lm-sub">${lt.hasCanopy ? '有遮雨棚 · ' : ''}多款機車可按 [F] 騎走</div>
+          `;
+          el.addEventListener('click', () => fastTravelToParkingLot(lt));
+          sb.appendChild(el);
+        }
+      }
+    }
+  }
+
+  function fastTravelToParkingLot(lt) {
+    const offD = lt.depth * 0.5 + 3.8;
+    const tx = lt.x + Math.sin(lt.yaw) * offD;
+    const tz = lt.z + Math.cos(lt.yaw) * offD;
+    const ty = window.NSYSU.terrain.getSurfaceHeight(tx, tz);
+    window.NSYSU.player.teleport(tx, tz, ty, lt.yaw);
+    const modal = document.getElementById('map-modal');
+    if (modal) modal.classList.remove('open');
+    toast(`🅿️ 已傳送至「${lt.id} ${lt.name}」`);
   }
 
   function fastTravel(lm) {
@@ -431,11 +498,11 @@ window.NSYSU.ui = (function () {
       const rb = window.NSYSU.roads && window.NSYSU.roads.getRoundabouts()[0];
       if (rb) {
         tx = rb.x - 1.5;
-        tz = rb.z + 11.2;
-        optY = (window.NSYSU.terrain.getMeshHeight ? window.NSYSU.terrain.getMeshHeight(tx, tz) : rb.y) + 0.08;
-        yaw = -0.15;
+        tz = rb.z + rb.outerR + 8.5;
+        optY = window.NSYSU.terrain.getSurfaceHeight(tx, tz);
+        yaw = -0.08;
       } else {
-        tx = -107.8; tz = -170.7; yaw = -0.15;
+        tx = -107.8; tz = -157.5; yaw = -0.08;
       }
     }
     window.NSYSU.player.teleport(tx, tz, optY, yaw);
@@ -586,20 +653,31 @@ window.NSYSU.ui = (function () {
 
     const spdEl = document.getElementById('speed-val');
     if (spdEl) spdEl.textContent = Math.round(playerState.speed * 3.6);
+    const unitEl = document.getElementById('speed-unit');
+    if (unitEl) {
+      unitEl.textContent = playerState.vehName
+        ? `${playerState.vehName.replace(/\s*\(.*\)/, '')} · ${playerState.vehPlate}`
+        : 'km/h';
+    }
 
-    // Context interact prompt
+    // Context interact prompt (GTA vehicle highlight + bus + snack booth!)
     const pr = document.getElementById('interact-prompt');
     if (pr) {
       let msg = '';
       if (playerState.ridingBus) msg = '按 [E] 從環校公車下車';
       else if (window.NSYSU.entities && window.NSYSU.entities.isNearBus(playerState.x, playerState.z)) {
         msg = '按 [E] 搭乘中山環校公車';
+      } else if (playerState.mode === 'walk' && window.NSYSU.vehicles && window.NSYSU.vehicles.getCurrentHighlight && window.NSYSU.vehicles.getCurrentHighlight()) {
+        msg = window.NSYSU.vehicles.getCurrentHighlight().promptLabel;
       } else {
         for (const v of window.NSYSU.config.snackVendors) {
           if (Math.hypot(playerState.x - v.x, playerState.z - v.z) < 10) {
             msg = `按 [E] 在「${v.name}」購買 ${v.snack}`;
             break;
           }
+        }
+        if (!msg && (playerState.mode === 'scooter' || playerState.mode === 'car' || playerState.mode === 'bike')) {
+          msg = `按 [F] / [E] 下車停放（${playerState.vehName} · [G] 換色）`;
         }
       }
       pr.textContent = msg;

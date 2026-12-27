@@ -7,7 +7,7 @@ window.NSYSU.mp = (function () {
     'wss://broker.hivemq.com:8884/mqtt'
   ];
   const MODE_ICONS = {
-    walk: '🚶', scooter: '🛵', bike: '🚲', kayak: '🛶', glider: '🪂', drone: '🎥', bus: '🚌'
+    walk: '🚶', scooter: '🛵', car: '🚗', bike: '🚲', kayak: '🛶', glider: '🪂', drone: '🎥', bus: '🚌'
   };
 
   let sceneRef = null;
@@ -92,12 +92,12 @@ window.NSYSU.mp = (function () {
     const charParts = window.NSYSU.character.createCharacter({ shirtColor: colHex || '#3b82f6' });
     g.add(charParts.group);
 
-    // Every scooter in the entire world is a SYM MMBCU (曼巴 158)!
-    const mmbcu = window.NSYSU.mmbcu.createMMBCU({
-      colorway: Math.random() > 0.45 ? 'mambaGreen' : (Math.random() > 0.5 ? 'pearlWhite' : 'obsidianBlack'),
-      lod: 'low',
-      plate: 'MB-888'
-    });
+    // Build diverse campus scooters for .io peers (MMBCU, JET SL+, 六代勁戰, Gogoro 2!)
+    const peerModels = ['mmbcu', 'jetsl', 'cygnus', 'gogoro'];
+    const pMod = peerModels[Math.floor(Math.random() * peerModels.length)];
+    const mmbcu = window.NSYSU.vehicles
+      ? window.NSYSU.vehicles.createHeroVehicle(pMod, undefined, 'IO-' + Math.floor(100 + Math.random() * 899), false)
+      : window.NSYSU.mmbcu.createMMBCU({ colorway: 'mambaGreen', lod: 'low', plate: 'MB-888' });
     const sc = mmbcu.group;
     sc.visible = false;
     g.add(sc);
@@ -406,6 +406,7 @@ window.NSYSU.mp = (function () {
           z: Math.round(pState.z * 10) / 10,
           yaw: Math.round(pState.yaw * 100) / 100,
           mode: pState.mode,
+          vehModel: pState.vehModel || '',
           score: localScore
         });
         if (payload !== lastPubStr || pubAccum === 0) {

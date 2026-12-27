@@ -39,6 +39,57 @@ window.NSYSU.terrain = (function () {
     return { d: Math.hypot(x - px, z - pz), t, px, pz };
   }
 
+  // Correct Copernicus 90m DSM roof/cliff bleed onto NSYSU's flat coastalplain (蓮海路 / 活動中心圓環 / 海科院)
+  // Capping strictly downward so real hillsides (武嶺 x>=-188, 翠亨, 文學院) & ocean/beach remain authentic!
+  const COASTAL_CAPS = [
+    // Spine A: South 蓮海路 -> 菩提廣場/蔣公行館口 -> 活動中心標線圓環 -> 學生活動中心前
+    [-70, 245, 4.8, -98, 95, 5.2, 44, 92],
+    [-98, 95, 5.2, -114, -25, 5.6, 44, 92],
+    [-114, -25, 5.6, -114, -115, 6.3, 44, 92],
+    [-114, -115, 6.3, -106.3, -181.9, 7.0, 42, 86],
+    [-106.3, -181.9, 7.0, -62, -198, 7.6, 34, 72],
+    // Basin B: Central Plaza / 行政大樓 / 社管院 / 圖資大樓 / 蔣公行館
+    [-55, -90, 6.2, 35, -85, 6.6, 48, 98],
+    [0, -25, 5.8, 35, 75, 5.6, 55, 105],
+    // Spine C: NW 蓮海路 west of 武嶺 (gentle coastal width so no cliff wall right behind roundabout!)
+    [-106.3, -181.9, 7.0, -172, -214, 6.8, 34, 64],
+    [-172, -214, 6.8, -215, -278, 6.6, 30, 58],
+    [-215, -278, 6.6, -238, -398, 7.0, 26, 54],
+    [-238, -398, 7.0, -252, -505, 8.2, 22, 48],
+    [-252, -505, 8.2, -285, -565, 11.5, 22, 48],
+    // Spine D: 海工館 -> 海資館 -> 海科院 -> 造波池 coastal terrace
+    [-292, -299, 6.0, -315, -445, 6.4, 44, 84],
+    [-315, -445, 6.4, -365, -510, 6.8, 44, 84],
+    [-365, -510, 6.8, -450, -645, 6.5, 44, 84]
+  ];
+
+  function correctCoastalDsmArtifact(x, z, rawH) {
+    if (rawH <= 1.2) return rawH;
+    let bestW = 0;
+    let wSum = 0;
+    let hSum = 0;
+    for (let i = 0; i < COASTAL_CAPS.length; i++) {
+      const c = COASTAL_CAPS[i];
+      const dx = c[3] - c[0], dz = c[4] - c[1];
+      const l2 = dx * dx + dz * dz;
+      const t = l2 > 1e-5 ? Math.max(0, Math.min(1, ((x - c[0]) * dx + (z - c[1]) * dz) / l2)) : 0;
+      const d = Math.hypot(x - (c[0] + dx * t), z - (c[1] + dz * t));
+      const blendR = c[7];
+      if (d >= blendR) continue;
+      const flatR = c[6];
+      const u = Math.max(0, Math.min(1, (d - flatR) / (blendR - flatR)));
+      const w = 1 - u * u * (3 - 2 * u);
+      const ht = c[2] + (c[5] - c[2]) * t;
+      wSum += w;
+      hSum += ht * w;
+      if (w > bestW) bestW = w;
+    }
+    if (bestW <= 0 || wSum <= 1e-6) return rawH;
+    const capH = hSum / wSum;
+    if (rawH <= capH) return rawH;
+    return rawH * (1 - bestW) + capH * bestW;
+  }
+
   function getRawDemHeight(x, z) {
     if (!dem) return 0;
     const u = (x - dem.xMin) / (dem.xMax - dem.xMin);
@@ -52,7 +103,7 @@ window.NSYSU.terrain = (function () {
       if (u < 0) return Math.min(-3, edgeH - distOut * 25);
       return Math.max(-2, edgeH - distOut * 12);
     }
-    return sampleDemUV(u, v);
+    return correctCoastalDsmArtifact(x, z, sampleDemUV(u, v));
   }
 
   function sampleDemUV(u, v) {
@@ -168,6 +219,9 @@ window.NSYSU.terrain = (function () {
       }
       if (!skipGrade) {
         h = window.NSYSU.roads.getGradedHeight(x, z, h);
+        if (window.NSYSU.vehicles && window.NSYSU.vehicles.getLotGradedHeight) {
+          h = window.NSYSU.vehicles.getLotGradedHeight(x, z, h);
+        }
       }
     }
     return h;

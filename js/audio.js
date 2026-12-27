@@ -109,10 +109,21 @@ window.NSYSU.audio = (function () {
       : (state.y > 45 ? 0.025 : 0);
     windGain.gain.setTargetAtTime(windTarget, t, 0.18);
 
-    // Scooter engine sound
-    if (state.mode === 'scooter') {
-      motorOsc.frequency.setTargetAtTime(58 + speed * 3.8, t, 0.08);
-      motorGain.gain.setTargetAtTime(0.02 + Math.min(0.055, speed * 0.0022), t, 0.1);
+    // Vehicle engine / Gogoro EV whine / car purr sound
+    if (state.mode === 'scooter' || state.mode === 'car') {
+      if (state.vehModel === 'gogoro') {
+        motorOsc.type = 'triangle';
+        motorOsc.frequency.setTargetAtTime(180 + speed * 14.0, t, 0.07);
+        motorGain.gain.setTargetAtTime(0.012 + Math.min(0.032, speed * 0.0014), t, 0.1);
+      } else if (state.mode === 'car') {
+        motorOsc.type = 'sawtooth';
+        motorOsc.frequency.setTargetAtTime(44 + speed * 2.6, t, 0.09);
+        motorGain.gain.setTargetAtTime(0.022 + Math.min(0.055, speed * 0.0020), t, 0.1);
+      } else {
+        motorOsc.type = 'sawtooth';
+        motorOsc.frequency.setTargetAtTime(60 + speed * 4.2, t, 0.08);
+        motorGain.gain.setTargetAtTime(0.02 + Math.min(0.055, speed * 0.0022), t, 0.1);
+      }
     } else {
       motorGain.gain.setTargetAtTime(0, t, 0.15);
     }
@@ -152,6 +163,16 @@ window.NSYSU.audio = (function () {
     playTone(1320, 0.35, 0.09, 'sine');
     setTimeout(() => playTone(1320, 0.42, 0.07, 'sine'), 120);
   }
+  function playHorn(kind = 'scooter') {
+    if (kind === 'bike') { playBell(); return; }
+    if (kind === 'car') {
+      playTone(392, 0.28, 0.07, 'sawtooth');
+      playTone(494, 0.28, 0.06, 'sawtooth');
+    } else {
+      playTone(740, 0.10, 0.06, 'square');
+      setTimeout(() => playTone(740, 0.12, 0.06, 'square'), 140);
+    }
+  }
   function playDiscovery() {
     playTone(523, 0.25, 0.09, 'triangle');
     setTimeout(() => playTone(659, 0.25, 0.09, 'triangle'), 120);
@@ -178,6 +199,7 @@ window.NSYSU.audio = (function () {
     init,
     update,
     playBell,
+    playHorn,
     playDiscovery,
     playMonkey,
     playShutter,
