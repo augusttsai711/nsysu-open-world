@@ -109,9 +109,13 @@ window.NSYSU.audio = (function () {
       : (state.y > 45 ? 0.025 : 0);
     windGain.gain.setTargetAtTime(windTarget, t, 0.18);
 
-    // Vehicle engine / Gogoro EV whine / car purr sound
+    // Vehicle engine / Audi A6 2.0 TFSI / Gogoro EV whine / car purr sound
     if (state.mode === 'scooter' || state.mode === 'car') {
-      if (state.vehModel === 'gogoro') {
+      if (state.vehModel === 'audi_a6') {
+        motorOsc.type = 'sawtooth';
+        motorOsc.frequency.setTargetAtTime(52 + speed * 3.4, t, 0.08);
+        motorGain.gain.setTargetAtTime(0.018 + Math.min(0.052, speed * 0.0018), t, 0.1);
+      } else if (state.vehModel === 'gogoro') {
         motorOsc.type = 'triangle';
         motorOsc.frequency.setTargetAtTime(180 + speed * 14.0, t, 0.07);
         motorGain.gain.setTargetAtTime(0.012 + Math.min(0.032, speed * 0.0014), t, 0.1);
@@ -165,7 +169,10 @@ window.NSYSU.audio = (function () {
   }
   function playHorn(kind = 'scooter') {
     if (kind === 'bike') { playBell(); return; }
-    if (kind === 'car') {
+    if (kind === 'audi_a6') {
+      playTone(415, 0.32, 0.08, 'sawtooth');
+      playTone(523, 0.32, 0.07, 'sawtooth');
+    } else if (kind === 'car') {
       playTone(392, 0.28, 0.07, 'sawtooth');
       playTone(494, 0.28, 0.06, 'sawtooth');
     } else {

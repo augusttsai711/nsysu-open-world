@@ -1,13 +1,25 @@
-/* NSYSU.io - All 21 Official Motorcycle Parking Lots, 10 Campus Vehicles & GTA Free-Roam Traffic/Hijack Engine */
+/* NSYSU.io - Showroom-Realistic 1:1 Sculpted Vehicles, Audi A6 Sedan 40 TFSI 2.0L & True-Scale Campus Parking Complexes */
 window.NSYSU = window.NSYSU || {};
 
 window.NSYSU.vehicles = (function () {
-  // 10 distinct Taiwanese campus vehicle definitions
+  // 11 authentic Taiwanese campus & enthusiast vehicles
   const MODELS = {
+    audi_a6: {
+      id: 'audi_a6', name: 'Audi A6 Sedan 40 TFSI 2.0L', short: 'Audi A6 40TFSI', kind: 'car',
+      maxSpd: 30.0, sprintSpd: 40.5, accel: 9.8, turnRate: 2.25, colRadius: 1.48,
+      platePrefix: 'AUD', isLuxury: true, wheelRad: 0.355, wheelBase: 1.46,
+      colors: [
+        { name: '天雲灰 Daytona Gray', hex: 0x4b525c },
+        { name: '冰川白 Glacier White', hex: 0xf2f5f9 },
+        { name: '傳奇黑 Mythos Black', hex: 0x16191f },
+        { name: '星際藍 Firmament Blue', hex: 0x183052 },
+        { name: '進取紅 Tango Red', hex: 0xa81822 }
+      ]
+    },
     mmbcu: {
       id: 'mmbcu', name: 'SYM MMBCU 曼巴 158', short: '曼巴158', kind: 'scooter',
       maxSpd: 21.5, sprintSpd: 28.5, accel: 8.2, turnRate: 2.8, colRadius: 0.9,
-      platePrefix: 'NSU',
+      platePrefix: 'NSU', wheelRad: 0.24,
       colors: [
         { name: '曠野綠', hex: 0x2c5c46 },
         { name: '幻光白', hex: 0xdce3e8 },
@@ -18,10 +30,10 @@ window.NSYSU.vehicles = (function () {
     jetsl: {
       id: 'jetsl', name: 'SYM JET SL+ 158', short: 'JET SL+', kind: 'scooter',
       maxSpd: 22.8, sprintSpd: 30.2, accel: 9.2, turnRate: 3.1, colRadius: 0.88,
-      platePrefix: 'MJP',
+      platePrefix: 'MJP', wheelRad: 0.23,
       colors: [
-        { name: '賽道藍', hex: 0x1e5cb8 },
-        { name: '消光黑', hex: 0x23262b },
+        { name: '賽道藍', hex: 0x1d5cb8 },
+        { name: '消光黑', hex: 0x22252b },
         { name: '極致白', hex: 0xeef2f5 },
         { name: '消光灰', hex: 0x626b75 }
       ]
@@ -29,7 +41,7 @@ window.NSYSU.vehicles = (function () {
     cygnus: {
       id: 'cygnus', name: 'YAMAHA 六代勁戰 125', short: '六代勁戰', kind: 'scooter',
       maxSpd: 20.5, sprintSpd: 26.8, accel: 8.0, turnRate: 2.95, colRadius: 0.88,
-      platePrefix: 'NUC',
+      platePrefix: 'NUC', wheelRad: 0.23,
       colors: [
         { name: '競賽藍', hex: 0x164a9b },
         { name: '疾風白', hex: 0xf0f2f4 },
@@ -40,9 +52,9 @@ window.NSYSU.vehicles = (function () {
     drg: {
       id: 'drg', name: 'SYM DRGBT 158 龍', short: 'DRGBT', kind: 'scooter',
       maxSpd: 23.2, sprintSpd: 31.0, accel: 9.5, turnRate: 3.0, colRadius: 0.9,
-      platePrefix: 'DRG',
+      platePrefix: 'DRG', wheelRad: 0.24,
       colors: [
-        { name: '疾光藍', hex: 0x1f7fa6 },
+        { name: '疾光藍', hex: 0x1e7ea8 },
         { name: '消光綠', hex: 0x2c4f44 },
         { name: '闇黑', hex: 0x1d2026 },
         { name: '幻白', hex: 0xe6ebee }
@@ -52,7 +64,7 @@ window.NSYSU.vehicles = (function () {
       id: 'gogoro', name: 'Gogoro 2 Delight', short: 'Gogoro 2', kind: 'scooter',
       isElectric: true,
       maxSpd: 19.2, sprintSpd: 24.8, accel: 8.8, turnRate: 3.05, colRadius: 0.85,
-      platePrefix: 'EPR',
+      platePrefix: 'EPR', wheelRad: 0.22,
       colors: [
         { name: '薄荷綠', hex: 0x76c2ab },
         { name: '玫瑰粉', hex: 0xe69aa8 },
@@ -64,7 +76,7 @@ window.NSYSU.vehicles = (function () {
     many: {
       id: 'many', name: 'KYMCO Many 110', short: 'Many 110', kind: 'scooter',
       maxSpd: 17.5, sprintSpd: 22.5, accel: 7.4, turnRate: 3.25, colRadius: 0.82,
-      platePrefix: 'MNY',
+      platePrefix: 'MNY', wheelRad: 0.21,
       colors: [
         { name: '奶茶色', hex: 0xcfb497 },
         { name: '薄荷藍', hex: 0x8ec5d1 },
@@ -75,7 +87,7 @@ window.NSYSU.vehicles = (function () {
     duke: {
       id: 'duke', name: 'SYM 全新迪爵 125', short: '全新迪爵', kind: 'scooter',
       maxSpd: 18.6, sprintSpd: 23.8, accel: 7.6, turnRate: 2.9, colRadius: 0.86,
-      platePrefix: 'NSK',
+      platePrefix: 'NSK', wheelRad: 0.21,
       colors: [
         { name: '鐵灰', hex: 0x565c66 },
         { name: '深藍', hex: 0x263f66 },
@@ -83,9 +95,9 @@ window.NSYSU.vehicles = (function () {
       ]
     },
     sedan: {
-      id: 'sedan', name: '校園轎車 (Altis風)', short: '轎車', kind: 'car',
-      maxSpd: 25.0, sprintSpd: 34.0, accel: 6.4, turnRate: 1.9, colRadius: 1.38,
-      platePrefix: 'BKA',
+      id: 'sedan', name: 'Toyota Corolla Altis', short: 'Altis', kind: 'car',
+      maxSpd: 25.0, sprintSpd: 34.0, accel: 6.8, turnRate: 1.98, colRadius: 1.38,
+      platePrefix: 'BKA', wheelRad: 0.33, wheelBase: 1.35,
       colors: [
         { name: '珍珠白', hex: 0xf0f2f4 },
         { name: '銀灰', hex: 0x9aa2ab },
@@ -94,9 +106,9 @@ window.NSYSU.vehicles = (function () {
       ]
     },
     pickup: {
-      id: 'pickup', name: '藍色發財小貨車', short: '發財車', kind: 'car',
+      id: 'pickup', name: '中華菱利藍色發財車', short: '發財車', kind: 'car',
       maxSpd: 21.0, sprintSpd: 28.0, accel: 5.5, turnRate: 1.75, colRadius: 1.42,
-      platePrefix: 'KEP',
+      platePrefix: 'KEP', wheelRad: 0.33, wheelBase: 1.24,
       colors: [
         { name: '經典發財藍', hex: 0x1b5eb8 },
         { name: '純白', hex: 0xeef1f5 }
@@ -105,7 +117,7 @@ window.NSYSU.vehicles = (function () {
     youbike: {
       id: 'youbike', name: 'YouBike 2.0 微笑單車', short: 'YouBike', kind: 'bike',
       maxSpd: 12.8, sprintSpd: 17.5, accel: 8.4, turnRate: 3.3, colRadius: 0.65,
-      platePrefix: 'UBK',
+      platePrefix: 'UBK', wheelRad: 0.31,
       colors: [
         { name: '微笑黃', hex: 0xf5be2a },
         { name: '活力橘', hex: 0xf08524 }
@@ -113,52 +125,52 @@ window.NSYSU.vehicles = (function () {
     }
   };
 
-  const SCOOTER_POOL = ['mmbcu', 'jetsl', 'cygnus', 'drg', 'gogoro', 'many', 'duke'];
   const HIJACK_TOASTS = {
+    audi_a6: ['「哇靠！這是我的 Audi A6 40 TFSI 2.0L！慢點開別刮到 19 吋框！」', '「同學這台剛打完蠟，S-tronic 雙離合順順開喔！」'],
     mmbcu: ['「欸！我的曼巴 158！早八快遲到了啦！」', '「同學這台剛改避震，借你騎記得停回海堤格！」'],
     jetsl: ['「靠北我的 JET SL+！車廂裡還有海科院實驗報告欸！」', '「喂～別摔我的雙魚眼大燈！」'],
     cygnus: ['「六代勁戰借你衝文學院，油箱幫我加滿喔！」', '「欸同學！那是我的戰車啦！」'],
     drg: ['「我的龍車 DRGBT！上柴山小心猴子坐墊上尿尿！」', '「喂！懸浮車尾很貴不要撞到消波塊！」'],
-    gogoro: ['「欸等等！我這顆電池剩 20% 快去活動中心換電！」', '「我的 Gogoro！記得小心不要按太快衝進海裡！」'],
+    gogoro: ['「欸等等！我這顆電池剩 20% 快去活動中心換電！」', '「我的 Gogoro！記得小心不要衝進海裡！」'],
     many: ['「啊啊啊我的奶茶 Many！早八飲料還在掛鉤上！」', '「同學～別撞花我的鍍鉻後照鏡啦！」'],
     duke: ['「前籃子裡有我剛買的飯糰與大冰奶，幫我留著！」', '「全新迪爵省油王，借你環校啦！」'],
-    sedan: ['「教授：喂！那是我的代步車，期中考見喔！」', '「欸同學！不能開進菩提樹廣場啦！」'],
+    sedan: ['「教授：喂！那是我的 Altis，期中考見喔！」', '「欸同學！不能開進菩提樹廣場啦！」'],
     pickup: ['「喂！那是系辦工友伯伯的藍色發財車欸！」', '「總務處：發財車載器材用，借你兜風記得停回來！」'],
     youbike: ['「欸我剛感應解鎖 YouBike 欸！」', '「微笑單車超好騎，記得到站還車喔！」']
   };
 
-  // All 21 Official NSYSU Motorcycle Parking Lots (校安防護組編號 1~21) + 6 Roadside Bays + 6 YouBike 2.0 Docks
+  // True-scale pre-verified 21 Official NSYSU Motorcycle Parking Complexes (1.06m stall width, 2-row & 4-row compounds!)
   const PARKING_LOT_DEFS = [
-    { id: 'P01', name: '翠嶺道兩側機車停放區', x: -92, z: -274, cols: 8, rows: 1, hasCanopy: false, yawHint: -0.4 },
-    { id: 'P02', name: '武嶺宿舍米羅廣場停車場', x: -244, z: -352, cols: 8, rows: 2, hasCanopy: true, yawHint: 1.57 },
-    { id: 'P03', name: '翠嶺道西側入口機車區', x: -196, z: -244, cols: 7, rows: 1, hasCanopy: false, yawHint: 0 },
-    { id: 'P04', name: '翠亨宿舍後方機車停車場', x: 256, z: -300, cols: 8, rows: 2, hasCanopy: false, yawHint: 0 },
-    { id: 'P05', name: 'L棟機車停車場', x: 295, z: -146, cols: 8, rows: 2, hasCanopy: true, yawHint: -0.55 },
-    { id: 'P06', name: '生態步道區來賓機車停車場', x: 116, z: -134, cols: 6, rows: 1, hasCanopy: false, yawHint: 1.52 },
-    { id: 'P07', name: '活動中心前路橋下停車場', x: -82, z: -156, cols: 8, rows: 1, hasCanopy: true, yawHint: 1.6 },
-    { id: 'P08', name: '蔣公行館後方路橋下停車場', x: -58, z: -116, cols: 7, rows: 1, hasCanopy: true, yawHint: 1.56 },
-    { id: 'P09', name: '海工館機車停車場', x: -228, z: -295, cols: 7, rows: 2, hasCanopy: false, yawHint: 1.55 },
-    { id: 'P10', name: '海科院機車停車場', x: -305, z: -512, cols: 8, rows: 2, hasCanopy: true, yawHint: 0 },
-    { id: 'P11', name: '海科院來賓機車停車場', x: -262, z: -475, cols: 6, rows: 1, hasCanopy: false, yawHint: 1.45 },
-    { id: 'P12', name: '海科院造波池旁機車停車場', x: -398, z: -614, cols: 7, rows: 1, hasCanopy: false, yawHint: 1.1 },
-    { id: 'P13', name: '文學院機車停車場（大）', x: -454, z: -824, cols: 8, rows: 2, hasCanopy: false, yawHint: 0.45 },
-    { id: 'P14', name: '文學院機車停車場（小）', x: -518, z: -832, cols: 6, rows: 1, hasCanopy: false, yawHint: 1.1 },
-    { id: 'P15', name: '文藝大樓東側彎道機車區', x: -305, z: -812, cols: 6, rows: 1, hasCanopy: false, yawHint: 1.14 },
-    { id: 'P16', name: '國研大樓來賓機車停車場', x: 22, z: 268, cols: 8, rows: 2, hasCanopy: false, yawHint: 1.57 },
-    { id: 'P17', name: '海堤來賓機車停車場', x: -152, z: 476, cols: 10, rows: 2, hasCanopy: false, yawHint: 1.57 },
-    { id: 'P18', name: '室外籃球場旁機車停放區', x: -62, z: 264, cols: 7, rows: 1, hasCanopy: false, yawHint: 0 },
-    { id: 'P19', name: '單槓場旁機車停放區', x: -22, z: 324, cols: 6, rows: 1, hasCanopy: false, yawHint: 1.57 },
-    { id: 'P20', name: '網球場旁機車停放區', x: -126, z: 312, cols: 7, rows: 1, hasCanopy: false, yawHint: 1.57 },
-    { id: 'P21', name: '司令台後方泳池前機車區', x: -108, z: 438, cols: 8, rows: 1, hasCanopy: false, yawHint: 0 }
+    { id: 'P01', name: '翠嶺道兩側機車停放區', x: -88, z: -278, cols: 26, rows: 2, hasCanopy: false, yawHint: -0.35 },
+    { id: 'P02', name: '武嶺宿舍米羅廣場停車場', x: -252, z: -352, cols: 30, rows: 4, hasCanopy: true, yawHint: 1.57 },
+    { id: 'P03', name: '翠嶺道西側入口機車區', x: -192, z: -238, cols: 22, rows: 2, hasCanopy: false, yawHint: 0.05 },
+    { id: 'P04', name: '翠亨宿舍後方機車停車場', x: 252, z: -306, cols: 28, rows: 4, hasCanopy: false, yawHint: 0.0 },
+    { id: 'P05', name: 'L棟機車停車場', x: 288, z: -142, cols: 32, rows: 4, hasCanopy: true, yawHint: -0.55 },
+    { id: 'P06', name: '生態步道區來賓機車停車場', x: 114, z: -134, cols: 18, rows: 2, hasCanopy: false, yawHint: 1.52 },
+    { id: 'P07', name: '活動中心前路橋下停車場', x: -82, z: -152, cols: 24, rows: 2, hasCanopy: true, yawHint: 1.60 },
+    { id: 'P08', name: '蔣公行館後方路橋下停車場', x: -54, z: -114, cols: 22, rows: 2, hasCanopy: true, yawHint: 1.56 },
+    { id: 'P09', name: '海工館機車停車場', x: -236, z: -295, cols: 26, rows: 4, hasCanopy: false, yawHint: 1.55 },
+    { id: 'P10', name: '海科院機車停車場', x: -296, z: -514, cols: 30, rows: 4, hasCanopy: true, yawHint: 0.0 },
+    { id: 'P11', name: '海科院來賓機車停車場', x: -260, z: -472, cols: 22, rows: 2, hasCanopy: false, yawHint: 1.45 },
+    { id: 'P12', name: '海科院造波池旁機車停車場', x: -396, z: -612, cols: 24, rows: 2, hasCanopy: false, yawHint: 1.10 },
+    { id: 'P13', name: '文學院機車停車場（大）', x: -454, z: -820, cols: 30, rows: 4, hasCanopy: false, yawHint: 0.45 },
+    { id: 'P14', name: '文學院機車停車場（小）', x: -518, z: -834, cols: 18, rows: 2, hasCanopy: false, yawHint: 1.10 },
+    { id: 'P15', name: '文藝大樓東側彎道機車區', x: -302, z: -810, cols: 18, rows: 2, hasCanopy: false, yawHint: 1.14 },
+    { id: 'P16', name: '國研大樓來賓機車停車場', x: 20, z: 264, cols: 30, rows: 4, hasCanopy: false, yawHint: 0.0 },
+    { id: 'P17', name: '海堤來賓機車停車場', x: -105, z: 492, cols: 48, rows: 4, hasCanopy: false, yawHint: -0.26 },
+    { id: 'P18', name: '室外籃球場旁機車停放區', x: -84, z: 256, cols: 24, rows: 2, hasCanopy: false, yawHint: 0.0 },
+    { id: 'P19', name: '單槓場旁機車停放區', x: -24, z: 324, cols: 20, rows: 2, hasCanopy: false, yawHint: 1.57 },
+    { id: 'P20', name: '網球場旁機車停放區', x: -103, z: 346, cols: 20, rows: 2, hasCanopy: false, yawHint: 1.57 },
+    { id: 'P21', name: '司令台後方泳池前機車區', x: -62, z: 472, cols: 28, rows: 2, hasCanopy: false, yawHint: 0.0 }
   ];
 
-  const ROADSIDE_BAY_DEFS = [
-    { id: 'R1', name: '菩提樹廣場路邊車格', x: -12, z: -12, cols: 6, rows: 1, yawHint: 1.48, mixCars: false, noSign: true },
-    { id: 'R2', name: '行政大樓前汽車與機車格', x: 8, z: 96, cols: 5, rows: 1, yawHint: 1.57, mixCars: true, noSign: true },
-    { id: 'R3', name: '圖資大樓西側車格', x: -4, z: -88, cols: 5, rows: 1, yawHint: 1.57, mixCars: false, noSign: true },
-    { id: 'R4', name: '西子灣隧道口臨停車格', x: 100, z: 162, cols: 4, rows: 1, yawHint: 0.25, mixCars: true, noSign: true },
-    { id: 'R5', name: '西子灣沙灘會館路邊車格', x: -122, z: 184, cols: 5, rows: 1, yawHint: 1.52, mixCars: true, noSign: true },
-    { id: 'R6', name: '海堤夕陽汽車停車格', x: -206, z: 446, cols: 3, rows: 1, yawHint: 0.28, isCarOnly: true, noSign: true }
+  // 5 True-Scale Campus Car Parking Zones (C01 holds user's VIP Audi A6 Sedan 40 TFSI 2.0L!)
+  const CAR_LOT_DEFS = [
+    { id: 'C01', name: '菩提樹廣場貴賓車位', x: 24, z: -4, cols: 5, rows: 1, yawHint: 1.57, isCarOnly: true, hasVipA6: true },
+    { id: 'C02', name: '行政大樓汽車停車場', x: 34, z: 108, cols: 8, rows: 1, yawHint: 0.0, isCarOnly: true },
+    { id: 'C03', name: '海堤觀夕陽汽車停車帶', x: -28, z: 512, cols: 13, rows: 1, yawHint: -0.26, isCarOnly: true },
+    { id: 'C04', name: '西子灣沙灘會館汽車區', x: -50, z: 186, cols: 7, rows: 1, yawHint: 1.52, isCarOnly: true },
+    { id: 'C05', name: '海科院教職員汽車區', x: -334, z: -552, cols: 6, rows: 1, yawHint: 0.35, isCarOnly: true }
   ];
 
   const YOUBIKE_DOCK_DEFS = [
@@ -170,12 +182,14 @@ window.NSYSU.vehicles = (function () {
     { id: 'YB6', name: 'YouBike 西子灣隧道口站', x: 106, z: 132, yaw: 0.35, count: 3 }
   ];
 
+  const GRID_CELL = 16;
+  const parkedGrid = new Map();
   let lots = [];
-  let bays = [];
+  let carLots = [];
   let parkedSlots = [];
   let trafficAgents = [];
   let displacedNpcs = [];
-  let instPools = {}; // modelId -> { bodyMesh, trimMesh, count, maxCount }
+  let instPools = {};
   let targetRing = null;
   let grp = null;
   let prepared = false;
@@ -187,14 +201,53 @@ window.NSYSU.vehicles = (function () {
   const zeroMat = new THREE.Matrix4().makeScale(0, 0, 0);
   const tmpColor = new THREE.Color();
 
+  // Shared realistic palette constants
+  const COL = {
+    TIRE: 0x16191e,
+    ALLOY: 0xcad2dc,
+    ALLOY_DARK: 0x3b424c,
+    DISC: 0xaab2bc,
+    CALIPER_RED: 0xd92d2d,
+    SEAT_BLK: 0x1b1e24,
+    SEAT_BRN: 0x73492c,
+    CHROME: 0xdbe2ea,
+    DARK: 0x20242b,
+    CVT: 0x343942,
+    GLASS: 0x111f2e,
+    HL: 0xfbf8ec,
+    DRL: 0xdcf6ff,
+    TL: 0xef1f26,
+    AMBER: 0xffa822,
+    PLATE: 0xf2f5f8,
+    SHOCK_YLW: 0xe6b81c
+  };
+
+  function gridKey(cx, cz) { return cx + ',' + cz; }
+
+  function registerInGrid(s) {
+    const k = gridKey(Math.floor(s.x / GRID_CELL), Math.floor(s.z / GRID_CELL));
+    let arr = parkedGrid.get(k);
+    if (!arr) { arr = []; parkedGrid.set(k, arr); }
+    arr.push(s);
+    s._gridKey = k;
+  }
+
+  function unregisterFromGrid(s) {
+    if (!s._gridKey) return;
+    const arr = parkedGrid.get(s._gridKey);
+    if (arr) {
+      const idx = arr.indexOf(s);
+      if (idx >= 0) arr.splice(idx, 1);
+    }
+    s._gridKey = null;
+  }
+
   function randPlate(prefix) {
     plateSeq = (plateSeq + 37) % 899;
     return `${prefix}-${100 + plateSeq}`;
   }
 
-  function pick(arr) {
-    return arr[Math.floor(Math.random() * arr.length)];
-  }
+  function pick(arr) { return arr[Math.floor(Math.random() * arr.length)]; }
 
   function randomScooterModel() {
     const r = Math.random();
@@ -212,7 +265,6 @@ window.NSYSU.vehicles = (function () {
     return spec.colors.find(c => c.hex === hex) || spec.colors[0];
   }
 
-  // Merge array of { geo, color } into one BufferGeometry with baked vertex colors (zero extra draw calls!)
   function mergeColoredParts(parts) {
     let total = 0;
     const ready = [];
@@ -244,6 +296,7 @@ window.NSYSU.vehicles = (function () {
     return out;
   }
 
+  // Geometry primitives centered in vehicle local frame (forward = -Z, up = +Y, right = +X)
   function mkBox(w, h, d, x, y, z, rx = 0, ry = 0, rz = 0) {
     const g = new THREE.BoxGeometry(w, h, d);
     if (rx) g.rotateX(rx);
@@ -278,235 +331,491 @@ window.NSYSU.vehicles = (function () {
     return g;
   }
 
-  // Static InstancedMesh geometry builders (each returns { bodyGeo, trimGeo })
-  function buildStaticModelGeos(modelId) {
-    const TIRE = 0x1a1d22;
-    const RIM = 0x7e8794;
-    const SEAT = 0x1f2228;
-    const BROWN = 0x6f472c;
-    const CHROME = 0xcad2dc;
-    const DARK = 0x2a2f36;
-    const HL = 0xfaf7e8;
-    const TL = 0xe82424;
-    const PLATE = 0xf2f4f7;
-    const GLASS = 0x22384c;
+  // Smooth automotive side-profile extrusion:
+  // Define points as [z, y] (or ['q', cz, cy, z, y] for smooth quadratic curves, ['arc', cz, cy, r, a0, a1, n]).
+  // Maps shape sX = -z so after rotateY(+PI/2), world Z stays exact!
+  function mkProfileExtrude(cmds, width, bevelT = 0.06, bevelS = 3, curveSegs = 10) {
+    const shape = new THREE.Shape();
+    for (let i = 0; i < cmds.length; i++) {
+      const cmd = cmds[i];
+      if (i === 0) {
+        shape.moveTo(-cmd[0], cmd[1]);
+      } else if (cmd[0] === 'q') {
+        shape.quadraticCurveTo(-cmd[1], cmd[2], -cmd[3], cmd[4]);
+      } else if (cmd[0] === 'b') {
+        shape.bezierCurveTo(-cmd[1], cmd[2], -cmd[3], cmd[4], -cmd[5], cmd[6]);
+      } else if (cmd[0] === 'arc') {
+        // Sample wheel-arch cutout cleanly in (z, y)
+        const cz = cmd[1], cy = cmd[2], r = cmd[3], a0 = cmd[4], a1 = cmd[5], segs = cmd[6] || 10;
+        for (let k = 0; k <= segs; k++) {
+          const a = a0 + (a1 - a0) * (k / segs);
+          shape.lineTo(-(cz + Math.cos(a) * r), cy + Math.sin(a) * r);
+        }
+      } else {
+        shape.lineTo(-cmd[0], cmd[1]);
+      }
+    }
+    shape.closePath();
+    const coreW = Math.max(0.05, width - bevelT * 2);
+    const geo = new THREE.ExtrudeGeometry(shape, {
+      depth: coreW,
+      bevelEnabled: bevelT > 0.001,
+      bevelThickness: bevelT,
+      // Keep profile bevel minimal along Z/Y so front/rear grilles, lights & windshields NEVER sink inside the skin!
+      bevelSize: Math.min(0.014, bevelT * 0.18),
+      bevelSegments: bevelS,
+      curveSegments: curveSegs
+    });
+    geo.translate(0, 0, -coreW * 0.5);
+    geo.rotateY(Math.PI / 2);
+    geo.computeVertexNormals();
+    return geo;
+  }
+
+  // Detailed automotive multi-spoke wheel (tire + sidewalls + rim + spokes + disc + caliper)
+  function pushCarWheelParts(trim, wx, wy, wz, rad, width, isAudi = false, isSteel = false) {
+    const outSign = wx >= 0 ? 1 : -1;
+    // Rounded tire tread + curved sidewalls
+    trim.push({ geo: mkCyl(rad, rad, width, 16, wx, wy, wz, 0, 0, Math.PI / 2), color: COL.TIRE });
+    trim.push({ geo: mkTorus(rad * 0.80, rad * 0.21, 6, 16, wx + outSign * width * 0.34, wy, wz, 0, Math.PI / 2, 0), color: COL.TIRE });
+    // Deep rim barrel
+    trim.push({ geo: mkCyl(rad * 0.67, rad * 0.67, width * 0.86, 14, wx, wy, wz, 0, 0, Math.PI / 2), color: isSteel ? 0x626b75 : COL.DARK });
+    // Outer alloy rim lip
+    trim.push({ geo: mkTorus(rad * 0.66, rad * 0.045, 5, 16, wx + outSign * width * 0.45, wy, wz, 0, Math.PI / 2, 0), color: isSteel ? 0x9aa3ad : COL.ALLOY });
+    // Ventilated brake disc rotor + caliper
+    trim.push({ geo: mkCyl(rad * 0.48, rad * 0.48, 0.035, 12, wx + outSign * width * 0.14, wy, wz, 0, 0, Math.PI / 2), color: COL.DISC });
+    if (!isSteel) {
+      trim.push({ geo: mkBox(0.06, 0.12, 0.08, wx + outSign * width * 0.22, wy + rad * 0.18, wz - rad * 0.26), color: isAudi ? 0x3b424c : COL.CALIPER_RED });
+    }
+    // Diamond-cut S-line twin-5-spoke (10 spokes!) or Altis 5-spoke
+    const spokeCol = isSteel ? 0x9099a3 : COL.ALLOY;
+    const spokeCnt = isAudi ? 5 : (isSteel ? 4 : 5);
+    for (let i = 0; i < spokeCnt; i++) {
+      const a = (i / spokeCnt) * Math.PI * 2;
+      if (isAudi) {
+        for (const off of [-0.14, 0.14]) {
+          const sa = a + off;
+          trim.push({ geo: mkBox(0.032, rad * 0.60, 0.032, wx + outSign * width * 0.46, wy + Math.sin(sa) * rad * 0.36, wz + Math.cos(sa) * rad * 0.36, -sa), color: spokeCol });
+        }
+      } else {
+        trim.push({ geo: mkBox(0.035, rad * 0.64, isSteel ? 0.08 : 0.048, wx + outSign * width * 0.45, wy + Math.sin(a) * rad * 0.34, wz + Math.cos(a) * rad * 0.34, -a), color: spokeCol });
+      }
+    }
+    // Center hub cap
+    trim.push({ geo: mkCyl(rad * 0.16, rad * 0.16, 0.05, 10, wx + outSign * width * 0.47, wy, wz, 0, 0, Math.PI / 2), color: isAudi ? COL.DARK : COL.ALLOY });
+  }
+
+  // Detailed scooter wheel (torus tire + alloy rim + 5 spokes + brake disc + red sport caliper!)
+  function pushScooterWheelParts(trim, wy, wz, rad, width, isRetro = false) {
+    trim.push({ geo: mkTorus(rad * 0.80, width * 0.48, 8, 16, 0, wy, wz, 0, Math.PI / 2, 0), color: COL.TIRE });
+    trim.push({ geo: mkTorus(rad * 0.64, 0.022, 5, 14, 0.03, wy, wz, 0, Math.PI / 2, 0), color: isRetro ? COL.CHROME : COL.ALLOY_DARK });
+    for (let i = 0; i < 5; i++) {
+      const a = (i / 5) * Math.PI * 2;
+      trim.push({ geo: mkBox(0.045, rad * 0.56, 0.026, 0, wy + Math.sin(a) * rad * 0.31, wz + Math.cos(a) * rad * 0.31, -a), color: isRetro ? COL.ALLOY : COL.ALLOY_DARK });
+    }
+    trim.push({ geo: mkCyl(rad * 0.16, rad * 0.16, 0.12, 8, 0, wy, wz, 0, 0, Math.PI / 2), color: COL.ALLOY_DARK });
+    // Brake disc rotor + red caliper (visible on front right!)
+    if (wz < 0) {
+      trim.push({ geo: mkCyl(rad * 0.52, rad * 0.52, 0.018, 12, 0.068, wy, wz, 0, 0, Math.PI / 2), color: COL.DISC });
+      trim.push({ geo: mkBox(0.042, 0.068, 0.075, 0.082, wy + 0.05, wz + 0.11), color: COL.CALIPER_RED });
+    }
+  }
+
+  // Helper to push 3D interlocking Audi Four-Ring emblem (OOOO)
+  function pushFourRings(trim, x0, y0, z0, ringR = 0.042, thickness = 0.0085, color = COL.CHROME) {
+    const step = ringR * 1.62;
+    for (let i = 0; i < 4; i++) {
+      trim.push({
+        geo: mkTorus(ringR, thickness, 5, 12, x0 + (i - 1.5) * step, y0, z0, 0, 0, 0),
+        color
+      });
+    }
+  }
+
+  // Unified 1:1 sculpted geometry specs for ALL 11 models (shared between InstancedMesh parked fleet & Hero mounts!)
+  function buildModelParts(modelId) {
     const body = [];
     const trim = [];
 
-    if (modelId === 'sedan') {
-      body.push(
-        { geo: mkBox(1.82, 0.56, 4.32, 0, 0.62, 0) },
-        { geo: mkBox(1.66, 0.52, 2.08, 0, 1.14, 0.14) },
-        { geo: mkBox(1.70, 0.09, 1.32, 0, 0.92, -1.42, 0.12) },
-        { geo: mkBox(1.72, 0.12, 0.72, 0, 0.92, 1.78, -0.06) }
-      );
-      trim.push(
-        // Windows
-        { geo: mkBox(1.52, 0.42, 0.08, 0, 1.12, -0.88, -0.58), color: GLASS },
-        { geo: mkBox(1.50, 0.38, 0.08, 0, 1.12, 1.16, 0.56), color: GLASS },
-        { geo: mkBox(0.06, 0.36, 1.68, -0.82, 1.12, 0.14), color: GLASS },
-        { geo: mkBox(0.06, 0.36, 1.68, 0.82, 1.12, 0.14), color: GLASS },
-        // Bumpers / grille / plates / lights
-        { geo: mkBox(1.12, 0.22, 0.08, 0, 0.50, -2.16), color: DARK },
-        { geo: mkBox(0.38, 0.12, 0.06, -0.62, 0.68, -2.15), color: HL },
-        { geo: mkBox(0.38, 0.12, 0.06, 0.62, 0.68, -2.15), color: HL },
-        { geo: mkBox(0.42, 0.12, 0.06, -0.60, 0.74, 2.15), color: TL },
-        { geo: mkBox(0.42, 0.12, 0.06, 0.60, 0.74, 2.15), color: TL },
-        { geo: mkBox(0.38, 0.16, 0.04, 0, 0.48, 2.17), color: PLATE },
-        { geo: mkBox(0.38, 0.16, 0.04, 0, 0.40, -2.18), color: PLATE }
-      );
-      for (const [wx, wz] of [[-0.86, -1.30], [0.86, -1.30], [-0.86, 1.32], [0.86, 1.32]]) {
-        trim.push({ geo: mkCyl(0.34, 0.34, 0.22, 12, wx, 0.34, wz, 0, 0, Math.PI / 2), color: TIRE });
-        trim.push({ geo: mkCyl(0.20, 0.20, 0.24, 10, wx, 0.34, wz, 0, 0, Math.PI / 2), color: RIM });
+    if (modelId === 'audi_a6') {
+      // === 1:1 Audi A6 Sedan 40 TFSI 2.0L (C8, 4.94m x 1.88m x 1.46m, WB 2.92m) ===
+      // Lower body extruded profile with curved wheel-arch cutouts at z = +-1.46
+      body.push({
+        geo: mkProfileExtrude([
+          [-2.42, 0.25],
+          ['q', -2.47, 0.44, -2.43, 0.66],
+          ['q', -2.35, 0.80, -2.02, 0.86],
+          ['q', -1.48, 0.96, -0.96, 1.00], // Sleek C8 sculpted hood
+          [0.90, 1.01],                    // Beltline shoulder
+          [1.68, 1.00],
+          ['q', 2.20, 0.99, 2.38, 0.95],   // Integrated ducktail trunk lip
+          ['q', 2.48, 0.88, 2.46, 0.62],
+          ['q', 2.44, 0.34, 2.34, 0.27],
+          // Rear wheel-arch cutout (z=+1.46, r=0.415)
+          [1.90, 0.27],
+          ['arc', 1.46, 0.355, 0.415, 0.14, Math.PI - 0.14, 10],
+          [1.02, 0.24],
+          [-1.02, 0.24],
+          // Front wheel-arch cutout (z=-1.46, r=0.415)
+          ['arc', -1.46, 0.355, 0.415, 0.14, Math.PI - 0.14, 10],
+          [-1.90, 0.24]
+        ], 1.88, 0.085, 3, 12)
+      });
+
+      // C8 Fastback Cabin Roofline (sleek sweeping silhouette peaking at y=1.45)
+      body.push({
+        geo: mkProfileExtrude([
+          [-1.04, 0.96],
+          ['q', -0.60, 1.33, -0.18, 1.445], // Raked C8 windshield
+          ['q', 0.46, 1.465, 1.06, 1.36],   // Sweeping executive roofline
+          ['q', 1.54, 1.24, 1.92, 0.97],    // Fastback C-pillar
+          [1.76, 0.94],
+          [-0.88, 0.94]
+        ], 1.54, 0.06, 3, 12)
+      });
+
+      // Flared quattro fender arches + S-line side rocker skirts + door handles + body-color mirrors
+      for (const side of [-1, 1]) {
+        body.push({ geo: mkBox(0.10, 0.11, 2.10, side * 0.91, 0.29, 0.0) }); // S-line skirt
+        // Door handles
+        body.push({ geo: mkBox(0.055, 0.04, 0.20, side * 0.955, 0.85, -0.18) });
+        body.push({ geo: mkBox(0.055, 0.04, 0.20, side * 0.955, 0.86, 0.72) });
+        // Aerodynamic S-line wing mirror + stalk + LED indicator strip
+        trim.push({ geo: mkBox(0.12, 0.05, 0.08, side * 0.86, 0.98, -0.66), color: COL.DARK });
+        body.push({ geo: mkSphere(0.10, 8, 6, 1.15, 0.62, 0.82, side * 0.96, 1.02, -0.64) });
+        trim.push({ geo: mkBox(0.14, 0.018, 0.025, side * 1.00, 1.02, -0.715), color: COL.DRL });
+        // Subtle lower chrome door blade
+        trim.push({ geo: mkBox(0.03, 0.035, 1.88, side * 0.95, 0.36, 0.0), color: COL.CHROME });
+        // Flush glossy dark side glass + B-pillar + chrome window surround beltline trim!
+        trim.push({ geo: mkBox(0.045, 0.34, 1.94, side * 0.778, 1.18, 0.24), color: COL.GLASS });
+        trim.push({ geo: mkBox(0.055, 0.36, 0.11, side * 0.785, 1.18, 0.14), color: COL.DARK });
+        trim.push({ geo: mkBox(0.035, 0.028, 2.26, side * 0.80, 1.00, 0.28), color: COL.CHROME }); // lower beltline
+        trim.push({ geo: mkBox(0.035, 0.024, 1.30, side * 0.77, 1.385, 0.42), color: COL.CHROME }); // upper arch
+      }
+
+      // Flush curved front windshield & sweeping rear glass (aligned strictly parallel to cabin slope!) + shark-fin antenna
+      trim.push({ geo: mkBox(1.40, 0.04, 0.88, 0, 1.225, -0.62, -0.50), color: COL.GLASS });
+      trim.push({ geo: mkBox(1.36, 0.04, 0.96, 0, 1.205, 1.44, 0.42), color: COL.GLASS });
+      body.push({ geo: mkBox(0.06, 0.11, 0.24, 0, 1.49, 1.02, -0.25) });
+
+      // Dark wheel-well inner tubs so ground never peeks behind the 19" wheels!
+      for (const side of [-1, 1]) {
+        for (const wz of [-1.46, 1.46]) {
+          trim.push({ geo: mkCyl(0.39, 0.39, 0.32, 12, side * 0.72, 0.36, wz, 0, 0, Math.PI / 2), color: COL.DARK });
+        }
+      }
+
+      // === FRONT: Proud Hexagonal Audi Singleframe® Grille + 3D Four Rings (OOOO) + HD Matrix LEDs ===
+      trim.push({ geo: mkBox(1.12, 0.43, 0.08, 0, 0.50, -2.462), color: COL.DARK }); // Gloss-black backing
+      // Chrome Singleframe hexagonal outer surround
+      trim.push({ geo: mkBox(1.08, 0.038, 0.055, 0, 0.71, -2.495), color: COL.CHROME });
+      trim.push({ geo: mkBox(0.86, 0.038, 0.055, 0, 0.295, -2.495), color: COL.CHROME });
+      for (const side of [-1, 1]) {
+        trim.push({ geo: mkBox(0.038, 0.23, 0.055, side * 0.55, 0.60, -2.495, 0, 0, side * 0.18), color: COL.CHROME });
+        trim.push({ geo: mkBox(0.038, 0.23, 0.055, side * 0.49, 0.39, -2.495, 0, 0, side * -0.34), color: COL.CHROME });
+      }
+      // 7 crisp horizontal satin-chrome Singleframe slats
+      for (let s = 0; s < 7; s++) {
+        const sy = 0.335 + s * 0.056;
+        const sw = 0.85 + Math.min(s, 5) * 0.045;
+        trim.push({ geo: mkBox(sw, 0.016, 0.035, 0, sy, -2.502), color: COL.CHROME });
+      }
+      // Iconic 3D interlocking Four Rings emblem (OOOO) proudly mounted in upper Singleframe!
+      pushFourRings(trim, 0, 0.61, -2.525, 0.048, 0.010, COL.CHROME);
+      // Lower front lip splitter & S-line side air intakes
+      trim.push({ geo: mkBox(1.78, 0.045, 0.14, 0, 0.23, -2.44), color: COL.DARK });
+      for (const side of [-1, 1]) {
+        trim.push({ geo: mkBox(0.32, 0.17, 0.075, side * 0.69, 0.37, -2.435, 0, side * -0.18), color: COL.DARK });
+        trim.push({ geo: mkBox(0.29, 0.028, 0.05, side * 0.69, 0.37, -2.468, 0, side * -0.18), color: COL.CHROME });
+        // Sharp HD Matrix LED headlight housing + DRL brow + 5 vertical LED ticks!
+        trim.push({ geo: mkBox(0.44, 0.12, 0.10, side * 0.68, 0.69, -2.43, 0, side * -0.22), color: COL.DARK });
+        trim.push({ geo: mkBox(0.40, 0.026, 0.04, side * 0.68, 0.735, -2.482, 0, side * -0.22), color: COL.DRL });
+        for (let t = 0; t < 5; t++) {
+          const lx = side * (0.52 + t * 0.075);
+          trim.push({ geo: mkBox(0.024, 0.058, 0.035, lx, 0.682, -2.485 + t * 0.015, 0, side * -0.22), color: COL.HL });
+        }
+      }
+      // Front Taiwan plate
+      trim.push({ geo: mkBox(0.38, 0.15, 0.03, 0, 0.43, -2.525), color: COL.PLATE });
+
+      // === REAR: Proud C8 Segmented Matrix LED Taillights + Full-Width Chrome Bar + Dual Trapezoidal Exhausts ===
+      for (const side of [-1, 1]) {
+        trim.push({ geo: mkBox(0.54, 0.13, 0.08, side * 0.64, 0.81, 2.465, 0, side * 0.10), color: COL.DARK });
+        // 6 vertical glowing red Matrix comb segments per side!
+        for (let c = 0; c < 6; c++) {
+          const cx = side * (0.42 + c * 0.078);
+          trim.push({ geo: mkBox(0.036, 0.092, 0.04, cx, 0.81, 2.506 - c * 0.006, 0, side * 0.10), color: COL.TL });
+        }
+        // S-line dual trapezoidal chrome exhaust finishers
+        trim.push({ geo: mkBox(0.30, 0.10, 0.08, side * 0.56, 0.295, 2.465), color: COL.CHROME });
+        trim.push({ geo: mkBox(0.23, 0.064, 0.08, side * 0.56, 0.295, 2.478), color: COL.DARK });
+      }
+      // Signature C8 full-width horizontal chrome trim bar & thin LED connecting bar!
+      trim.push({ geo: mkBox(1.46, 0.032, 0.045, 0, 0.82, 2.512), color: COL.CHROME });
+      trim.push({ geo: mkBox(1.40, 0.022, 0.04, 0, 0.782, 2.510), color: COL.TL });
+      // Rear 3D chrome Four Rings emblem (OOOO)
+      pushFourRings(trim, 0, 0.895, 2.505, 0.042, 0.009, COL.CHROME);
+      // Rear lower diffuser + Taiwan plate
+      trim.push({ geo: mkBox(1.66, 0.14, 0.09, 0, 0.29, 2.44), color: COL.DARK });
+      trim.push({ geo: mkBox(0.40, 0.165, 0.03, 0, 0.62, 2.515), color: COL.PLATE });
+
+      // 4 x 19-inch S-line twin-5-spoke diamond-cut alloy wheels + ventilated discs!
+      for (const [wx, wz] of [[-0.86, -1.46], [0.86, -1.46], [-0.86, 1.46], [0.86, 1.46]]) {
+        pushCarWheelParts(trim, wx, 0.355, wz, 0.355, 0.24, true, false);
+      }
+    } else if (modelId === 'sedan') {
+      // === Toyota Corolla Altis 3-box sculpted sedan (4.62m x 1.78m) ===
+      body.push({
+        geo: mkProfileExtrude([
+          [-2.26, 0.24], ['q', -2.31, 0.44, -2.26, 0.64], ['q', -2.14, 0.80, -1.80, 0.86],
+          ['q', -1.32, 0.94, -0.84, 0.98], [1.46, 0.99], ['q', 2.02, 0.98, 2.24, 0.92],
+          ['q', 2.31, 0.82, 2.30, 0.56], ['q', 2.28, 0.32, 2.18, 0.26],
+          [1.76, 0.26], ['arc', 1.35, 0.33, 0.385, 0.14, Math.PI - 0.14, 9],
+          [0.94, 0.24], [-0.94, 0.24],
+          ['arc', -1.35, 0.33, 0.385, 0.14, Math.PI - 0.14, 9], [-1.76, 0.24]
+        ], 1.78, 0.08, 2, 10)
+      });
+      body.push({
+        geo: mkProfileExtrude([
+          [-0.92, 0.95], ['q', -0.50, 1.33, -0.10, 1.44],
+          ['q', 0.48, 1.45, 0.98, 1.36], ['q', 1.42, 1.24, 1.74, 0.96],
+          [1.60, 0.93], [-0.80, 0.93]
+        ], 1.46, 0.055, 2, 10)
+      });
+      for (const side of [-1, 1]) {
+        trim.push({ geo: mkBox(0.04, 0.34, 1.76, side * 0.725, 1.16, 0.22), color: COL.GLASS });
+        trim.push({ geo: mkBox(0.05, 0.36, 0.10, side * 0.73, 1.16, 0.14), color: COL.DARK });
+        body.push({ geo: mkSphere(0.09, 7, 5, 1.1, 0.6, 0.8, side * 0.91, 1.0, -0.58) });
+        trim.push({ geo: mkBox(0.36, 0.10, 0.09, side * 0.62, 0.66, -2.23, 0, side * -0.24), color: COL.HL });
+        trim.push({ geo: mkBox(0.42, 0.11, 0.08, side * 0.58, 0.78, 2.26, 0, side * 0.14), color: COL.TL });
+        for (const wz of [-1.35, 1.35]) {
+          trim.push({ geo: mkCyl(0.36, 0.36, 0.28, 10, side * 0.68, 0.34, wz, 0, 0, Math.PI / 2), color: COL.DARK });
+        }
+      }
+      // Flush curved front & rear glass on Altis
+      trim.push({ geo: mkBox(1.32, 0.04, 0.82, 0, 1.22, -0.52, -0.52), color: COL.GLASS });
+      trim.push({ geo: mkBox(1.30, 0.04, 0.88, 0, 1.20, 1.36, 0.44), color: COL.GLASS });
+      trim.push({ geo: mkBox(1.06, 0.24, 0.08, 0, 0.38, -2.28), color: COL.DARK });
+      trim.push({ geo: mkBox(0.18, 0.08, 0.04, 0, 0.66, -2.29), color: COL.CHROME });
+      trim.push({ geo: mkBox(0.36, 0.15, 0.03, 0, 0.40, -2.32), color: COL.PLATE });
+      trim.push({ geo: mkBox(0.36, 0.15, 0.03, 0, 0.58, 2.31), color: COL.PLATE });
+      for (const [wx, wz] of [[-0.81, -1.35], [0.81, -1.35], [-0.81, 1.35], [0.81, 1.35]]) {
+        pushCarWheelParts(trim, wx, 0.33, wz, 0.33, 0.22, false, false);
       }
     } else if (modelId === 'pickup') {
-      body.push(
-        // Flat cab-over-engine front cab + open cargo bed sides
-        { geo: mkBox(1.70, 1.28, 1.48, 0, 1.04, -1.24) },
-        { geo: mkBox(1.72, 0.28, 2.52, 0, 0.62, 0.78) },
-        { geo: mkBox(0.10, 0.48, 2.50, -0.81, 0.96, 0.78) },
-        { geo: mkBox(0.10, 0.48, 2.50, 0.81, 0.96, 0.78) },
-        { geo: mkBox(1.70, 0.48, 0.10, 0, 0.96, 1.98) }
-      );
-      trim.push(
-        { geo: mkBox(1.50, 0.56, 0.06, 0, 1.32, -1.96), color: GLASS },
-        { geo: mkBox(0.06, 0.50, 0.96, -0.85, 1.32, -1.22), color: GLASS },
-        { geo: mkBox(0.06, 0.50, 0.96, 0.85, 1.32, -1.22), color: GLASS },
-        { geo: mkBox(1.48, 0.08, 2.34, 0, 0.76, 0.78), color: DARK },
-        { geo: mkBox(1.72, 0.22, 0.16, 0, 0.44, -1.96), color: DARK },
-        { geo: mkBox(0.32, 0.16, 0.06, -0.60, 0.74, -1.98), color: HL },
-        { geo: mkBox(0.32, 0.16, 0.06, 0.60, 0.74, -1.98), color: HL },
-        { geo: mkBox(0.28, 0.12, 0.06, -0.62, 0.64, 2.04), color: TL },
-        { geo: mkBox(0.28, 0.12, 0.06, 0.62, 0.64, 2.04), color: TL },
-        { geo: mkBox(0.38, 0.16, 0.04, 0, 0.52, 2.05), color: PLATE }
-      );
-      for (const [wx, wz] of [[-0.80, -1.24], [0.80, -1.24], [-0.80, 1.24], [0.80, 1.24]]) {
-        trim.push({ geo: mkCyl(0.34, 0.34, 0.22, 12, wx, 0.34, wz, 0, 0, Math.PI / 2), color: TIRE });
-        trim.push({ geo: mkCyl(0.18, 0.18, 0.24, 10, wx, 0.34, wz, 0, 0, Math.PI / 2), color: RIM });
+      // === Taiwanese 中華菱利藍色發財車 (flat-nose cab + ribbed steel cargo bed!) ===
+      body.push({
+        geo: mkProfileExtrude([
+          [-2.04, 0.34], [-2.08, 0.92], ['q', -1.96, 1.56, -1.66, 1.84],
+          [-0.64, 1.86], [-0.58, 0.62], [-2.04, 0.62]
+        ], 1.70, 0.055, 2, 8)
+      });
+      body.push({ geo: mkBox(1.74, 0.24, 2.58, 0, 0.64, 0.72) });
+      for (const side of [-1, 1]) {
+        body.push({ geo: mkBox(0.08, 0.48, 2.54, side * 0.83, 0.98, 0.72) });
+        // 7 vertical corrugated steel ribs along drop-side bed walls
+        for (let r = 0; r < 7; r++) {
+          body.push({ geo: mkBox(0.035, 0.40, 0.06, side * 0.875, 0.98, -0.35 + r * 0.36) });
+        }
+        trim.push({ geo: mkBox(0.04, 0.52, 0.92, side * 0.83, 1.38, -1.18), color: COL.GLASS });
+        trim.push({ geo: mkBox(0.10, 0.24, 0.06, side * 0.95, 1.32, -1.68), color: COL.DARK }); // truck mirror
+        trim.push({ geo: mkBox(0.28, 0.16, 0.06, side * 0.58, 0.72, -2.07), color: COL.HL });
+        trim.push({ geo: mkBox(0.30, 0.11, 0.06, side * 0.62, 0.58, 2.02), color: COL.TL });
+      }
+      body.push({ geo: mkBox(1.72, 0.48, 0.09, 0, 0.98, 1.98) });
+      trim.push({ geo: mkBox(1.48, 0.60, 0.06, 0, 1.40, -1.90, -0.26), color: COL.GLASS });
+      trim.push({ geo: mkBox(1.50, 0.08, 2.38, 0, 0.76, 0.72), color: COL.DARK });
+      trim.push({ geo: mkBox(1.74, 0.24, 0.16, 0, 0.42, -2.02), color: COL.DARK });
+      trim.push({ geo: mkBox(0.76, 0.16, 0.06, 0, 0.68, -2.08), color: COL.DARK });
+      trim.push({ geo: mkBox(0.36, 0.15, 0.03, 0, 0.48, 2.04), color: COL.PLATE });
+      for (const [wx, wz] of [[-0.78, -1.24], [0.78, -1.24], [-0.78, 1.24], [0.78, 1.24]]) {
+        pushCarWheelParts(trim, wx, 0.33, wz, 0.33, 0.21, false, true);
       }
     } else if (modelId === 'youbike') {
       body.push(
-        { geo: mkBox(0.08, 0.10, 1.18, 0, 0.62, 0, -0.18) },
-        { geo: mkBox(0.08, 0.62, 0.08, 0, 0.72, -0.46, 0.22) },
-        { geo: mkBox(0.08, 0.52, 0.08, 0, 0.76, 0.34, -0.22) },
-        { geo: mkBox(0.14, 0.10, 0.54, 0, 0.52, 0.60) },
-        { geo: mkBox(0.14, 0.10, 0.52, 0, 0.52, -0.60) }
+        { geo: mkCyl(0.032, 0.032, 1.18, 8, 0, 0.62, -0.02, Math.PI / 2 - 0.18) },
+        { geo: mkCyl(0.028, 0.028, 0.62, 8, 0, 0.74, -0.46, 0.22) },
+        { geo: mkCyl(0.028, 0.028, 0.56, 8, 0, 0.76, 0.34, -0.22) },
+        { geo: mkTorus(0.33, 0.025, 5, 10, 0, 0.34, 0.66, 0, Math.PI / 2, 0) },
+        { geo: mkTorus(0.33, 0.025, 5, 10, 0, 0.34, -0.66, 0, Math.PI / 2, 0) }
       );
       trim.push(
-        { geo: mkTorus(0.31, 0.042, 6, 14, 0, 0.33, -0.66), color: TIRE },
-        { geo: mkTorus(0.31, 0.042, 6, 14, 0, 0.33, 0.66), color: TIRE },
-        { geo: mkBox(0.34, 0.26, 0.28, 0, 0.90, -0.62), color: DARK },
-        { geo: mkCyl(0.025, 0.025, 0.58, 6, 0, 1.06, -0.52, 0, 0, Math.PI / 2), color: DARK },
-        { geo: mkBox(0.18, 0.08, 0.26, 0, 1.02, 0.38), color: SEAT }
+        { geo: mkTorus(0.30, 0.036, 6, 16, 0, 0.32, -0.66), color: COL.TIRE },
+        { geo: mkTorus(0.30, 0.036, 6, 16, 0, 0.32, 0.66), color: COL.TIRE },
+        // Open-wire YouBike front basket frame
+        { geo: mkBox(0.34, 0.03, 0.26, 0, 0.78, -0.62), color: COL.DARK },
+        { geo: mkBox(0.34, 0.025, 0.025, 0, 1.00, -0.74), color: COL.DARK },
+        { geo: mkBox(0.34, 0.025, 0.025, 0, 1.00, -0.50), color: COL.DARK },
+        { geo: mkBox(0.025, 0.22, 0.025, -0.16, 0.89, -0.74), color: COL.DARK },
+        { geo: mkBox(0.025, 0.22, 0.025, 0.16, 0.89, -0.74), color: COL.DARK },
+        { geo: mkCyl(0.022, 0.022, 0.60, 8, 0, 1.07, -0.50, 0, 0, Math.PI / 2), color: COL.DARK },
+        { geo: mkSphere(0.10, 7, 5, 0.9, 0.38, 1.3, 0, 1.03, 0.38), color: COL.SEAT_BLK }
       );
     } else {
-      // Shared scooter base chassis + wheels + handlebar + plate
-      const wheelR = (modelId === 'many' || modelId === 'gogoro') ? 0.21 : 0.24;
-      const rearZ = (modelId === 'mmbcu' || modelId === 'drg') ? 0.72 : 0.64;
-      const frontZ = (modelId === 'mmbcu' || modelId === 'drg') ? -0.72 : -0.64;
-      trim.push(
-        { geo: mkTorus(wheelR, 0.06, 7, 14, 0, wheelR + 0.04, frontZ), color: TIRE },
-        { geo: mkTorus(wheelR, 0.06, 7, 14, 0, wheelR + 0.04, rearZ), color: TIRE },
-        { geo: mkCyl(wheelR * 0.65, wheelR * 0.65, 0.08, 10, 0, wheelR + 0.04, frontZ, 0, 0, Math.PI / 2), color: RIM },
-        { geo: mkCyl(wheelR * 0.65, wheelR * 0.65, 0.08, 10, 0, wheelR + 0.04, rearZ, 0, 0, Math.PI / 2), color: RIM },
-        { geo: mkCyl(0.02, 0.02, 0.66, 6, 0, 1.12, -0.44, 0, 0, Math.PI / 2), color: DARK },
-        { geo: mkBox(0.42, 0.10, 0.62, 0, 0.32, -0.08), color: DARK },
-        { geo: mkBox(0.22, 0.12, 0.04, 0, 0.56, rearZ + 0.28), color: PLATE }
-      );
+      // === 7 Ultra-Detailed 1:1 Sculpted Taiwanese Scooters ===
+      const spec = MODELS[modelId] || MODELS.mmbcu;
+      const wRad = spec.wheelRad || 0.23;
+      const fZ = (modelId === 'mmbcu' || modelId === 'drg') ? -0.72 : -0.64;
+      const rZ = (modelId === 'mmbcu' || modelId === 'drg') ? 0.72 : 0.64;
+      const isRetro = (modelId === 'many');
+
+      pushScooterWheelParts(trim, wRad + 0.04, fZ, wRad, 0.13, isRetro);
+      pushScooterWheelParts(trim, wRad + 0.04, rZ, wRad, 0.14, isRetro);
+
+      // Chrome telescopic front forks, flat footboard, left CVT transmission cover & rear coil shock
+      for (const sx of [-0.10, 0.10]) {
+        trim.push({ geo: mkCyl(0.022, 0.026, 0.60, 7, sx, 0.56, fZ + 0.08, 0.22), color: COL.CHROME });
+      }
+      trim.push({ geo: mkBox(0.42, 0.09, 0.60, 0, 0.30, -0.06), color: COL.DARK });
+      trim.push({ geo: mkBox(0.11, 0.18, 0.54, -0.17, 0.34, rZ - 0.18), color: COL.CVT }); // Left CVT cover
+      // Handlebar + grips + mirrors
+      trim.push({ geo: mkCyl(0.018, 0.018, 0.72, 7, 0, 1.12, -0.44, 0, 0, Math.PI / 2), color: COL.DARK });
+      for (const side of [-1, 1]) {
+        trim.push({ geo: mkCyl(0.024, 0.024, 0.14, 7, side * 0.32, 1.12, -0.42, 0, 0, Math.PI / 2), color: COL.SEAT_BLK });
+        trim.push({ geo: mkCyl(0.010, 0.010, 0.22, 6, side * 0.23, 1.22, -0.46, 0, 0, side * -0.42), color: isRetro ? COL.CHROME : COL.DARK });
+        trim.push({
+          geo: isRetro
+            ? mkCyl(0.056, 0.056, 0.022, 10, side * 0.30, 1.32, -0.46, Math.PI / 2)
+            : mkBox(0.13, 0.065, 0.028, side * 0.30, 1.32, -0.46, 0, side * -0.25),
+          color: isRetro ? COL.CHROME : COL.DARK
+        });
+      }
+      // License plate & rear mudguard
+      trim.push({ geo: mkBox(0.05, 0.26, 0.04, 0, 0.56, rZ + 0.18, 0.48), color: COL.DARK });
+      trim.push({ geo: mkBox(0.22, 0.11, 0.025, 0, 0.50, rZ + 0.26, -0.18), color: COL.PLATE });
 
       if (modelId === 'gogoro') {
+        // Gogoro 2 Delight: iconic smooth pill-capsule unibody + glowing stadium-oval halo LEDs!
         body.push(
-          { geo: mkSphere(0.32, 10, 8, 0.88, 1.18, 0.90, 0, 0.76, -0.48) },
-          { geo: mkSphere(0.30, 10, 8, 0.95, 0.82, 1.55, 0, 0.68, 0.36) },
-          { geo: mkBox(0.24, 0.12, 0.36, 0, 0.52, -0.68) }
+          { geo: mkSphere(0.27, 12, 9, 0.90, 1.25, 0.88, 0, 0.74, -0.48) },
+          { geo: mkSphere(0.28, 12, 9, 0.96, 0.80, 1.54, 0, 0.66, 0.36) },
+          { geo: mkSphere(0.16, 10, 6, 0.68, 0.48, 1.35, 0, 0.50, fZ - 0.02) }
         );
         trim.push(
-          { geo: mkBox(0.36, 0.14, 0.72, 0, 0.92, 0.30), color: SEAT },
-          { geo: mkTorus(0.11, 0.025, 6, 14, 0, 0.86, -0.76, 0, 0, 0), color: HL },
-          { geo: mkTorus(0.11, 0.025, 6, 14, 0, 0.78, 0.84, 0, 0, 0), color: TL }
+          { geo: mkSphere(0.22, 10, 7, 0.84, 0.38, 1.72, 0, 0.89, 0.28), color: COL.SEAT_BLK },
+          { geo: mkTorus(0.11, 0.024, 6, 14, 0, 0.84, -0.71, 0, 0, 0), color: COL.HL },
+          { geo: mkTorus(0.105, 0.024, 6, 14, 0, 0.76, 0.79, 0, 0, 0), color: COL.TL },
+          { geo: mkBox(0.18, 0.07, 0.04, 0, 1.15, -0.46, -0.35), color: COL.DARK }
         );
       } else if (modelId === 'many') {
+        // KYMCO Many 110: curvy retro wasp-waist + chrome trim + round headlight + cognac brown seat!
         body.push(
-          { geo: mkSphere(0.28, 10, 8, 0.92, 1.25, 0.78, 0, 0.72, -0.48) },
-          { geo: mkSphere(0.30, 10, 8, 0.98, 0.76, 1.38, 0, 0.64, 0.30) },
-          { geo: mkBox(0.22, 0.10, 0.32, 0, 0.48, -0.66) }
+          { geo: mkSphere(0.26, 12, 9, 0.92, 1.28, 0.78, 0, 0.72, -0.48) },
+          { geo: mkSphere(0.28, 12, 9, 0.98, 0.74, 1.38, 0, 0.62, 0.30) },
+          { geo: mkSphere(0.15, 10, 6, 0.72, 0.44, 1.3, 0, 0.48, fZ) }
         );
         trim.push(
-          { geo: mkBox(0.36, 0.14, 0.66, 0, 0.86, 0.24), color: BROWN },
-          { geo: mkCyl(0.11, 0.11, 0.08, 12, 0, 1.12, -0.54, Math.PI / 2), color: HL },
-          { geo: mkCyl(0.12, 0.12, 0.05, 12, 0, 1.12, -0.52, Math.PI / 2), color: CHROME },
-          { geo: mkBox(0.26, 0.09, 0.06, 0, 0.78, 0.74), color: TL }
+          { geo: mkSphere(0.21, 10, 7, 0.86, 0.36, 1.62, 0, 0.86, 0.25), color: COL.SEAT_BRN },
+          { geo: mkCyl(0.115, 0.115, 0.07, 12, 0, 1.12, -0.52, Math.PI / 2), color: COL.CHROME },
+          { geo: mkCyl(0.095, 0.095, 0.08, 12, 0, 1.12, -0.535, Math.PI / 2), color: COL.HL },
+          { geo: mkBox(0.24, 0.08, 0.05, 0, 0.74, 0.69), color: COL.TL },
+          { geo: mkTorus(0.19, 0.015, 5, 12, 0, 0.64, 0.60, Math.PI / 2 - 0.1), color: COL.CHROME }
         );
       } else if (modelId === 'drg') {
+        // SYM DRGBT 158 龍: aggressive swept dragon nose + hollow cantilevered floating tail + exhaust!
         body.push(
-          { geo: mkBox(0.46, 0.56, 0.48, 0, 0.76, -0.54, 0.38) },
-          { geo: mkBox(0.32, 0.22, 0.38, 0, 0.80, -0.86, 0.52) },
-          { geo: mkBox(0.42, 0.28, 0.74, 0, 0.82, 0.34, -0.26) },
-          { geo: mkBox(0.24, 0.10, 0.38, 0, 0.54, -0.74, 0.18) }
+          { geo: mkProfileExtrude([[-0.98, 0.78], ['q', -0.78, 1.02, -0.38, 1.08], [-0.26, 0.42], [-0.68, 0.48]], 0.46, 0.04, 2, 8) },
+          { geo: mkProfileExtrude([[0.02, 0.72], ['q', 0.42, 0.92, 0.94, 0.96], [0.80, 0.76], [0.06, 0.56]], 0.40, 0.035, 2, 8) },
+          { geo: mkBox(0.20, 0.08, 0.38, 0, 0.54, fZ - 0.02, 0.22) }
         );
         trim.push(
-          { geo: mkBox(0.34, 0.14, 0.66, 0, 0.96, 0.26, -0.14), color: SEAT },
-          { geo: mkBox(0.28, 0.05, 0.08, 0, 0.82, -1.02), color: HL },
-          { geo: mkBox(0.10, 0.12, 0.06, -0.14, 0.94, 0.72), color: TL },
-          { geo: mkBox(0.10, 0.12, 0.06, 0.14, 0.94, 0.72), color: TL },
-          { geo: mkCyl(0.06, 0.05, 0.56, 8, 0.24, 0.42, 0.58, Math.PI / 2 - 0.38), color: DARK }
+          { geo: mkBox(0.32, 0.11, 0.64, 0, 0.92, 0.28, -0.14), color: COL.SEAT_BLK },
+          { geo: mkBox(0.26, 0.042, 0.07, 0, 0.79, -0.98), color: COL.DRL },
+          { geo: mkBox(0.08, 0.13, 0.06, -0.13, 0.92, 0.88, -0.24), color: COL.TL },
+          { geo: mkBox(0.08, 0.13, 0.06, 0.13, 0.92, 0.88, -0.24), color: COL.TL },
+          { geo: mkCyl(0.062, 0.052, 0.58, 9, 0.23, 0.44, 0.56, Math.PI / 2 - 0.36), color: COL.DARK },
+          { geo: mkBox(0.022, 0.08, 0.38, 0.285, 0.45, 0.54, -0.36), color: COL.CHROME },
+          { geo: mkCyl(0.028, 0.028, 0.24, 7, -0.13, 0.48, 0.54, 0.45), color: COL.CALIPER_RED }
         );
       } else if (modelId === 'jetsl') {
+        // SYM JET SL+ 158: angular racing cowl, twin fish-eye projectors, aero winglets, sport muffler!
         body.push(
-          { geo: mkBox(0.50, 0.62, 0.42, 0, 0.76, -0.52, 0.28) },
-          { geo: mkBox(0.62, 0.10, 0.22, 0, 0.76, -0.68, 0.12) }, // aero winglets
-          { geo: mkBox(0.46, 0.36, 0.82, 0, 0.72, 0.30, -0.16) },
-          { geo: mkBox(0.22, 0.10, 0.38, 0, 0.52, -0.68) }
+          { geo: mkProfileExtrude([[-0.82, 0.62], ['q', -0.68, 1.00, -0.38, 1.08], [-0.30, 0.40], [-0.64, 0.44]], 0.48, 0.04, 2, 8) },
+          { geo: mkBox(0.64, 0.08, 0.22, 0, 0.74, -0.68, 0.14) }, // front aero winglets
+          { geo: mkProfileExtrude([[-0.06, 0.52], ['q', 0.36, 0.84, 0.84, 0.90], [0.78, 0.62], [0.02, 0.46]], 0.46, 0.035, 2, 8) },
+          { geo: mkBox(0.20, 0.08, 0.36, 0, 0.52, fZ) }
         );
         trim.push(
-          { geo: mkBox(0.36, 0.14, 0.74, 0, 0.90, 0.24), color: SEAT },
-          { geo: mkCyl(0.075, 0.075, 0.06, 10, -0.11, 0.72, -0.76, Math.PI / 2), color: HL },
-          { geo: mkCyl(0.075, 0.075, 0.06, 10, 0.11, 0.72, -0.76, Math.PI / 2), color: HL },
-          { geo: mkBox(0.30, 0.10, 0.08, 0, 0.84, 0.74), color: TL },
-          { geo: mkCyl(0.065, 0.055, 0.52, 8, 0.24, 0.38, 0.56, Math.PI / 2 - 0.32), color: DARK }
-        );
-      } else if (modelId === 'duke') {
-        body.push(
-          { geo: mkBox(0.48, 0.64, 0.34, 0, 0.72, -0.48, 0.18) },
-          { geo: mkBox(0.46, 0.36, 0.86, 0, 0.68, 0.28) },
-          { geo: mkBox(0.22, 0.10, 0.38, 0, 0.48, -0.66) }
-        );
-        trim.push(
-          { geo: mkBox(0.38, 0.14, 0.80, 0, 0.86, 0.26), color: SEAT },
-          // Breakfast front wire basket!
-          { geo: mkBox(0.38, 0.24, 0.26, 0, 0.86, -0.74), color: DARK },
-          { geo: mkBox(0.24, 0.14, 0.08, 0, 1.12, -0.56), color: HL },
-          { geo: mkBox(0.28, 0.10, 0.06, 0, 0.78, 0.72), color: TL }
+          { geo: mkBox(0.35, 0.12, 0.72, 0, 0.88, 0.24, -0.06), color: COL.SEAT_BLK },
+          { geo: mkCyl(0.068, 0.068, 0.06, 10, -0.11, 0.71, -0.78, Math.PI / 2), color: COL.HL },
+          { geo: mkCyl(0.068, 0.068, 0.06, 10, 0.11, 0.71, -0.78, Math.PI / 2), color: COL.HL },
+          { geo: mkBox(0.28, 0.08, 0.06, 0, 0.82, 0.82), color: COL.TL },
+          { geo: mkCyl(0.065, 0.055, 0.52, 9, 0.23, 0.40, 0.54, Math.PI / 2 - 0.32), color: COL.DARK },
+          { geo: mkBox(0.022, 0.08, 0.34, 0.285, 0.41, 0.52, -0.32), color: COL.CHROME },
+          { geo: mkCyl(0.026, 0.026, 0.24, 6, -0.14, 0.48, 0.50, 0.22), color: COL.CALIPER_RED }
         );
       } else if (modelId === 'cygnus') {
+        // YAMAHA 六代勁戰 125: sculpted muscular fairing, twin predator eyes & dual yellow rear shocks!
         body.push(
-          { geo: mkBox(0.54, 0.60, 0.40, 0, 0.76, -0.52, 0.24) },
-          { geo: mkBox(0.48, 0.38, 0.84, 0, 0.70, 0.32, -0.10) },
-          { geo: mkBox(0.22, 0.10, 0.38, 0, 0.50, -0.68) }
+          { geo: mkProfileExtrude([[-0.80, 0.62], ['q', -0.68, 0.98, -0.38, 1.06], [-0.30, 0.40], [-0.62, 0.44]], 0.52, 0.045, 2, 8) },
+          { geo: mkProfileExtrude([[-0.08, 0.52], ['q', 0.36, 0.84, 0.82, 0.86], [0.76, 0.58], [0.02, 0.44]], 0.48, 0.04, 2, 8) },
+          { geo: mkBox(0.22, 0.08, 0.36, 0, 0.51, fZ) }
         );
         trim.push(
-          { geo: mkBox(0.36, 0.14, 0.74, 0, 0.88, 0.24), color: SEAT },
-          { geo: mkBox(0.18, 0.08, 0.06, -0.14, 0.78, -0.74), color: HL },
-          { geo: mkBox(0.18, 0.08, 0.06, 0.14, 0.78, -0.74), color: HL },
-          { geo: mkBox(0.12, 0.09, 0.06, -0.13, 0.82, 0.74), color: TL },
-          { geo: mkBox(0.12, 0.09, 0.06, 0.13, 0.82, 0.74), color: TL }
+          { geo: mkBox(0.36, 0.13, 0.72, 0, 0.88, 0.24), color: COL.SEAT_BLK },
+          { geo: mkBox(0.17, 0.065, 0.06, -0.14, 0.75, -0.76), color: COL.HL },
+          { geo: mkBox(0.17, 0.065, 0.06, 0.14, 0.75, -0.76), color: COL.HL },
+          { geo: mkBox(0.11, 0.085, 0.06, -0.13, 0.81, 0.80), color: COL.TL },
+          { geo: mkBox(0.11, 0.085, 0.06, 0.13, 0.81, 0.80), color: COL.TL },
+          // Dual yellow sport rear shock springs!
+          { geo: mkCyl(0.026, 0.026, 0.24, 6, -0.16, 0.48, 0.52, 0.2), color: COL.SHOCK_YLW },
+          { geo: mkCyl(0.026, 0.026, 0.24, 6, 0.16, 0.48, 0.52, 0.2), color: COL.SHOCK_YLW },
+          { geo: mkCyl(0.064, 0.054, 0.54, 9, 0.24, 0.40, 0.54, Math.PI / 2 - 0.30), color: COL.DARK }
+        );
+      } else if (modelId === 'duke') {
+        // SYM 全新迪爵 125 (早八菜籃版): smooth practical body + OPEN wire breakfast basket!
+        body.push(
+          { geo: mkProfileExtrude([[-0.70, 0.58], ['q', -0.60, 0.96, -0.34, 1.04], [-0.28, 0.38], [-0.56, 0.42]], 0.46, 0.04, 2, 8) },
+          { geo: mkProfileExtrude([[-0.08, 0.48], [0.76, 0.82], [0.74, 0.54], [0.02, 0.42]], 0.45, 0.035, 2, 8) },
+          { geo: mkBox(0.20, 0.08, 0.36, 0, 0.48, fZ) }
+        );
+        trim.push(
+          { geo: mkBox(0.38, 0.13, 0.78, 0, 0.84, 0.26), color: COL.SEAT_BLK },
+          { geo: mkBox(0.24, 0.12, 0.06, 0, 1.12, -0.54), color: COL.HL },
+          { geo: mkBox(0.26, 0.08, 0.05, 0, 0.76, 0.75), color: COL.TL },
+          // Open wire breakfast basket (never a solid black block!)
+          { geo: mkBox(0.36, 0.022, 0.24, 0, 0.74, -0.72), color: COL.DARK },
+          { geo: mkBox(0.36, 0.020, 0.020, 0, 0.94, -0.83), color: COL.DARK },
+          { geo: mkBox(0.36, 0.020, 0.020, 0, 0.94, -0.61), color: COL.DARK },
+          { geo: mkBox(0.020, 0.20, 0.020, -0.17, 0.84, -0.83), color: COL.DARK },
+          { geo: mkBox(0.020, 0.20, 0.020, 0.17, 0.84, -0.83), color: COL.DARK },
+          { geo: mkBox(0.16, 0.13, 0.14, -0.04, 0.82, -0.72), color: 0xf4a261 }, // Breakfast bag!
+          // Silver rear grab rack
+          { geo: mkBox(0.32, 0.03, 0.24, 0, 0.86, 0.78), color: COL.ALLOY }
         );
       } else {
-        // MMBCU static silhouette
+        // SYM MMBCU 曼巴 158 GT Sport-Tourer (sculpted European GT fairing matching hero mmbcu.js!)
         body.push(
-          { geo: mkBox(0.54, 0.66, 0.44, 0, 0.78, -0.58, 0.26) },
-          { geo: mkBox(0.50, 0.42, 0.94, 0, 0.68, 0.38, -0.10) },
-          { geo: mkBox(0.22, 0.10, 0.42, 0, 0.52, -0.76, 0.16) }
+          { geo: mkProfileExtrude([[-0.98, 0.76], ['q', -0.82, 1.04, -0.40, 1.12], [-0.30, 0.42], [-0.68, 0.46]], 0.52, 0.055, 2, 10) },
+          { geo: mkProfileExtrude([[-0.08, 0.54], ['q', 0.44, 0.86, 0.94, 0.90], [0.84, 0.60], [0.02, 0.44]], 0.50, 0.05, 2, 10) },
+          { geo: mkBox(0.22, 0.09, 0.42, 0, 0.52, fZ - 0.04, 0.18) }
         );
         trim.push(
-          { geo: mkBox(0.38, 0.16, 0.86, 0, 0.88, 0.28), color: SEAT },
-          { geo: mkBox(0.18, 0.10, 0.06, 0, 0.76, -0.92), color: HL },
-          { geo: mkBox(0.06, 0.16, 0.06, -0.14, 0.88, 0.94), color: TL },
-          { geo: mkBox(0.06, 0.16, 0.06, 0.14, 0.88, 0.94), color: TL },
-          { geo: mkCyl(0.065, 0.055, 0.60, 8, 0.24, 0.40, 0.66, Math.PI / 2 - 0.34), color: DARK }
+          { geo: mkBox(0.38, 0.14, 0.80, 0, 0.87, 0.28, -0.06), color: COL.SEAT_BLK },
+          { geo: mkBox(0.18, 0.11, 0.07, 0, 0.75, -0.96), color: COL.HL },
+          { geo: mkBox(0.20, 0.042, 0.06, -0.17, 0.87, -0.92, 0.15, 0.38, 0.32), color: COL.DRL },
+          { geo: mkBox(0.20, 0.042, 0.06, 0.17, 0.87, -0.92, 0.15, -0.38, -0.32), color: COL.DRL },
+          { geo: mkBox(0.32, 0.22, 0.035, 0, 1.24, -0.58, -0.42), color: COL.GLASS },
+          { geo: mkBox(0.052, 0.16, 0.07, -0.14, 0.87, 0.95, -0.22, 0, -0.32), color: COL.TL },
+          { geo: mkBox(0.052, 0.16, 0.07, 0.14, 0.87, 0.95, -0.22, 0, 0.32), color: COL.TL },
+          { geo: mkCyl(0.068, 0.055, 0.62, 10, 0.24, 0.40, 0.66, Math.PI / 2 - 0.34), color: COL.DARK },
+          { geo: mkBox(0.025, 0.09, 0.42, 0.30, 0.42, 0.64, -0.34), color: COL.CHROME },
+          { geo: mkCyl(0.028, 0.028, 0.24, 6, -0.14, 0.48, 0.56, 0.42), color: COL.CALIPER_RED }
         );
       }
     }
 
-    return {
-      bodyGeo: mergeColoredParts(body),
-      trimGeo: mergeColoredParts(trim)
-    };
+    return { body, trim };
   }
 
-  function makeCarWheel(radius, width) {
+  function makeSpinWheelGroup(rad, width, isAudi, isSteel, isCar) {
     const wg = new THREE.Group();
-    const tire = new THREE.Mesh(
-      new THREE.CylinderGeometry(radius, radius, width, 16),
-      new THREE.MeshStandardMaterial({ color: 0x1a1d22, roughness: 0.92 })
-    );
-    tire.rotation.z = Math.PI / 2;
-    tire.castShadow = true;
-    wg.add(tire);
-    const rim = new THREE.Mesh(
-      new THREE.CylinderGeometry(radius * 0.62, radius * 0.62, width + 0.02, 12),
-      new THREE.MeshStandardMaterial({ color: 0x8f9aa6, roughness: 0.28, metalness: 0.78 })
-    );
-    rim.rotation.z = Math.PI / 2;
-    wg.add(rim);
-    return wg;
-  }
-
-  function makeScooterWheel(radius, width) {
-    const wg = new THREE.Group();
-    const tire = new THREE.Mesh(
-      new THREE.TorusGeometry(radius, width * 0.42, 9, 18),
-      new THREE.MeshStandardMaterial({ color: 0x181b1f, roughness: 0.92 })
-    );
-    tire.rotation.y = Math.PI / 2;
-    tire.castShadow = true;
-    wg.add(tire);
-    const rim = new THREE.Mesh(
-      new THREE.CylinderGeometry(radius * 0.72, radius * 0.72, width * 0.5, 12),
-      new THREE.MeshStandardMaterial({ color: 0x3b424c, roughness: 0.32, metalness: 0.74 })
-    );
-    rim.rotation.z = Math.PI / 2;
-    wg.add(rim);
+    const parts = [];
+    if (isCar) pushCarWheelParts(parts, 0, 0, 0, rad, width, isAudi, isSteel);
+    else pushScooterWheelParts(parts, 0, 0, rad, width, false);
+    const geo = mergeColoredParts(parts);
+    const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.45, metalness: 0.38 });
+    wg.add(new THREE.Mesh(geo, mat));
     return wg;
   }
 
@@ -516,7 +825,6 @@ window.NSYSU.vehicles = (function () {
     const cObj = nearestColorObj(modelId, cHex);
     const plateStr = plate || randPlate(spec.platePrefix);
 
-    // Delegate MMBCU to the dedicated detailed snake-scale builder!
     if (modelId === 'mmbcu' && window.NSYSU.mmbcu) {
       const cwMap = { 0x2c5c46: 'mambaGreen', 0xdce3e8: 'pearlWhite', 0x20252c: 'obsidianBlack', 0x2d4f6b: 'steelBlue' };
       const mm = window.NSYSU.mmbcu.createMMBCU({
@@ -527,309 +835,124 @@ window.NSYSU.vehicles = (function () {
       });
       return {
         group: mm.group, bodyMat: mm.bodyMat, tailMat: mm.tailMat, headlight: mm.headlight,
-        wheelF: mm.wheelF, wheelR: mm.wheelR, wheels: [mm.wheelF, mm.wheelR], steerGrp: mm.steerGrp,
+        wheelF: mm.wheelF, wheelR: mm.wheelR, wheels: [mm.wheelF, mm.wheelR], steerWheels: [], steerGrp: mm.steerGrp,
         spec, modelId, colorHex: cHex, colorName: cObj.name, plate: plateStr
       };
     }
 
     const root = new THREE.Group();
-    const bodyMat = new THREE.MeshStandardMaterial({ color: cHex, roughness: spec.kind === 'car' ? 0.32 : 0.38, metalness: spec.kind === 'car' ? 0.45 : 0.25 });
-    const darkMat = new THREE.MeshStandardMaterial({ color: 0x22262d, roughness: 0.8 });
-    const seatMat = new THREE.MeshStandardMaterial({ color: modelId === 'many' ? 0x6f472c : 0x1d2026, roughness: 0.65 });
-    const chromeMat = new THREE.MeshStandardMaterial({ color: 0xd0d7df, roughness: 0.2, metalness: 0.9 });
-    const glassMat = new THREE.MeshStandardMaterial({ color: 0x1f364b, roughness: 0.14, metalness: 0.65, transparent: true, opacity: 0.82 });
-    const hlMat = new THREE.MeshBasicMaterial({ color: 0xfff8df });
-    const tailMat = new THREE.MeshStandardMaterial({ color: 0xff2b2b, emissive: 0xd90000, emissiveIntensity: 1.35, roughness: 0.2 });
+    const isCar = (spec.kind === 'car');
+    const bodyMat = new THREE.MeshStandardMaterial({
+      color: cHex,
+      roughness: isCar ? (modelId === 'audi_a6' ? 0.18 : 0.28) : 0.30,
+      metalness: isCar ? (modelId === 'audi_a6' ? 0.58 : 0.42) : 0.32
+    });
+    const trimMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.42, metalness: 0.32 });
+    const tailMat = new THREE.MeshStandardMaterial({ color: 0xff2b2b, emissive: 0xd90000, emissiveIntensity: 1.4, roughness: 0.2 });
 
-    let wheelF = null, wheelR = null, wheels = [];
-    let steerGrp = new THREE.Group();
-    let headlight = null;
+    const mp = buildModelParts(modelId);
+    const bodyMesh = new THREE.Mesh(mergeColoredParts(mp.body), bodyMat);
+    bodyMesh.castShadow = true;
+    bodyMesh.receiveShadow = true;
+    root.add(bodyMesh);
+    const trimMesh = new THREE.Mesh(mergeColoredParts(mp.trim), trimMat);
+    trimMesh.receiveShadow = true;
+    root.add(trimMesh);
 
-    if (modelId === 'sedan') {
-      const lower = new THREE.Mesh(new THREE.BoxGeometry(1.82, 0.56, 4.32), bodyMat);
-      lower.position.y = 0.62; lower.castShadow = true; root.add(lower);
-      const cabin = new THREE.Mesh(new THREE.BoxGeometry(1.64, 0.52, 2.08), bodyMat);
-      cabin.position.set(0, 1.14, 0.14); cabin.castShadow = true; root.add(cabin);
-      const windF = new THREE.Mesh(new THREE.BoxGeometry(1.52, 0.46, 0.08), glassMat);
-      windF.position.set(0, 1.12, -0.88); windF.rotation.x = -0.58; root.add(windF);
-      const windR = new THREE.Mesh(new THREE.BoxGeometry(1.50, 0.42, 0.08), glassMat);
-      windR.position.set(0, 1.12, 1.16); windR.rotation.x = 0.56; root.add(windR);
-      const sideG = new THREE.Mesh(new THREE.BoxGeometry(1.68, 0.36, 1.68), glassMat);
-      sideG.position.set(0, 1.12, 0.14); root.add(sideG);
-      const grille = new THREE.Mesh(new THREE.BoxGeometry(1.10, 0.22, 0.08), darkMat);
-      grille.position.set(0, 0.50, -2.16); root.add(grille);
-      for (const sx of [-0.62, 0.62]) {
-        const hl = new THREE.Mesh(new THREE.BoxGeometry(0.40, 0.12, 0.08), hlMat);
-        hl.position.set(sx, 0.68, -2.15); root.add(hl);
-        const tl = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.12, 0.08), tailMat);
-        tl.position.set(sx, 0.74, 2.15); root.add(tl);
-        const mir = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.10, 0.12), bodyMat);
-        mir.position.set(sx * 1.6, 0.96, -0.68); root.add(mir);
-      }
-      for (const [wx, wz] of [[-0.86, -1.30], [0.86, -1.30], [-0.86, 1.32], [0.86, 1.32]]) {
-        const w = makeCarWheel(0.34, 0.22);
-        w.position.set(wx, 0.34, wz);
-        root.add(w);
+    // Extra emissive brake-light overlay strips so braking flares visibly!
+    let wheels = [];
+    let steerWheels = [];
+    let wheelF = null, wheelR = null;
+    if (isCar) {
+      const wb = spec.wheelBase || 1.35;
+      const wxOff = modelId === 'audi_a6' ? 0.86 : (modelId === 'pickup' ? 0.78 : 0.81);
+      const isAudi = (modelId === 'audi_a6');
+      const isSteel = (modelId === 'pickup');
+      const wRad = spec.wheelRad || 0.34;
+      const wWidth = isAudi ? 0.24 : 0.21;
+      for (const [sx, wz] of [[-wxOff, -wb], [wxOff, -wb], [-wxOff, wb], [wxOff, wb]]) {
+        const knuckle = new THREE.Group();
+        knuckle.position.set(sx, wRad, wz);
+        const w = makeSpinWheelGroup(wRad, wWidth, isAudi, isSteel, true);
+        if (sx < 0) w.rotation.y = Math.PI;
+        knuckle.add(w);
+        root.add(knuckle);
         wheels.push(w);
+        if (wz < 0) steerWheels.push(knuckle);
       }
       wheelF = wheels[0]; wheelR = wheels[2];
-    } else if (modelId === 'pickup') {
-      const cab = new THREE.Mesh(new THREE.BoxGeometry(1.70, 1.28, 1.48), bodyMat);
-      cab.position.set(0, 1.04, -1.24); cab.castShadow = true; root.add(cab);
-      const wind = new THREE.Mesh(new THREE.BoxGeometry(1.50, 0.56, 0.08), glassMat);
-      wind.position.set(0, 1.32, -1.96); root.add(wind);
-      const sideG = new THREE.Mesh(new THREE.BoxGeometry(1.74, 0.50, 0.98), glassMat);
-      sideG.position.set(0, 1.32, -1.22); root.add(sideG);
-      const bedFloor = new THREE.Mesh(new THREE.BoxGeometry(1.72, 0.26, 2.52), bodyMat);
-      bedFloor.position.set(0, 0.62, 0.78); bedFloor.castShadow = true; root.add(bedFloor);
-      const liner = new THREE.Mesh(new THREE.BoxGeometry(1.52, 0.08, 2.34), darkMat);
-      liner.position.set(0, 0.76, 0.78); root.add(liner);
-      for (const sx of [-0.81, 0.81]) {
-        const wall = new THREE.Mesh(new THREE.BoxGeometry(0.10, 0.48, 2.50), bodyMat);
-        wall.position.set(sx, 0.96, 0.78); wall.castShadow = true; root.add(wall);
-      }
-      const gate = new THREE.Mesh(new THREE.BoxGeometry(1.70, 0.48, 0.10), bodyMat);
-      gate.position.set(0, 0.96, 1.98); root.add(gate);
-      const bumper = new THREE.Mesh(new THREE.BoxGeometry(1.74, 0.22, 0.18), darkMat);
-      bumper.position.set(0, 0.44, -1.96); root.add(bumper);
-      for (const sx of [-0.60, 0.60]) {
-        const hl = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.16, 0.08), hlMat);
-        hl.position.set(sx, 0.74, -1.98); root.add(hl);
-        const tl = new THREE.Mesh(new THREE.BoxGeometry(0.30, 0.12, 0.08), tailMat);
-        tl.position.set(sx, 0.64, 2.04); root.add(tl);
-      }
-      for (const [wx, wz] of [[-0.80, -1.24], [0.80, -1.24], [-0.80, 1.24], [0.80, 1.24]]) {
-        const w = makeCarWheel(0.34, 0.22);
-        w.position.set(wx, 0.34, wz);
-        root.add(w);
-        wheels.push(w);
-      }
-      wheelF = wheels[0]; wheelR = wheels[2];
-    } else if (modelId === 'youbike') {
-      const frame = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.10, 1.20), bodyMat);
-      frame.position.set(0, 0.62, 0); frame.rotation.x = -0.18; root.add(frame);
-      const fork = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.64, 0.08), bodyMat);
-      fork.position.set(0, 0.72, -0.46); fork.rotation.x = 0.22; root.add(fork);
-      const seatPost = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.56, 0.07), bodyMat);
-      seatPost.position.set(0, 0.78, 0.34); seatPost.rotation.x = -0.22; root.add(seatPost);
-      const saddle = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.08, 0.26), seatMat);
-      saddle.position.set(0, 1.04, 0.38); root.add(saddle);
-      const basket = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.24, 0.26), darkMat);
-      basket.position.set(0, 0.90, -0.62); root.add(basket);
-      steerGrp.position.set(0, 1.06, -0.50);
-      const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.62, 8), darkMat);
-      bar.rotation.z = Math.PI / 2; steerGrp.add(bar);
-      root.add(steerGrp);
-      wheelF = makeScooterWheel(0.31, 0.08); wheelF.position.set(0, 0.33, -0.66); root.add(wheelF);
-      wheelR = makeScooterWheel(0.31, 0.08); wheelR.position.set(0, 0.33, 0.66); root.add(wheelR);
-      wheels = [wheelF, wheelR];
-    } else {
-      // Hero Scooters (distinct silhouette for each Taiwanese model!)
-      const wRadius = (modelId === 'many' || modelId === 'gogoro') ? 0.21 : 0.24;
-      const rearZ = modelId === 'drg' ? 0.72 : 0.64;
-      const frontZ = modelId === 'drg' ? -0.72 : -0.64;
-      wheelF = makeScooterWheel(wRadius, 0.14); wheelF.position.set(0, wRadius + 0.04, frontZ); root.add(wheelF);
-      wheelR = makeScooterWheel(wRadius, 0.14); wheelR.position.set(0, wRadius + 0.04, rearZ); root.add(wheelR);
-      wheels = [wheelF, wheelR];
 
-      const board = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.11, 0.64), darkMat);
-      board.position.set(0, 0.32, -0.08); board.castShadow = true; root.add(board);
-
-      if (modelId === 'gogoro') {
-        const nose = new THREE.Mesh(new THREE.SphereGeometry(0.30, 14, 10), bodyMat);
-        nose.scale.set(0.92, 1.22, 0.92); nose.position.set(0, 0.76, -0.48); nose.castShadow = true; root.add(nose);
-        const pod = new THREE.Mesh(new THREE.SphereGeometry(0.30, 14, 10), bodyMat);
-        pod.scale.set(0.96, 0.80, 1.56); pod.position.set(0, 0.68, 0.36); pod.castShadow = true; root.add(pod);
-        const hlRing = new THREE.Mesh(new THREE.TorusGeometry(0.11, 0.026, 8, 20), hlMat);
-        hlRing.position.set(0, 0.86, -0.75); root.add(hlRing);
-        const tlRing = new THREE.Mesh(new THREE.TorusGeometry(0.12, 0.026, 8, 20), tailMat);
-        tlRing.scale.set(1.25, 0.78, 1); tlRing.position.set(0, 0.78, 0.84); root.add(tlRing);
-      } else if (modelId === 'many') {
-        const nose = new THREE.Mesh(new THREE.SphereGeometry(0.28, 14, 10), bodyMat);
-        nose.scale.set(0.94, 1.25, 0.78); nose.position.set(0, 0.72, -0.48); nose.castShadow = true; root.add(nose);
-        const pod = new THREE.Mesh(new THREE.SphereGeometry(0.30, 14, 10), bodyMat);
-        pod.scale.set(1.0, 0.76, 1.40); pod.position.set(0, 0.64, 0.30); pod.castShadow = true; root.add(pod);
-        const hlBezel = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 0.09, 16), chromeMat);
-        hlBezel.rotation.x = Math.PI / 2; hlBezel.position.set(0, 1.12, -0.52); root.add(hlBezel);
-        const hlLens = new THREE.Mesh(new THREE.CylinderGeometry(0.10, 0.10, 0.10, 16), hlMat);
-        hlLens.rotation.x = Math.PI / 2; hlLens.position.set(0, 1.12, -0.54); root.add(hlLens);
-        const tl = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.09, 0.08), tailMat);
-        tl.position.set(0, 0.78, 0.74); root.add(tl);
-      } else if (modelId === 'drg') {
-        const front = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.56, 0.48), bodyMat);
-        front.position.set(0, 0.76, -0.54); front.rotation.x = 0.38; front.castShadow = true; root.add(front);
-        const beak = new THREE.Mesh(new THREE.BoxGeometry(0.30, 0.22, 0.40), bodyMat);
-        beak.position.set(0, 0.80, -0.88); beak.rotation.x = 0.52; root.add(beak);
-        const tail = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.26, 0.76), bodyMat);
-        tail.position.set(0, 0.84, 0.36); tail.rotation.x = -0.26; tail.castShadow = true; root.add(tail);
-        const hl = new THREE.Mesh(new THREE.BoxGeometry(0.30, 0.055, 0.08), hlMat);
-        hl.position.set(0, 0.82, -1.03); root.add(hl);
-        for (const sx of [-0.14, 0.14]) {
-          const fang = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.12, 0.08), tailMat);
-          fang.position.set(sx, 0.94, 0.74); fang.rotation.x = -0.26; root.add(fang);
-        }
-        const exh = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.055, 0.58, 10), darkMat);
-        exh.rotation.x = Math.PI / 2 - 0.38; exh.position.set(0.24, 0.42, 0.58); root.add(exh);
-      } else if (modelId === 'jetsl') {
-        const front = new THREE.Mesh(new THREE.BoxGeometry(0.50, 0.62, 0.42), bodyMat);
-        front.position.set(0, 0.76, -0.52); front.rotation.x = 0.28; front.castShadow = true; root.add(front);
-        const winglet = new THREE.Mesh(new THREE.BoxGeometry(0.64, 0.10, 0.22), bodyMat);
-        winglet.position.set(0, 0.76, -0.68); winglet.rotation.x = 0.12; root.add(winglet);
-        const rear = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.36, 0.82), bodyMat);
-        rear.position.set(0, 0.72, 0.30); rear.rotation.x = -0.16; rear.castShadow = true; root.add(rear);
-        for (const sx of [-0.11, 0.11]) {
-          const eye = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.075, 0.08, 12), hlMat);
-          eye.rotation.x = Math.PI / 2; eye.position.set(sx, 0.72, -0.75); root.add(eye);
-        }
-        const tl = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.10, 0.08), tailMat);
-        tl.position.set(0, 0.84, 0.74); root.add(tl);
-        const exh = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.055, 0.54, 10), darkMat);
-        exh.rotation.x = Math.PI / 2 - 0.34; exh.position.set(0.24, 0.38, 0.56); root.add(exh);
-      } else if (modelId === 'duke') {
-        const front = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.64, 0.34), bodyMat);
-        front.position.set(0, 0.72, -0.48); front.rotation.x = 0.18; front.castShadow = true; root.add(front);
-        const rear = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.36, 0.86), bodyMat);
-        rear.position.set(0, 0.68, 0.28); rear.castShadow = true; root.add(rear);
-        const basket = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.24, 0.26), darkMat);
-        basket.position.set(0, 0.86, -0.74); root.add(basket);
-        // Cute breakfast bag & milk tea cup inside basket!
-        const bag = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.14, 0.16), new THREE.MeshStandardMaterial({ color: 0xf4a261 }));
-        bag.position.set(-0.05, 0.99, -0.74); root.add(bag);
-        const hl = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.12, 0.08), hlMat);
-        hl.position.set(0, 1.12, -0.56); root.add(hl);
-        const tl = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.10, 0.08), tailMat);
-        tl.position.set(0, 0.78, 0.72); root.add(tl);
-      } else {
-        // cygnus (六代勁戰)
-        const front = new THREE.Mesh(new THREE.BoxGeometry(0.54, 0.60, 0.40), bodyMat);
-        front.position.set(0, 0.76, -0.52); front.rotation.x = 0.24; front.castShadow = true; root.add(front);
-        const rear = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.38, 0.84), bodyMat);
-        rear.position.set(0, 0.70, 0.32); rear.rotation.x = -0.10; rear.castShadow = true; root.add(rear);
-        for (const sx of [-0.14, 0.14]) {
-          const hl = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.08, 0.08), hlMat);
-          hl.position.set(sx, 0.78, -0.74); root.add(hl);
-          const tl = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.09, 0.08), tailMat);
-          tl.position.set(sx, 0.82, 0.75); root.add(tl);
-        }
-      }
-
-      const seat = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.14, 0.72), seatMat);
-      seat.position.set(0, modelId === 'drg' ? 0.96 : 0.88, 0.26); seat.castShadow = true; root.add(seat);
-
-      steerGrp.position.set(0, 1.12, -0.44);
-      const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.70, 8), darkMat);
-      bar.rotation.z = Math.PI / 2; steerGrp.add(bar);
+      // Crisp rear brake bar overlay + canvas-textured license plate & trunk badge!
+      const rearZ = modelId === 'audi_a6' ? 2.52 : (modelId === 'pickup' ? 2.05 : 2.33);
+      const tlY = modelId === 'audi_a6' ? 0.81 : (modelId === 'pickup' ? 0.58 : 0.78);
       for (const side of [-1, 1]) {
-        const stalk = new THREE.Mesh(new THREE.CylinderGeometry(0.01, 0.01, 0.20, 6), chromeMat);
-        stalk.position.set(side * 0.24, 0.10, -0.02); stalk.rotation.z = side * -0.4; steerGrp.add(stalk);
-        const mir = modelId === 'many'
-          ? new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 0.02, 12), chromeMat)
-          : new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.07, 0.03), darkMat);
-        if (modelId === 'many') mir.rotation.x = Math.PI / 2;
-        mir.position.set(side * 0.30, 0.21, -0.02); steerGrp.add(mir);
+        const brake = new THREE.Mesh(new THREE.BoxGeometry(modelId === 'audi_a6' ? 0.46 : 0.34, 0.085, 0.025), tailMat);
+        brake.position.set(side * (modelId === 'audi_a6' ? 0.64 : 0.58), tlY, rearZ);
+        root.add(brake);
       }
-      root.add(steerGrp);
+      if (window.NSYSU.textures && window.NSYSU.textures.getVehiclePlateAndBadgeTexture) {
+        const pTex = window.NSYSU.textures.getVehiclePlateAndBadgeTexture(
+          plateStr,
+          modelId === 'audi_a6' ? 'A6' : '',
+          modelId === 'audi_a6' ? '40 TFSI' : ''
+        );
+        const pMesh = new THREE.Mesh(new THREE.PlaneGeometry(0.42, 0.20), new THREE.MeshBasicMaterial({ map: pTex }));
+        pMesh.position.set(0, modelId === 'audi_a6' ? 0.62 : (modelId === 'pickup' ? 0.48 : 0.58), rearZ + 0.02);
+        root.add(pMesh);
+      }
+    } else {
+      const fZ = (modelId === 'mmbcu' || modelId === 'drg') ? -0.72 : -0.64;
+      const rZ = (modelId === 'mmbcu' || modelId === 'drg') ? 0.72 : 0.64;
+      const wRad = spec.wheelRad || 0.23;
+      wheelF = makeSpinWheelGroup(wRad, 0.13, false, false, false);
+      wheelF.position.set(0, wRad + 0.04, fZ);
+      root.add(wheelF);
+      wheelR = makeSpinWheelGroup(wRad, 0.14, false, false, false);
+      wheelR.position.set(0, wRad + 0.04, rZ);
+      root.add(wheelR);
+      wheels = [wheelF, wheelR];
+      const br = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.07, 0.04), tailMat);
+      br.position.set(0, 0.80, rZ + 0.14);
+      root.add(br);
     }
 
+    let headlight = null;
     if (withLight) {
-      headlight = new THREE.SpotLight(0xfff1cc, 0, spec.kind === 'car' ? 88 : 62, Math.PI / 4.6, 0.45, 1.15);
-      headlight.position.set(0, spec.kind === 'car' ? 0.8 : 0.9, spec.kind === 'car' ? -2.2 : -0.9);
-      headlight.target.position.set(0, 0.1, -20);
+      headlight = new THREE.SpotLight(0xfff5dc, 0, isCar ? 96 : 62, Math.PI / 4.4, 0.44, 1.1);
+      headlight.position.set(0, isCar ? 0.78 : 0.88, isCar ? -2.45 : -0.88);
+      headlight.target.position.set(0, 0.08, -24);
       root.add(headlight);
       root.add(headlight.target);
     }
 
     return {
       group: root, bodyMat, tailMat, headlight,
-      wheelF, wheelR, wheels, steerGrp,
+      wheelF, wheelR, wheels, steerWheels, steerGrp: new THREE.Group(),
       spec, modelId, colorHex: cHex, colorName: cObj.name, plate: plateStr
     };
   }
 
-  function ptInPoly(x, z, poly) {
-    let inside = false;
-    for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
-      const xi = poly[i][0], zi = poly[i][1];
-      const xj = poly[j][0], zj = poly[j][1];
-      if (((zi > z) !== (zj > z)) && (x < (xj - xi) * (z - zi) / ((zj - zi) + 1e-9) + xi)) inside = !inside;
-    }
-    return inside;
-  }
-
-  function isSpotBlocked(x, z, data) {
-    for (const b of (data.buildings || [])) {
-      if (!b.poly || b.poly.length < 3 || (b.name && b.name.includes('國徽'))) continue;
-      if (ptInPoly(x, z, b.poly)) return true;
-    }
-    for (const l of (data.leisure || [])) {
-      if (!l.poly || l.poly.length < 3) continue;
-      if (['pitch', 'swimming_pool', 'ice_rink'].includes(l.type) && ptInPoly(x, z, l.poly)) return true;
-    }
-    return false;
-  }
-
-  function findNearestRoadInfo(x, z, data) {
-    let bestD = 999, bestAng = 0;
-    for (const r of (data.roads || [])) {
-      if (!r.pts || r.pts.length < 2) continue;
-      if (!['primary', 'secondary', 'tertiary', 'unclassified', 'residential', 'service', 'living_street'].includes(r.type)) continue;
-      for (let i = 0; i < r.pts.length - 1; i++) {
-        const a = r.pts[i], b = r.pts[i + 1];
-        const dx = b[0] - a[0], dz = b[1] - a[1];
-        const l2 = dx * dx + dz * dz;
-        const t = l2 > 1e-5 ? Math.max(0, Math.min(1, ((x - a[0]) * dx + (z - a[1]) * dz) / l2)) : 0;
-        const d = Math.hypot(x - (a[0] + dx * t), z - (a[1] + dz * t));
-        if (d < bestD) { bestD = d; bestAng = Math.atan2(dz, dx); }
-      }
-    }
-    return { d: bestD, ang: bestAng };
-  }
-
   function prepare(data, terrainApi) {
     lots = [];
-    bays = [];
+    carLots = [];
     parkedSlots = [];
+    parkedGrid.clear();
     prepared = false;
 
-    const allDefs = [
-      ...PARKING_LOT_DEFS.map(d => ({ ...d, isOfficial: true })),
-      ...ROADSIDE_BAY_DEFS.map(d => ({ ...d, isOfficial: false }))
-    ];
-
-    for (const def of allDefs) {
-      const isCar = !!def.isCarOnly;
-      const cellW = isCar ? 3.2 : (def.mixCars ? 2.5 : 1.78);
-      const depth = isCar ? 5.8 : (def.rows >= 2 ? 8.6 : 4.2);
-      const width = def.cols * cellW + 1.8;
-      const rd = findNearestRoadInfo(def.x, def.z, data);
-      let x = def.x, z = def.z;
-      const yaw = def.yawHint !== undefined ? def.yawHint : -rd.ang;
-
-      // Gentle nudge if lot center sits right inside a building/court polygon
-      if (isSpotBlocked(x, z, data)) {
-        for (let r = 4; r <= 18; r += 4) {
-          let moved = false;
-          for (let a = 0; a < 8; a++) {
-            const ang = (a / 8) * Math.PI * 2;
-            const nx = def.x + Math.cos(ang) * r;
-            const nz = def.z + Math.sin(ang) * r;
-            if (!isSpotBlocked(nx, nz, data)) { x = nx; z = nz; moved = true; break; }
-          }
-          if (moved) break;
-        }
-      }
-
-      const baseY = Math.max(1.5, terrainApi.getRawDemHeight(x, z));
-      const lotObj = {
-        ...def,
-        x, z, y: baseY,
-        width, depth, cellW, yaw,
-        isCarOnly: isCar
-      };
-      if (def.isOfficial) lots.push(lotObj);
-      else bays.push(lotObj);
+    for (const def of PARKING_LOT_DEFS) {
+      const cellW = 1.06; // Real Taiwanese campus scooter stall width!
+      const depth = def.rows >= 4 ? 15.0 : 7.6;
+      const width = def.cols * cellW + 2.0;
+      const y = Math.max(1.5, terrainApi.getRawDemHeight(def.x, def.z));
+      lots.push({ ...def, isOfficial: true, isCarOnly: false, cellW, width, depth, yaw: def.yawHint || 0, y, cap: def.cols * def.rows });
     }
-
+    for (const def of CAR_LOT_DEFS) {
+      const cellW = 2.85;
+      const depth = 6.2;
+      const width = def.cols * cellW + 1.8;
+      const y = Math.max(1.5, terrainApi.getRawDemHeight(def.x, def.z));
+      carLots.push({ ...def, isOfficial: true, isCarOnly: true, cellW, width, depth, yaw: def.yawHint || 0, y, cap: def.cols });
+    }
     prepared = true;
   }
 
@@ -838,17 +961,27 @@ window.NSYSU.vehicles = (function () {
     return t * t * (3 - 2 * t);
   }
 
-  // Smooth flat pad grading under all 21 official scooter parking lots & roadside bays!
+  function isPointInParkingLot(x, z, pad = 2.0) {
+    const all = lots.concat(carLots);
+    for (let i = 0; i < all.length; i++) {
+      const lt = all[i];
+      const relX = x - lt.x, relZ = z - lt.z;
+      const cos = Math.cos(lt.yaw), sin = Math.sin(lt.yaw);
+      const lx = relX * cos - relZ * sin;
+      const lz = relX * sin + relZ * cos;
+      if (Math.abs(lx) < lt.width * 0.5 + pad && Math.abs(lz) < lt.depth * 0.5 + pad) return true;
+    }
+    return false;
+  }
+
   function getLotGradedHeight(x, z, h) {
     if (!prepared) return h;
-    const all = lots.concat(bays);
+    const all = lots.concat(carLots);
     let bestW = 0, wSum = 0, hSum = 0;
     for (let i = 0; i < all.length; i++) {
       const lt = all[i];
-      const hw = lt.width * 0.5;
-      const hd = lt.depth * 0.5;
-      const flatR = Math.max(hw, hd) + 1.4;
-      const blendR = flatR + 8.5;
+      const flatR = Math.max(lt.width, lt.depth) * 0.52 + 1.2;
+      const blendR = flatR + 9.0;
       const d = Math.hypot(x - lt.x, z - lt.z);
       if (d >= blendR) continue;
       const w = 1.0 - smoothstep(flatR, blendR, d);
@@ -860,34 +993,35 @@ window.NSYSU.vehicles = (function () {
     return h * (1 - bestW) + (hSum / wSum) * bestW;
   }
 
-  function buildInstancedPools(scene) {
+  function buildInstancedPools() {
     const counts = {};
     for (const id of Object.keys(MODELS)) counts[id] = 0;
     for (const s of parkedSlots) counts[s.modelId] = (counts[s.modelId] || 0) + 1;
 
     instPools = {};
     for (const modelId of Object.keys(MODELS)) {
-      const maxCount = (counts[modelId] || 0) + 56; // +56 spare dynamic slots for dismounted/re-parked rides!
-      const geos = buildStaticModelGeos(modelId);
+      const maxCount = (counts[modelId] || 0) + 48;
       const spec = MODELS[modelId];
+      const mp = buildModelParts(modelId);
+      const bodyGeo = mergeColoredParts(mp.body);
+      const trimGeo = mergeColoredParts(mp.trim);
       const bodyMat = new THREE.MeshStandardMaterial({
         color: 0xffffff,
-        roughness: spec.kind === 'car' ? 0.34 : 0.42,
-        metalness: spec.kind === 'car' ? 0.40 : 0.22
+        roughness: spec.kind === 'car' ? (modelId === 'audi_a6' ? 0.20 : 0.28) : 0.30,
+        metalness: spec.kind === 'car' ? (modelId === 'audi_a6' ? 0.58 : 0.42) : 0.32
       });
       const trimMat = new THREE.MeshStandardMaterial({
         vertexColors: true,
-        roughness: 0.72,
-        metalness: 0.18
+        roughness: 0.48,
+        metalness: 0.30
       });
-      const bodyMesh = new THREE.InstancedMesh(geos.bodyGeo, bodyMat, maxCount);
-      const trimMesh = new THREE.InstancedMesh(geos.trimGeo, trimMat, maxCount);
+      const bodyMesh = new THREE.InstancedMesh(bodyGeo, bodyMat, maxCount);
+      const trimMesh = new THREE.InstancedMesh(trimGeo, trimMat, maxCount);
       bodyMesh.castShadow = true;
       bodyMesh.receiveShadow = true;
       trimMesh.receiveShadow = true;
       bodyMesh.frustumCulled = false;
       trimMesh.frustumCulled = false;
-      // Hide unused slots initially
       for (let i = 0; i < maxCount; i++) {
         bodyMesh.setMatrixAt(i, zeroMat);
         trimMesh.setMatrixAt(i, zeroMat);
@@ -900,11 +1034,7 @@ window.NSYSU.vehicles = (function () {
       grp.add(trimMesh);
       instPools[modelId] = { bodyMesh, trimMesh, nextIdx: 0, maxCount };
     }
-
-    // Write all initial parked slots into the pools
-    for (const s of parkedSlots) {
-      assignPoolSlot(s);
-    }
+    for (const s of parkedSlots) assignPoolSlot(s);
   }
 
   function assignPoolSlot(s) {
@@ -920,7 +1050,8 @@ window.NSYSU.vehicles = (function () {
     if (!pool || s.poolIdx === undefined) return;
     if (s.active) {
       dummy.position.set(s.x, s.y, s.z);
-      dummy.rotation.set(0, s.yaw, s.modelId === 'youbike' ? 0.04 : 0.03);
+      const lean = s.kind === 'scooter' ? -0.055 : (s.modelId === 'youbike' ? 0.04 : 0);
+      dummy.rotation.set(0, s.yaw, lean);
       dummy.scale.set(1, 1, 1);
       dummy.updateMatrix();
       pool.bodyMesh.setMatrixAt(s.poolIdx, dummy.matrix);
@@ -935,22 +1066,21 @@ window.NSYSU.vehicles = (function () {
     pool.trimMesh.instanceMatrix.needsUpdate = true;
   }
 
-  function addParkedEntry(modelId, x, y, z, yaw, colorHex) {
+  function addParkedEntry(modelId, x, y, z, yaw, colorHex, plateOverride) {
     const spec = MODELS[modelId] || MODELS.mmbcu;
     const cObj = colorHex !== undefined ? nearestColorObj(modelId, colorHex) : pick(spec.colors);
     const entry = {
       id: 'pk_' + parkedSlots.length,
-      modelId,
-      kind: spec.kind,
-      spec,
-      colorHex: cObj.hex,
-      colorName: cObj.name,
-      plate: randPlate(spec.platePrefix),
+      modelId, kind: spec.kind, spec,
+      colorHex: cObj.hex, colorName: cObj.name,
+      plate: plateOverride || randPlate(spec.platePrefix),
       x, y, z, yaw,
       active: true,
-      colRadius: spec.colRadius
+      colRadius: spec.colRadius,
+      _gridKey: null
     };
     parkedSlots.push(entry);
+    registerInGrid(entry);
     return entry;
   }
 
@@ -959,44 +1089,33 @@ window.NSYSU.vehicles = (function () {
     const cy = meshH(lot.x, lot.z) + 0.28;
     lot.deckY = cy;
 
-    // Painted asphalt stall grid pad conforming gently over the graded flat pad
     const padGeo = new THREE.PlaneGeometry(lot.width, lot.depth);
     padGeo.rotateX(-Math.PI / 2);
-    const padMat = new THREE.MeshStandardMaterial({
+    const pad = new THREE.Mesh(padGeo, new THREE.MeshStandardMaterial({
       map: tx.getParkingLotTexture(lot.cols, lot.rows, lot.isCarOnly),
       roughness: 0.88,
       polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3
-    });
-    const pad = new THREE.Mesh(padGeo, padMat);
+    }));
     pad.position.set(lot.x, cy, lot.z);
     pad.rotation.y = lot.yaw;
     pad.renderOrder = 3;
     pad.receiveShadow = true;
     grp.add(pad);
 
-    // Sleek 4.8m high frosted polycarbonate campus scooter canopy (clear sightlines & zero center pole!)
+    // Sleek 4.8m high translucent frosted polycarbonate carports (dual spans on 4-row lots!)
     if (lot.hasCanopy) {
       const canGrp = new THREE.Group();
       canGrp.position.set(lot.x, cy, lot.z);
       canGrp.rotation.y = lot.yaw;
       const roofY = 4.8;
-      const roof = new THREE.Mesh(
-        new THREE.BoxGeometry(lot.width + 0.6, 0.14, lot.depth + 0.5),
-        new THREE.MeshStandardMaterial({ color: 0x8fb0c9, roughness: 0.35, metalness: 0.25, transparent: true, opacity: 0.62 })
-      );
-      roof.position.y = roofY;
-      roof.castShadow = true; roof.receiveShadow = true;
-      canGrp.add(roof);
+      const roofMat = new THREE.MeshStandardMaterial({ color: 0x8fb0c9, roughness: 0.35, metalness: 0.25, transparent: true, opacity: 0.62 });
       const beamMat = new THREE.MeshStandardMaterial({ color: 0x3b444e, roughness: 0.55, metalness: 0.65 });
-      const frontBeam = new THREE.Mesh(new THREE.BoxGeometry(lot.width + 0.6, 0.18, 0.16), beamMat);
-      frontBeam.position.set(0, roofY - 0.08, lot.depth * 0.48);
-      canGrp.add(frontBeam);
-      const backBeam = new THREE.Mesh(new THREE.BoxGeometry(lot.width + 0.6, 0.18, 0.16), beamMat);
-      backBeam.position.set(0, roofY - 0.08, -lot.depth * 0.48);
-      canGrp.add(backBeam);
+      const roof = new THREE.Mesh(new THREE.BoxGeometry(lot.width + 0.6, 0.14, lot.depth + 0.4), roofMat);
+      roof.position.y = roofY; roof.castShadow = true; roof.receiveShadow = true;
+      canGrp.add(roof);
       const postGeo = new THREE.CylinderGeometry(0.095, 0.11, roofY, 8);
-      for (const sx of [-lot.width * 0.47, lot.width * 0.47]) {
-        for (const sz of [-lot.depth * 0.45, lot.depth * 0.45]) {
+      for (const sx of [-lot.width * 0.47, 0, lot.width * 0.47]) {
+        for (const sz of [-lot.depth * 0.46, lot.depth * 0.46]) {
           const p = new THREE.Mesh(postGeo, beamMat);
           p.position.set(sx, roofY * 0.5, sz);
           canGrp.add(p);
@@ -1005,63 +1124,53 @@ window.NSYSU.vehicles = (function () {
       grp.add(canGrp);
     }
 
-    // Authentic NSYSU Blue P Parking Signboard
-    if (!lot.noSign) {
-      const cosY = Math.cos(lot.yaw), sinY = Math.sin(lot.yaw);
-      const lx = lot.width * 0.5 + 0.85, lz = lot.depth * 0.42;
-      const sx = lot.x + lx * cosY + lz * sinY;
-      const sz = lot.z - lx * sinY + lz * cosY;
-      const sy = meshH(sx, sz) + 0.18;
-      const signGrp = new THREE.Group();
-      signGrp.position.set(sx, sy, sz);
-      signGrp.rotation.y = lot.yaw;
-      const post = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.055, 0.065, 2.75, 8),
-        new THREE.MeshStandardMaterial({ color: 0x5c646d, roughness: 0.5, metalness: 0.6 })
-      );
-      post.position.y = 1.38;
-      signGrp.add(post);
-      const sTex = tx.getParkingSignTexture(lot.id, lot.name);
-      const board = new THREE.Mesh(
-        new THREE.BoxGeometry(2.35, 0.90, 0.08),
-        [
-          new THREE.MeshStandardMaterial({ color: 0x1456a0 }),
-          new THREE.MeshStandardMaterial({ color: 0x1456a0 }),
-          new THREE.MeshStandardMaterial({ color: 0x1456a0 }),
-          new THREE.MeshStandardMaterial({ color: 0x1456a0 }),
-          new THREE.MeshBasicMaterial({ map: sTex }),
-          new THREE.MeshBasicMaterial({ map: sTex })
-        ]
-      );
-      board.position.y = 2.62;
-      signGrp.add(board);
-      grp.add(signGrp);
-    }
-
-    // Populate diverse Taiwanese campus scooters/cars neatly inside the painted stalls (~80% full!)
+    // Authentic NSYSU Blue P Signboard
     const cosY = Math.cos(lot.yaw), sinY = Math.sin(lot.yaw);
-    for (let r = 0; r < lot.rows; r++) {
+    const lxS = lot.width * 0.5 + 0.9, lzS = lot.depth * 0.42;
+    const sx = lot.x + lxS * cosY + lzS * sinY;
+    const sz = lot.z - lxS * sinY + lzS * cosY;
+    const sy = meshH(sx, sz) + 0.18;
+    const signGrp = new THREE.Group();
+    signGrp.position.set(sx, sy, sz);
+    signGrp.rotation.y = lot.yaw;
+    const post = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.07, 2.9, 8), new THREE.MeshStandardMaterial({ color: 0x5c646d, roughness: 0.5, metalness: 0.6 }));
+    post.position.y = 1.45; signGrp.add(post);
+    const subLabel = lot.isCarOnly ? `汽車格 · ${lot.cap}車位` : `機車格 · ${lot.cap}車位`;
+    const sTex = tx.getParkingSignTexture(lot.id, lot.name, subLabel);
+    const board = new THREE.Mesh(new THREE.BoxGeometry(2.55, 0.96, 0.08), [
+      new THREE.MeshStandardMaterial({ color: 0x1456a0 }), new THREE.MeshStandardMaterial({ color: 0x1456a0 }),
+      new THREE.MeshStandardMaterial({ color: 0x1456a0 }), new THREE.MeshStandardMaterial({ color: 0x1456a0 }),
+      new THREE.MeshBasicMaterial({ map: sTex }), new THREE.MeshBasicMaterial({ map: sTex })
+    ]);
+    board.position.y = 2.75; signGrp.add(board);
+    grp.add(signGrp);
+
+    // Populate authentic tightly packed NSYSU campus scooter rows (~78% natural occupancy) & car zones!
+    const rowFracs = lot.rows >= 4 ? [-0.39, -0.09, 0.09, 0.39] : (lot.rows >= 2 ? [-0.32, 0.32] : [0]);
+    for (let ri = 0; ri < rowFracs.length; ri++) {
       for (let c = 0; c < lot.cols; c++) {
-        // Leave ~18% open spaces so parking lots look realistic & invite players to park!
-        if (lot.isOfficial && Math.random() < 0.18 && !(c === 0 && r === 0)) continue;
-        const lx = -lot.width * 0.5 + 0.9 + (c + 0.5) * lot.cellW;
-        const lz = lot.rows >= 2
-          ? (r === 0 ? -lot.depth * 0.28 : lot.depth * 0.28)
-          : 0;
+        if (!lot.hasVipA6 && Math.random() < (lot.isCarOnly ? 0.16 : 0.22) && !(c === 0 && ri === 0)) continue;
+        const lx = -lot.width * 0.5 + (lot.isCarOnly ? 0.9 : 1.0) + (c + 0.5) * lot.cellW;
+        const lz = rowFracs[ri] * lot.depth;
         const wx = lot.x + lx * cosY + lz * sinY;
         const wz = lot.z - lx * sinY + lz * cosY;
-        const wy = cy;
-        const vYaw = lot.yaw + (r === 0 ? Math.PI : 0) + (Math.random() - 0.5) * 0.08;
+        const faceOut = (ri === 0 || ri === 2) ? Math.PI : 0;
+        const vYaw = lot.yaw + faceOut + (Math.random() - 0.5) * (lot.isCarOnly ? 0.03 : 0.08);
 
-        let modelId = randomScooterModel();
         if (lot.isCarOnly) {
-          modelId = c === 0 ? 'pickup' : 'sedan';
-        } else if (lot.mixCars) {
-          if (c === 0) modelId = 'pickup';
-          else if (c === lot.cols - 1) modelId = 'sedan';
-          else modelId = randomScooterModel();
+          if (lot.hasVipA6 && c === 0) {
+            // User's beloved Audi A6 Sedan 40 TFSI 2.0L (Daytona Gray, AUD-4020)!
+            addParkedEntry('audi_a6', wx, cy, wz, vYaw, 0x4b525c, 'AUD-4020');
+          } else if (lot.hasVipA6 && c === 1) {
+            addParkedEntry('audi_a6', wx, cy, wz, vYaw, 0xf2f5f9, 'AUD-2024');
+          } else {
+            const cr = Math.random();
+            const mId = cr < 0.28 ? 'audi_a6' : (cr < 0.78 ? 'sedan' : 'pickup');
+            addParkedEntry(mId, wx, cy, wz, vYaw);
+          }
+        } else {
+          addParkedEntry(randomScooterModel(), wx, cy, wz, vYaw);
         }
-        addParkedEntry(modelId, wx, wy, wz, vYaw);
       }
     }
   }
@@ -1090,63 +1199,24 @@ window.NSYSU.vehicles = (function () {
     }
   }
 
-  // Build 14 live AI campus traffic vehicles cruising real road loops (GTA Hijacking!)
   function spawnTraffic(meshH) {
     const loops = [
-      {
-        name: '蓮海路南北線',
-        pts: [
-          [-96, 240], [-104, 120], [-112, 0], [-114, -108],
-          [-106, -168], [-94, -182], [-106, -196], [-118, -182],
-          [-114, -108], [-108, 25], [-92, 165], [-66, 246]
-        ]
-      },
-      {
-        name: '海工海科院線',
-        pts: [
-          [-120, -185], [-168, -212], [-212, -278], [-234, -396],
-          [-262, -495], [-310, -525], [-380, -580], [-250, -505],
-          [-225, -390], [-204, -274], [-160, -206]
-        ]
-      },
-      {
-        name: '海堤夕陽線',
-        pts: [
-          [14, 248], [-58, 248], [-132, 248], [-192, 340],
-          [-218, 466], [-320, 440], [-420, 408], [-210, 462],
-          [-125, 258], [-20, 258], [60, 258]
-        ]
-      },
-      {
-        name: '圓環翠亨道線',
-        pts: [
-          [-92, -182], [-56, -158], [22, -160], [112, -165],
-          [196, -152], [238, -142], [185, -160], [95, -156],
-          [20, -158], [-52, -156], [-86, -172]
-        ]
-      },
-      {
-        name: '文學院柴山線',
-        pts: [
-          [-265, -525], [-310, -622], [-348, -765], [-438, -812],
-          [-490, -838], [-440, -814], [-342, -762], [-304, -618]
-        ]
-      }
+      { pts: [[-96, 240], [-104, 120], [-112, 0], [-114, -108], [-106, -168], [-94, -182], [-106, -196], [-118, -182], [-114, -108], [-108, 25], [-92, 165], [-66, 246]] },
+      { pts: [[-120, -185], [-168, -212], [-212, -278], [-234, -396], [-262, -495], [-310, -525], [-380, -580], [-250, -505], [-225, -390], [-204, -274], [-160, -206]] },
+      { pts: [[14, 248], [-58, 248], [-132, 248], [-192, 340], [-218, 466], [-320, 440], [-420, 408], [-210, 462], [-125, 258], [-20, 258], [60, 258]] },
+      { pts: [[-92, -182], [-56, -158], [22, -160], [112, -165], [196, -152], [238, -142], [185, -160], [95, -156], [20, -158], [-52, -156], [-86, -172]] },
+      { pts: [[-265, -525], [-310, -622], [-348, -765], [-438, -812], [-490, -838], [-440, -814], [-342, -762], [-304, -618]] }
     ];
-
     const roster = [
-      { loop: 0, modelId: 'jetsl' }, { loop: 0, modelId: 'gogoro' },
-      { loop: 0, modelId: 'sedan' }, { loop: 0, modelId: 'mmbcu' },
-      { loop: 1, modelId: 'drg' },   { loop: 1, modelId: 'cygnus' },
-      { loop: 1, modelId: 'pickup' },{ loop: 2, modelId: 'many' },
-      { loop: 2, modelId: 'sedan' }, { loop: 2, modelId: 'duke' },
-      { loop: 3, modelId: 'mmbcu' }, { loop: 3, modelId: 'gogoro' },
-      { loop: 4, modelId: 'jetsl' }, { loop: 4, modelId: 'drg' }
+      { loop: 0, modelId: 'audi_a6' }, { loop: 0, modelId: 'jetsl' },
+      { loop: 0, modelId: 'gogoro' },  { loop: 0, modelId: 'mmbcu' },
+      { loop: 1, modelId: 'drg' },     { loop: 1, modelId: 'cygnus' },
+      { loop: 1, modelId: 'pickup' },  { loop: 2, modelId: 'audi_a6' },
+      { loop: 2, modelId: 'many' },    { loop: 2, modelId: 'sedan' },
+      { loop: 3, modelId: 'mmbcu' },   { loop: 3, modelId: 'gogoro' },
+      { loop: 4, modelId: 'jetsl' },   { loop: 4, modelId: 'duke' }
     ];
-
-    const curves = loops.map(lp =>
-      new THREE.CatmullRomCurve3(lp.pts.map(p => new THREE.Vector3(p[0], 0, p[1])), true, 'centripetal', 0.45)
-    );
+    const curves = loops.map(lp => new THREE.CatmullRomCurve3(lp.pts.map(p => new THREE.Vector3(p[0], 0, p[1])), true, 'centripetal', 0.45));
 
     trafficAgents = [];
     for (let i = 0; i < roster.length; i++) {
@@ -1157,9 +1227,7 @@ window.NSYSU.vehicles = (function () {
       const hero = createHeroVehicle(r.modelId, colObj.hex, plate, false);
       let rider = null;
       if (spec.kind === 'scooter' && window.NSYSU.character) {
-        rider = window.NSYSU.character.createCharacter({
-          shirtColor: pick(['#2b6cb0', '#c53030', '#2f855a', '#d69e2e', '#6b46c1', '#38b2ac'])
-        });
+        rider = window.NSYSU.character.createCharacter({ shirtColor: pick(['#2b6cb0', '#c53030', '#2f855a', '#d69e2e', '#6b46c1', '#38b2ac']) });
         rider.group.position.set(0, 0.24, 0.16);
         hero.group.add(rider.group);
       }
@@ -1169,22 +1237,13 @@ window.NSYSU.vehicles = (function () {
       const y0 = meshH(p0.x, p0.z) + 0.28;
       hero.group.position.set(p0.x, y0, p0.z);
       grp.add(hero.group);
-
       trafficAgents.push({
-        id: 'tr_' + i,
-        curve,
-        t,
+        id: 'tr_' + i, curve, t,
         speedT: spec.kind === 'car' ? 0.011 : 0.016,
-        speedScale: 1,
-        honkCd: 0,
-        modelId: r.modelId,
-        spec,
-        colorHex: colObj.hex,
-        colorName: colObj.name,
-        plate,
-        hero,
-        rider,
-        x: p0.x, y: y0, z: p0.z, yaw: 0
+        speedScale: 1, honkCd: 0,
+        modelId: r.modelId, spec,
+        colorHex: colObj.hex, colorName: colObj.name, plate,
+        hero, rider, x: p0.x, y: y0, z: p0.z, yaw: 0
       });
     }
   }
@@ -1195,14 +1254,13 @@ window.NSYSU.vehicles = (function () {
     const meshH = (x, z) => terrainApi.getMeshHeight ? terrainApi.getMeshHeight(x, z) : terrainApi.getTerrainHeight(x, z);
 
     for (const lot of lots) buildLotVisuals(lot, meshH);
-    for (const bay of bays) buildLotVisuals(bay, meshH);
+    for (const lot of carLots) buildLotVisuals(lot, meshH);
     buildYouBikeDocks(meshH);
-    buildInstancedPools(scene);
+    buildInstancedPools();
     spawnTraffic(meshH);
 
-    // Subtle pulsing ground highlight ring for the nearest claimable vehicle
     targetRing = new THREE.Mesh(
-      new THREE.RingGeometry(1.15, 1.48, 28),
+      new THREE.RingGeometry(1.15, 1.48, 32),
       new THREE.MeshBasicMaterial({ color: 0x38f2ff, side: THREE.DoubleSide, transparent: true, opacity: 0.85, depthWrite: false })
     );
     targetRing.rotation.x = -Math.PI / 2;
@@ -1214,25 +1272,30 @@ window.NSYSU.vehicles = (function () {
     built = true;
   }
 
-  // Solid collision against all ACTIVE parked scooters/cars (stolen ones immediately disappear!)
+  // O(1) spatial-hashed collision across 1,200+ parked scooters & cars!
   function resolveParkedCollision(x, z, y, radius) {
     if (!built) return { x, z };
     let cx = x, cz = z;
+    const gx0 = Math.floor((cx - 4) / GRID_CELL);
+    const gx1 = Math.floor((cx + 4) / GRID_CELL);
+    const gz0 = Math.floor((cz - 4) / GRID_CELL);
+    const gz1 = Math.floor((cz + 4) / GRID_CELL);
     for (let pass = 0; pass < 2; pass++) {
-      for (let i = 0; i < parkedSlots.length; i++) {
-        const s = parkedSlots[i];
-        if (!s.active) continue;
-        if (Math.abs(y - s.y) > 2.0) continue;
-        const dx = cx - s.x, dz = cz - s.z;
-        const minR = radius + s.colRadius * 0.72;
-        if (Math.abs(dx) > minR || Math.abs(dz) > minR) continue;
-        const d = Math.hypot(dx, dz);
-        if (d < minR) {
-          if (d < 0.001) { cx += minR; }
-          else {
-            const push = minR - d;
-            cx += (dx / d) * push;
-            cz += (dz / d) * push;
+      for (let gx = gx0; gx <= gx1; gx++) {
+        for (let gz = gz0; gz <= gz1; gz++) {
+          const arr = parkedGrid.get(gridKey(gx, gz));
+          if (!arr) continue;
+          for (let i = 0; i < arr.length; i++) {
+            const s = arr[i];
+            if (!s.active || Math.abs(y - s.y) > 2.0) continue;
+            const dx = cx - s.x, dz = cz - s.z;
+            const minR = radius + s.colRadius * 0.66;
+            if (Math.abs(dx) > minR || Math.abs(dz) > minR) continue;
+            const d = Math.hypot(dx, dz);
+            if (d < minR) {
+              if (d < 0.001) cx += minR;
+              else { const push = minR - d; cx += (dx / d) * push; cz += (dz / d) * push; }
+            }
           }
         }
       }
@@ -1244,20 +1307,28 @@ window.NSYSU.vehicles = (function () {
     if (!built) return null;
     let best = null;
     let bestD = maxDist;
+    const gx0 = Math.floor((px - 6) / GRID_CELL);
+    const gx1 = Math.floor((px + 6) / GRID_CELL);
+    const gz0 = Math.floor((pz - 6) / GRID_CELL);
+    const gz1 = Math.floor((pz + 6) / GRID_CELL);
 
-    for (let i = 0; i < parkedSlots.length; i++) {
-      const s = parkedSlots[i];
-      if (!s.active) continue;
-      const d = Math.hypot(px - s.x, pz - s.z);
-      if (d < Math.min(4.0, bestD)) {
-        bestD = d;
-        best = {
-          type: 'parked',
-          entry: s,
-          dist: d,
-          x: s.x, y: s.y, z: s.z,
-          promptLabel: `按 [F] / [E] 騎走 ${s.spec.name}（${s.colorName} · ${s.plate}）`
-        };
+    for (let gx = gx0; gx <= gx1; gx++) {
+      for (let gz = gz0; gz <= gz1; gz++) {
+        const arr = parkedGrid.get(gridKey(gx, gz));
+        if (!arr) continue;
+        for (let i = 0; i < arr.length; i++) {
+          const s = arr[i];
+          if (!s.active) continue;
+          const d = Math.hypot(px - s.x, pz - s.z);
+          if (d < Math.min(4.2, bestD)) {
+            bestD = d;
+            const star = s.modelId === 'audi_a6' ? '★ 駕駛愛車 ' : '騎走 ';
+            best = {
+              type: 'parked', entry: s, dist: d, x: s.x, y: s.y, z: s.z,
+              promptLabel: `按 [F] / [E] ${star}${s.spec.name}（${s.colorName} · ${s.plate}）`
+            };
+          }
+        }
       }
     }
     for (let i = 0; i < trafficAgents.length; i++) {
@@ -1266,10 +1337,7 @@ window.NSYSU.vehicles = (function () {
       if (d < bestD) {
         bestD = d;
         best = {
-          type: 'traffic',
-          entry: ag,
-          dist: d,
-          x: ag.x, y: ag.y, z: ag.z,
+          type: 'traffic', entry: ag, dist: d, x: ag.x, y: ag.y, z: ag.z,
           promptLabel: `按 [F] / [E] 攔下借騎 ${ag.spec.name}（${ag.colorName} · ${ag.plate}）`
         };
       }
@@ -1280,9 +1348,7 @@ window.NSYSU.vehicles = (function () {
   function spawnDisplacedNpc(x, y, z, yaw, shirtColor) {
     if (!window.NSYSU.character || !grp) return;
     const parts = window.NSYSU.character.createCharacter({ shirtColor: shirtColor || '#e06655' });
-    const sideX = x + Math.cos(yaw) * 1.9;
-    const sideZ = z - Math.sin(yaw) * 1.9;
-    parts.group.position.set(sideX, y, sideZ);
+    parts.group.position.set(x + Math.cos(yaw) * 1.9, y, z - Math.sin(yaw) * 1.9);
     parts.group.rotation.y = yaw + Math.PI * 0.5;
     grp.add(parts.group);
     displacedNpcs.push({ parts, life: 16, phase: 0, baseY: y });
@@ -1293,72 +1359,48 @@ window.NSYSU.vehicles = (function () {
     if (cand.type === 'parked') {
       const s = cand.entry;
       s.active = false;
+      unregisterFromGrid(s);
       updateSlotMatrix(s);
-      return {
-        modelId: s.modelId,
-        colorHex: s.colorHex,
-        colorName: s.colorName,
-        plate: s.plate,
-        spec: s.spec
-      };
+      return { modelId: s.modelId, colorHex: s.colorHex, colorName: s.colorName, plate: s.plate, spec: s.spec };
     } else if (cand.type === 'traffic') {
       const ag = cand.entry;
-      const out = {
-        modelId: ag.modelId,
-        colorHex: ag.colorHex,
-        colorName: ag.colorName,
-        plate: ag.plate,
-        spec: ag.spec
-      };
-      // Displace NPC rider onto roadside with surprised hop + toast!
+      const out = { modelId: ag.modelId, colorHex: ag.colorHex, colorName: ag.colorName, plate: ag.plate, spec: ag.spec };
       spawnDisplacedNpc(ag.x, ag.y, ag.z, ag.yaw, '#e87a52');
       const lines = HIJACK_TOASTS[ag.modelId] || ['「欸同學借你騎記得停回停車場！」'];
       if (window.NSYSU.ui) window.NSYSU.ui.toast(pick(lines));
-      if (window.NSYSU.audio && window.NSYSU.audio.playHorn) window.NSYSU.audio.playHorn(ag.spec.kind);
-
-      // Respawn this traffic slot on the far side of its loop with a fresh color & plate
+      if (window.NSYSU.audio && window.NSYSU.audio.playHorn) window.NSYSU.audio.playHorn(ag.modelId === 'audi_a6' ? 'audi_a6' : ag.spec.kind);
       ag.t = (ag.t + 0.48) % 1;
       const newCol = pick(ag.spec.colors);
-      ag.colorHex = newCol.hex;
-      ag.colorName = newCol.name;
-      ag.plate = randPlate(ag.spec.platePrefix);
+      ag.colorHex = newCol.hex; ag.colorName = newCol.name; ag.plate = randPlate(ag.spec.platePrefix);
       if (ag.hero && ag.hero.bodyMat) {
         if (ag.modelId === 'mmbcu' && window.NSYSU.mmbcu) {
           const cwMap = { 0x2c5c46: 'mambaGreen', 0xdce3e8: 'pearlWhite', 0x20252c: 'obsidianBlack', 0x2d4f6b: 'steelBlue' };
           window.NSYSU.mmbcu.applyColorway(ag.hero, cwMap[newCol.hex] || 'mambaGreen');
-        } else {
-          ag.hero.bodyMat.color.setHex(newCol.hex);
-        }
+        } else ag.hero.bodyMat.color.setHex(newCol.hex);
       }
       return out;
     }
     return null;
   }
 
-  // Leave the player's current vehicle physically parked on the spot (reuses pool or allocates spare slot!)
   function parkVehicleAt(vehData, x, y, z, yaw) {
     if (!vehData || !built) return;
-    // Try recycling an inactive slot of the same model first
     let reused = parkedSlots.find(s => !s.active && s.modelId === vehData.modelId);
     if (reused) {
       reused.x = x; reused.y = y; reused.z = z; reused.yaw = yaw;
-      reused.colorHex = vehData.colorHex;
-      reused.colorName = vehData.colorName;
-      reused.plate = vehData.plate;
+      reused.colorHex = vehData.colorHex; reused.colorName = vehData.colorName; reused.plate = vehData.plate;
       reused.active = true;
+      registerInGrid(reused);
       updateSlotMatrix(reused);
       return;
     }
-    const entry = addParkedEntry(vehData.modelId, x, y, z, yaw, vehData.colorHex);
-    entry.plate = vehData.plate;
+    const entry = addParkedEntry(vehData.modelId, x, y, z, yaw, vehData.colorHex, vehData.plate);
     assignPoolSlot(entry);
   }
 
   function update(dt, playerState, isNight = 0) {
     if (!built) return;
     const terrain = window.NSYSU.terrain;
-
-    // Animate moving AI traffic vehicles (brake & yield when walking player steps in front!)
     for (let i = 0; i < trafficAgents.length; i++) {
       const ag = trafficAgents[i];
       if (ag.honkCd > 0) ag.honkCd -= dt;
@@ -1367,9 +1409,8 @@ window.NSYSU.vehicles = (function () {
       ag.speedScale = THREE.MathUtils.lerp(ag.speedScale, shouldYield ? 0 : 1, dt * 6);
       if (shouldYield && ag.honkCd <= 0 && distPlayer < 5.5) {
         ag.honkCd = 5.5;
-        if (window.NSYSU.audio && window.NSYSU.audio.playHorn) window.NSYSU.audio.playHorn(ag.spec.kind);
+        if (window.NSYSU.audio && window.NSYSU.audio.playHorn) window.NSYSU.audio.playHorn(ag.modelId === 'audi_a6' ? 'audi_a6' : ag.spec.kind);
       }
-
       ag.t = (ag.t + dt * ag.speedT * ag.speedScale) % 1;
       const p = ag.curve.getPointAt(ag.t);
       const pn = ag.curve.getPointAt((ag.t + 0.012) % 1);
@@ -1378,50 +1419,34 @@ window.NSYSU.vehicles = (function () {
       ag.x = p.x; ag.y = py; ag.z = p.z; ag.yaw = yaw;
       ag.hero.group.position.set(p.x, py, p.z);
       ag.hero.group.rotation.y = yaw;
-
-      // Wheel spin & brake light feedback
       const effSpd = ag.speedScale * (ag.spec.kind === 'car' ? 12 : 14);
       if (ag.hero.wheels) {
-        const spin = -effSpd * dt / (ag.spec.kind === 'car' ? 0.34 : 0.24);
+        const spin = -effSpd * dt / (ag.spec.wheelRad || 0.24);
         for (const w of ag.hero.wheels) w.rotation.x += spin;
       }
-      if (ag.hero.tailMat) {
-        ag.hero.tailMat.emissiveIntensity = shouldYield ? 3.0 : (isNight > 0.25 ? 1.8 : 1.0);
-      }
+      if (ag.hero.tailMat) ag.hero.tailMat.emissiveIntensity = shouldYield ? 3.2 : (isNight > 0.25 ? 1.8 : 1.0);
       if (ag.rider && window.NSYSU.character) {
         window.NSYSU.character.animate(ag.rider, { mode: 'scooter', speed: effSpd, onGround: true, dt });
       }
     }
 
-    // Animate surprised dismounted NPC pedestrians
     for (let i = displacedNpcs.length - 1; i >= 0; i--) {
       const n = displacedNpcs[i];
-      n.life -= dt;
-      n.phase += dt * 7;
-      if (n.life > 14.5) {
-        n.parts.group.position.y = n.baseY + Math.abs(Math.sin(n.phase)) * 0.28;
-      } else {
-        n.parts.group.position.y = n.baseY;
-      }
-      if (n.life <= 0) {
-        grp.remove(n.parts.group);
-        displacedNpcs.splice(i, 1);
-      }
+      n.life -= dt; n.phase += dt * 7;
+      n.parts.group.position.y = n.life > 14.5 ? n.baseY + Math.abs(Math.sin(n.phase)) * 0.28 : n.baseY;
+      if (n.life <= 0) { grp.remove(n.parts.group); displacedNpcs.splice(i, 1); }
     }
 
-    // Update pulsing target ring under nearest claimable vehicle when walking
     if (playerState.mode === 'walk') {
       currentHighlight = findNearestClaimable(playerState.x, playerState.z, 5.6);
       if (currentHighlight && targetRing) {
         targetRing.visible = true;
         targetRing.position.set(currentHighlight.x, currentHighlight.y + 0.08, currentHighlight.z);
-        const pulse = 1 + Math.sin(performance.now() * 0.008) * 0.09;
-        const radScale = currentHighlight.type === 'traffic' ? 1.15 : (currentHighlight.entry.kind === 'car' ? 1.85 : 0.92);
+        const pulse = 1 + Math.sin(performance.now() * 0.008) * 0.08;
+        const radScale = currentHighlight.type === 'traffic' ? 1.18 : (currentHighlight.entry.kind === 'car' ? 1.98 : 0.88);
         targetRing.scale.setScalar(radScale * pulse);
-        targetRing.material.color.setHex(currentHighlight.type === 'traffic' ? 0xffcb42 : 0x38f2ff);
-      } else if (targetRing) {
-        targetRing.visible = false;
-      }
+        targetRing.material.color.setHex(currentHighlight.entry.modelId === 'audi_a6' ? 0xffd166 : (currentHighlight.type === 'traffic' ? 0xffb830 : 0x38f2ff));
+      } else if (targetRing) targetRing.visible = false;
     } else {
       currentHighlight = null;
       if (targetRing) targetRing.visible = false;
@@ -1434,14 +1459,17 @@ window.NSYSU.vehicles = (function () {
     build,
     update,
     getLotGradedHeight,
+    isPointInParkingLot,
     resolveParkedCollision,
     findNearestClaimable,
     getCurrentHighlight: () => currentHighlight,
     claimVehicle,
     parkVehicleAt,
     createHeroVehicle,
-    getParkingLots: () => lots,
-    getAllParkingSpots: () => lots.concat(bays),
-    getStats: () => ({ lots: lots.length, bays: bays.length, parked: parkedSlots.filter(s => s.active).length, traffic: trafficAgents.length })
+    getParkingLots: () => lots.concat(carLots),
+    getScooterLots: () => lots,
+    getCarLots: () => carLots,
+    getAllParkingSpots: () => lots.concat(carLots),
+    getStats: () => ({ lots: lots.length, carLots: carLots.length, parked: parkedSlots.filter(s => s.active).length, traffic: trafficAgents.length })
   };
 })();

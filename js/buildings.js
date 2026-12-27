@@ -787,17 +787,18 @@ window.NSYSU.buildings = (function () {
     const terrain = window.NSYSU.terrain;
     const dem = data.dem;
     const dummy = new THREE.Object3D();
+    const inParking = (px, pz) => window.NSYSU.vehicles && window.NSYSU.vehicles.isPointInParkingLot && window.NSYSU.vehicles.isPointInParkingLot(px, pz, 3.8);
 
     // 1. Real arched multi-frond Coconut Palms along 西子灣 coastline & 蓮海路!
     const plazaLm = window.NSYSU.config.landmarkDefs.find(d => d.id === 'plaza');
     const palmTrunks = [];
-    for (let i = 0; i < 800 && palmTrunks.length < 165; i++) {
+    for (let i = 0; i < 900 && palmTrunks.length < 165; i++) {
       const x = dem.xMin + Math.random() * (dem.xMax - dem.xMin);
       const z = dem.zMin + Math.random() * (dem.zMax - dem.zMin);
       if (plazaLm && Math.hypot(x - plazaLm.x, z - plazaLm.z) < 20) continue;
       const y = terrain.getTerrainHeight(x, z);
       const dc = terrain.distToCoast(x, z);
-      if (y > 1.2 && y < 14 && dc < 155 && !isInsideAnyBuilding(x, z, 3) && !isNearRoad(x, z, 3.5)) {
+      if (y > 1.2 && y < 14 && dc < 155 && !isInsideAnyBuilding(x, z, 3) && !isNearRoad(x, z, 3.5) && !inParking(x, z)) {
         palmTrunks.push({ x, y, z, s: 0.85 + Math.random() * 0.5, rot: Math.random() * 6.28 });
       }
     }
@@ -826,12 +827,12 @@ window.NSYSU.buildings = (function () {
 
     // 2. Real multi-lobe Banyan / Bodhi Trees (榕樹/菩提樹) — keep spawn center completely clear!
     const banyans = [];
-    for (let i = 0; i < 950 && banyans.length < 210; i++) {
+    for (let i = 0; i < 1100 && banyans.length < 210; i++) {
       const x = dem.xMin + Math.random() * (dem.xMax - dem.xMin);
       const z = dem.zMin + Math.random() * (dem.zMax - dem.zMin);
       if (plazaLm && Math.hypot(x - plazaLm.x, z - plazaLm.z) < 32) continue;
       const y = terrain.getTerrainHeight(x, z);
-      if (y > 2.2 && y < 28 && !isInsideAnyBuilding(x, z, 3.8) && !isNearRoad(x, z, 3.8)) {
+      if (y > 2.2 && y < 28 && !isInsideAnyBuilding(x, z, 3.8) && !isNearRoad(x, z, 3.8) && !inParking(x, z)) {
         banyans.push({ x, y, z, s: 0.78 + Math.random() * 0.62, rot: Math.random() * 6.28 });
       }
     }
@@ -864,7 +865,7 @@ window.NSYSU.buildings = (function () {
       const x = dem.xMin + Math.random() * (dem.xMax - dem.xMin);
       const z = dem.zMin + Math.random() * (dem.zMax - dem.zMin);
       const y = terrain.getTerrainHeight(x, z);
-      if (y > 15 && !isInsideAnyBuilding(x, z, 3.0) && !isNearRoad(x, z, 3.2)) {
+      if (y > 15 && !isInsideAnyBuilding(x, z, 3.0) && !isNearRoad(x, z, 3.2) && !inParking(x, z)) {
         const ti = terrain.getTunnelInfo(x, z);
         if (ti && ti.insideCorridor && y < ti.floorY + 12) continue;
         forest.push({ x, y, z, s: 0.95 + Math.random() * 1.1, rot: Math.random() * 6.28 });

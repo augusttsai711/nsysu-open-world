@@ -315,12 +315,12 @@ window.NSYSU.ui = (function () {
       }
     }
 
-    // Draw all 21 official NSYSU motorcycle parking lots as blue P badges!
+    // Draw all 21 official NSYSU motorcycle parking lots (blue P) + 5 car zones (gold C)!
     if (window.NSYSU.vehicles && window.NSYSU.vehicles.getParkingLots) {
       for (const lt of window.NSYSU.vehicles.getParkingLots()) {
         const lp = worldToCanvas(lt.x, lt.z, w, h);
-        const s = showLabels ? 6.8 : 3.2;
-        ctx.fillStyle = '#1456a0';
+        const s = showLabels ? (lt.isCarOnly ? 6.8 : 7.0) : 3.2;
+        ctx.fillStyle = lt.isCarOnly ? '#b8861c' : '#1456a0';
         ctx.fillRect(lp.cx - s, lp.cy - s, s * 2, s * 2);
         ctx.strokeStyle = '#ffffff';
         ctx.lineWidth = showLabels ? 1.2 : 0.7;
@@ -330,7 +330,7 @@ window.NSYSU.ui = (function () {
           ctx.font = 'bold 9px Arial, sans-serif';
           ctx.textAlign = 'center';
           ctx.textBaseline = 'middle';
-          ctx.fillText('P', lp.cx, lp.cy + 0.5);
+          ctx.fillText(lt.isCarOnly ? 'C' : 'P', lp.cx, lp.cy + 0.5);
         }
       }
     }
@@ -437,20 +437,23 @@ window.NSYSU.ui = (function () {
       sb.appendChild(el);
     }
 
-    // Add all 21 official NSYSU motorcycle parking lots section!
+    // Add all 21 official NSYSU motorcycle lots + 5 car lots (including VIP Audi A6)!
     if (window.NSYSU.vehicles && window.NSYSU.vehicles.getParkingLots) {
       const lots = window.NSYSU.vehicles.getParkingLots();
       if (lots.length > 0) {
         const hdr = document.createElement('div');
         hdr.style.cssText = 'font-size:11px;font-weight:700;color:#7cb7de;padding:10px 4px 4px;border-top:1px solid rgba(255,255,255,0.12);margin-top:6px;';
-        hdr.textContent = `🅿️ 校園機車停車場（${lots.length}處真實車格）`;
+        hdr.textContent = `🅿️ 校園停車場（21機車區 + 5汽車區）`;
         sb.appendChild(hdr);
         for (const lt of lots) {
           const el = document.createElement('div');
           el.className = 'lm-item';
+          const icon = lt.isCarOnly ? '🚘' : '🅿️';
+          const capLabel = `${lt.cap || lt.cols * lt.rows}格`;
+          const extra = lt.hasVipA6 ? '含愛車 Audi A6 40TFSI · ' : (lt.hasCanopy ? '有採光雨棚 · ' : '');
           el.innerHTML = `
-            <div class="lm-top"><span>🅿️ ${lt.id} ${lt.name}</span><span>➤</span></div>
-            <div class="lm-sub">${lt.hasCanopy ? '有遮雨棚 · ' : ''}多款機車可按 [F] 騎走</div>
+            <div class="lm-top"><span>${icon} ${lt.id} ${lt.name}</span><span>➤</span></div>
+            <div class="lm-sub">${extra}${capLabel} · 按 [F] 自由騎開</div>
           `;
           el.addEventListener('click', () => fastTravelToParkingLot(lt));
           sb.appendChild(el);

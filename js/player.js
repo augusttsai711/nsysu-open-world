@@ -32,6 +32,7 @@ window.NSYSU.player = (function () {
   let activeVehMount = null;   // Group holding the dynamically mounted hero vehicle
   let currentVehicle = null;   // { modelId, colorHex, colorName, plate, spec, hero }
   let lastVehicleInfo = { modelId: 'mmbcu', colorHex: 0x2c5c46, colorName: '曠野綠', plate: 'NSU-158' };
+  let myAudiInfo = { modelId: 'audi_a6', colorHex: 0x4b525c, colorName: '天雲灰 Daytona Gray', plate: 'AUD-4020' };
   let kayakMesh = null;
   let gliderMesh = null;
 
@@ -136,7 +137,10 @@ window.NSYSU.player = (function () {
       state.camDist = Math.max(state.camDist, 10.2);
     }
     updateVehicleMeshes();
-    if (window.NSYSU.ui) window.NSYSU.ui.syncModeButtons(state.mode === 'car' ? 'scooter' : state.mode);
+    if (window.NSYSU.ui) {
+      const btnKey = state.vehModel === 'audi_a6' ? 'audi_a6' : (state.mode === 'car' ? 'scooter' : state.mode);
+      window.NSYSU.ui.syncModeButtons(btnKey);
+    }
   }
 
   function dismountAndPark() {
@@ -231,16 +235,17 @@ window.NSYSU.player = (function () {
       else if (e.code === 'Digit3') setMode('bike');
       else if (e.code === 'Digit4') setMode('kayak');
       else if (e.code === 'Digit5') setMode('glider');
+      else if (e.code === 'Digit6') setMode('audi_a6');
       else if (e.code === 'KeyP') setMode(state.mode === 'drone' ? 'walk' : 'drone');
       else if (e.code === 'KeyV') {
         state.firstPerson = !state.firstPerson;
         window.NSYSU.ui.toast(state.firstPerson ? '📷 第一人稱視角' : '🎥 第三人稱視角');
       } else if (e.code === 'KeyH') {
         if (state.mode === 'bike' || state.mode === 'scooter' || state.mode === 'car') {
-          const kind = state.mode === 'car' ? 'car' : (state.mode === 'bike' ? 'bike' : 'scooter');
+          const kind = state.vehModel === 'audi_a6' ? 'audi_a6' : (state.mode === 'car' ? 'car' : (state.mode === 'bike' ? 'bike' : 'scooter'));
           if (window.NSYSU.audio.playHorn) window.NSYSU.audio.playHorn(kind);
           else window.NSYSU.audio.playBell();
-          window.NSYSU.ui.toast(kind === 'car' ? '📢 叭——！（汽車喇叭）' : (kind === 'bike' ? '🔔 叮鈴叮鈴！借過一下～' : '📢 叭叭！'));
+          window.NSYSU.ui.toast(kind === 'audi_a6' ? '📢 叭——！（Audi 雙音低沉喇叭）' : (kind === 'car' ? '📢 叭——！（汽車喇叭）' : (kind === 'bike' ? '🔔 叮鈴叮鈴！借過一下～' : '📢 叭叭！')));
         } else {
           document.body.classList.toggle('hud-hidden');
         }
@@ -374,6 +379,14 @@ window.NSYSU.player = (function () {
       return;
     }
 
+    if (newMode === 'audi_a6') {
+      if (currentVehicle && currentVehicle.modelId === 'audi_a6') return;
+      if (currentVehicle) dismountAndPark();
+      mountVehicle(myAudiInfo);
+      if (window.NSYSU.ui) window.NSYSU.ui.toast(`🚘 已召喚愛車 Audi A6 Sedan 40 TFSI 2.0L（${myAudiInfo.colorName} · ${myAudiInfo.plate}）`);
+      return;
+    }
+
     if (newMode === 'bike') {
       if (currentVehicle && currentVehicle.modelId === 'youbike') return;
       if (currentVehicle) dismountAndPark();
@@ -413,6 +426,10 @@ window.NSYSU.player = (function () {
     state.vehColorName = next.name;
     lastVehicleInfo.colorHex = next.hex;
     lastVehicleInfo.colorName = next.name;
+    if (currentVehicle.modelId === 'audi_a6') {
+      myAudiInfo.colorHex = next.hex;
+      myAudiInfo.colorName = next.name;
+    }
     if (currentVehicle.modelId === 'mmbcu' && window.NSYSU.mmbcu) {
       const cwMap = { 0x2c5c46: 'mambaGreen', 0xdce3e8: 'pearlWhite', 0x20252c: 'obsidianBlack', 0x2d4f6b: 'steelBlue' };
       window.NSYSU.mmbcu.applyColorway(currentVehicle.hero, cwMap[next.hex] || 'mambaGreen');
@@ -459,7 +476,10 @@ window.NSYSU.player = (function () {
     if (state.mode === 'kayak' && window.NSYSU.terrain.getTerrainHeight(x, z) > 0) state.mode = 'walk';
     if (state.mode === 'bus') state.mode = 'walk';
     updateVehicleMeshes();
-    if (window.NSYSU.ui) window.NSYSU.ui.syncModeButtons(state.mode === 'car' ? 'scooter' : state.mode);
+    if (window.NSYSU.ui) {
+      const btnKey = state.vehModel === 'audi_a6' ? 'audi_a6' : (state.mode === 'car' ? 'scooter' : state.mode);
+      window.NSYSU.ui.syncModeButtons(btnKey);
+    }
   }
 
   function update(dt, camera, isNight) {
@@ -665,6 +685,12 @@ window.NSYSU.player = (function () {
       const spin = dirMul * state.speed * dt / wRad;
       if (h.wheels) {
         for (const w of h.wheels) w.rotation.x += spin;
+      }
+      if (h.steerWheels && h.steerWheels.length > 0) {
+        const targetSteer = -rIn * 0.34;
+        for (const sk of h.steerWheels) {
+          sk.rotation.y = THREE.MathUtils.lerp(sk.rotation.y, targetSteer, dt * 10);
+        }
       }
       if (h.steerGrp) {
         h.steerGrp.rotation.y = THREE.MathUtils.lerp(h.steerGrp.rotation.y, -rIn * 0.22, dt * 10);

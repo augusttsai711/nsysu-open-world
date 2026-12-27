@@ -689,78 +689,131 @@ window.NSYSU.textures = (function () {
     return tex;
   }
 
-  function getParkingLotTexture(cols = 6, rows = 2, isCar = false) {
+  function getParkingLotTexture(cols = 24, rows = 2, isCar = false) {
     const key = `pk_${cols}_${rows}_${isCar ? 1 : 0}`;
     if (cache[key]) return cache[key];
-    const c = makeCanvas(512, 512);
+    const W = 1024, H = 512;
+    const c = makeCanvas(W, H);
     const ctx = c.getContext('2d');
-    ctx.fillStyle = '#2f343b';
-    ctx.fillRect(0, 0, 512, 512);
-    for (let i = 0; i < 6500; i++) {
-      ctx.fillStyle = Math.random() > 0.48 ? 'rgba(225,230,236,0.05)' : 'rgba(10,12,15,0.12)';
-      ctx.fillRect(Math.random() * 512, Math.random() * 512, 2, 2);
+    ctx.fillStyle = '#2d3239';
+    ctx.fillRect(0, 0, W, H);
+    for (let i = 0; i < 14000; i++) {
+      ctx.fillStyle = Math.random() > 0.48 ? 'rgba(225,230,236,0.055)' : 'rgba(10,12,15,0.12)';
+      ctx.fillRect(Math.random() * W, Math.random() * H, 2, 2);
     }
-    // Outer white border line
-    ctx.strokeStyle = 'rgba(244, 242, 236, 0.88)';
+    ctx.strokeStyle = 'rgba(244, 242, 236, 0.90)';
     ctx.lineWidth = 6;
-    ctx.strokeRect(8, 8, 496, 496);
+    ctx.strokeRect(8, 8, W - 16, H - 16);
 
-    const padX = 24;
-    const usableW = 512 - padX * 2;
+    const padX = 20;
+    const usableW = W - padX * 2;
     const cellW = usableW / Math.max(1, cols);
-    const depth = rows >= 2 ? 158 : 310;
-    const topY = 20;
-    const botY = 512 - 20 - depth;
+    const lineW = isCar ? 5 : Math.max(2, Math.min(4, cellW * 0.1));
 
-    ctx.strokeStyle = 'rgba(246, 246, 240, 0.92)';
-    ctx.lineWidth = isCar ? 5 : 4;
-    // Draw row 0 stalls (along top)
-    for (let i = 0; i <= cols; i++) {
-      const sx = padX + i * cellW;
-      ctx.beginPath();
-      ctx.moveTo(sx, topY);
-      ctx.lineTo(sx, topY + depth);
-      ctx.stroke();
-    }
-    ctx.beginPath();
-    ctx.moveTo(padX, topY);
-    ctx.lineTo(512 - padX, topY);
-    ctx.stroke();
-    // Subtle wheel stop bar
-    ctx.fillStyle = 'rgba(236, 188, 56, 0.82)';
-    for (let i = 0; i < cols; i++) {
-      ctx.fillRect(padX + i * cellW + cellW * 0.22, topY + 18, cellW * 0.56, 6);
-    }
-
-    if (rows >= 2) {
-      // Bottom row stalls
+    function drawStallRow(yTop, depth, stopsAtTop) {
+      ctx.strokeStyle = 'rgba(246, 246, 240, 0.92)';
+      ctx.lineWidth = lineW;
       for (let i = 0; i <= cols; i++) {
         const sx = padX + i * cellW;
         ctx.beginPath();
-        ctx.moveTo(sx, botY);
-        ctx.lineTo(sx, botY + depth);
+        ctx.moveTo(sx, yTop);
+        ctx.lineTo(sx, yTop + depth);
         ctx.stroke();
       }
       ctx.beginPath();
-      ctx.moveTo(padX, botY + depth);
-      ctx.lineTo(512 - padX, botY + depth);
+      const baseY = stopsAtTop ? yTop : yTop + depth;
+      ctx.moveTo(padX, baseY);
+      ctx.lineTo(W - padX, baseY);
       ctx.stroke();
-      ctx.fillStyle = 'rgba(236, 188, 56, 0.82)';
+      ctx.fillStyle = 'rgba(236, 188, 56, 0.85)';
+      const barY = stopsAtTop ? yTop + 10 : yTop + depth - 16;
       for (let i = 0; i < cols; i++) {
-        ctx.fillRect(padX + i * cellW + cellW * 0.22, botY + depth - 24, cellW * 0.56, 6);
+        ctx.fillRect(padX + i * cellW + cellW * 0.2, barY, cellW * 0.6, 5);
       }
-      // Center aisle dashed guide line
-      ctx.save();
-      ctx.setLineDash([22, 18]);
-      ctx.strokeStyle = 'rgba(244, 242, 236, 0.45)';
-      ctx.lineWidth = 4;
-      ctx.beginPath();
-      ctx.moveTo(28, 256);
-      ctx.lineTo(484, 256);
-      ctx.stroke();
-      ctx.restore();
     }
 
+    function drawAisleArrow(ax, ay, dir) {
+      ctx.fillStyle = 'rgba(244, 242, 236, 0.62)';
+      ctx.beginPath();
+      ctx.moveTo(ax + dir * 28, ay);
+      ctx.lineTo(ax - dir * 8, ay - 14);
+      ctx.lineTo(ax - dir * 2, ay - 5);
+      ctx.lineTo(ax - dir * 28, ay - 5);
+      ctx.lineTo(ax - dir * 28, ay + 5);
+      ctx.lineTo(ax - dir * 2, ay + 5);
+      ctx.lineTo(ax - dir * 8, ay + 14);
+      ctx.closePath();
+      ctx.fill();
+    }
+
+    if (rows >= 4) {
+      // Authentic large NSYSU 4-row double-island compound (dual ride-through aisles!)
+      drawStallRow(16, 78, true);
+      drawStallRow(178, 78, false);
+      drawStallRow(256, 78, true);
+      drawStallRow(418, 78, false);
+      // Solid spine separating center double island
+      ctx.strokeStyle = 'rgba(246, 246, 240, 0.96)';
+      ctx.lineWidth = 6;
+      ctx.beginPath(); ctx.moveTo(padX, 256); ctx.lineTo(W - padX, 256); ctx.stroke();
+      // Dashed guide lines & arrows in both aisles
+      ctx.save();
+      ctx.setLineDash([28, 22]);
+      ctx.strokeStyle = 'rgba(244, 242, 236, 0.42)';
+      ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.moveTo(32, 136); ctx.lineTo(W - 32, 136); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(32, 376); ctx.lineTo(W - 32, 376); ctx.stroke();
+      ctx.restore();
+      drawAisleArrow(W * 0.28, 136, 1);
+      drawAisleArrow(W * 0.72, 136, 1);
+      drawAisleArrow(W * 0.28, 376, -1);
+      drawAisleArrow(W * 0.72, 376, -1);
+    } else if (rows >= 2) {
+      drawStallRow(18, 148, true);
+      drawStallRow(346, 148, false);
+      ctx.save();
+      ctx.setLineDash([28, 22]);
+      ctx.strokeStyle = 'rgba(244, 242, 236, 0.45)';
+      ctx.lineWidth = 4;
+      ctx.beginPath(); ctx.moveTo(32, 256); ctx.lineTo(W - 32, 256); ctx.stroke();
+      ctx.restore();
+      drawAisleArrow(W * 0.30, 256, 1);
+      drawAisleArrow(W * 0.70, 256, -1);
+    } else {
+      drawStallRow(26, isCar ? 380 : 320, true);
+    }
+
+    const tex = configureTex(c, 1, 1, true);
+    tex.wrapS = THREE.ClampToEdgeWrapping;
+    tex.wrapT = THREE.ClampToEdgeWrapping;
+    tex.anisotropy = 8;
+    cache[key] = tex;
+    return tex;
+  }
+
+  function getVehiclePlateAndBadgeTexture(plateText = 'AUD-4020', leftBadge = '', rightBadge = '') {
+    const key = `vplate_${plateText}_${leftBadge}_${rightBadge}`;
+    if (cache[key]) return cache[key];
+    const c = makeCanvas(256, 128);
+    const ctx = c.getContext('2d');
+    ctx.fillStyle = '#f6f8fa';
+    ctx.fillRect(0, 0, 256, 128);
+    ctx.strokeStyle = '#181d24';
+    ctx.lineWidth = 8;
+    ctx.strokeRect(4, 4, 248, 120);
+    ctx.fillStyle = '#12161c';
+    ctx.font = 'bold 54px monospace';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(plateText, 128, (leftBadge || rightBadge) ? 54 : 68);
+    if (leftBadge || rightBadge) {
+      ctx.fillStyle = '#3c4654';
+      ctx.font = 'bold 20px "Segoe UI", Arial, sans-serif';
+      ctx.textAlign = 'left';
+      if (leftBadge) ctx.fillText(leftBadge, 18, 102);
+      ctx.textAlign = 'right';
+      if (rightBadge) ctx.fillText(rightBadge, 238, 102);
+    }
     const tex = configureTex(c, 1, 1, true);
     tex.wrapS = THREE.ClampToEdgeWrapping;
     tex.wrapT = THREE.ClampToEdgeWrapping;
@@ -830,6 +883,7 @@ window.NSYSU.textures = (function () {
     getKeepRightRoundaboutSignTexture,
     getParkingLotTexture,
     getParkingSignTexture,
+    getVehiclePlateAndBadgeTexture,
     setNightEmissiveIntensity
   };
 })();
