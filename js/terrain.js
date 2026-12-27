@@ -1,16 +1,24 @@
-/* NSYSU Open World - Real DEM Terrain, Sizihwan Tunnel, Ocean & Dynamic Sky */
+/* NSYSU Open World - 1:1 nsysu-guard Terrain (terrain.json), Patches, Terraces, Tunnel, Ocean & Sunlit Sky */
 window.NSYSU = window.NSYSU || {};
 
 window.NSYSU.terrain = (function () {
   let dem = null;
+  let guardRaw = null;
+  let guardDX = -71.93;
+  let guardDZ = -210.40;
+  let guardBounds = null;
+  let guardH = null;
+  let guardCampus = null;
+  let guardTerraces = [];
+  let guardPatches = [];
   let worldData = null;
   let tunnelPts = [];
   let tunnelMeta = null;
   let coastSegs = [];
   let terrainMesh = null;
   let meshHeights = null;
-  let meshSegX = 384;
-  let meshSegZ = 480;
+  let meshSegX = 304;
+  let meshSegZ = 350;
   let oceanMesh = null;
   let oceanMat = null;
   let skyMesh = null;
@@ -25,7 +33,6 @@ window.NSYSU.terrain = (function () {
   let tunnelLights = [];
   let timeElapsed = 0;
 
-  // Approximate distance from (x,z) to a line segment (ax,az)-(bx,bz)
   function distToSeg(x, z, ax, az, bx, bz) {
     const dx = bx - ax, dz = bz - az;
     const lenSq = dx * dx + dz * dz;
@@ -39,84 +46,42 @@ window.NSYSU.terrain = (function () {
     return { d: Math.hypot(x - px, z - pz), t, px, pz };
   }
 
-  // Correct Copernicus 90m DSM roof/cliff bleed onto NSYSU's flat coastalplain (蓮海路 / 活動中心圓環 / 海科院)
-  // Capping strictly downward so real hillsides (武嶺 x>=-188, 翠亨, 文學院) & ocean/beach remain authentic!
-  const COASTAL_CAPS = [
-    // Spine A: South 蓮海路 -> 菩提廣場/蔣公行館口 -> 活動中心標線圓環 -> 學生活動中心前
-    [-70, 245, 4.8, -98, 95, 5.2, 44, 92],
-    [-98, 95, 5.2, -114, -25, 5.6, 44, 92],
-    [-114, -25, 5.6, -114, -115, 6.3, 44, 92],
-    [-114, -115, 6.3, -106.3, -181.9, 7.0, 42, 86],
-    [-106.3, -181.9, 7.0, -62, -198, 7.6, 34, 72],
-    // Basin B: Central Plaza / 行政大樓 / 社管院 / 圖資大樓 / 蔣公行館
-    [-55, -90, 6.2, 35, -85, 6.6, 48, 98],
-    [0, -25, 5.8, 35, 75, 5.6, 55, 105],
-    // Spine C: NW 蓮海路 west of 武嶺 (gentle coastal width so no cliff wall right behind roundabout!)
-    [-106.3, -181.9, 7.0, -172, -214, 6.8, 34, 64],
-    [-172, -214, 6.8, -215, -278, 6.6, 30, 58],
-    [-215, -278, 6.6, -238, -398, 7.0, 26, 54],
-    [-238, -398, 7.0, -252, -505, 8.2, 22, 48],
-    [-252, -505, 8.2, -285, -565, 11.5, 22, 48],
-    // Spine D: 海工館 -> 海資館 -> 海科院 -> 造波池 coastal terrace
-    [-292, -299, 6.0, -315, -445, 6.4, 44, 84],
-    [-315, -445, 6.4, -365, -510, 6.8, 44, 84],
-    [-365, -510, 6.8, -450, -645, 6.5, 44, 84],
-    // Spine E: 武嶺山莊 (一～四村 & 米羅廣場) gentle hillside terrace (~11m–22m instead of 37m–59m DSM roof spikes!)
-    [-205, -245, 10.5, -162, -310, 14.5, 42, 86],   // 翠嶺道西口 -> 武嶺一村
-    [-162, -310, 14.5, -184, -395, 17.5, 44, 88],   // 武嶺一村 / 米羅廣場 -> 武嶺二村
-    [-184, -395, 17.5, -186, -488, 21.5, 44, 88],   // 武嶺二村 -> 武嶺三村
-    [-155, -345, 16.0, -126, -412, 19.5, 40, 82],   // 武嶺一村 -> 武嶺四村
-    // Spine F: 翠嶺道 west-to-central smooth campus climb (11m -> 15m -> 19m -> 32m, no cliff behind 活動中心!)
-    [-205, -245, 10.5, -120, -248, 14.8, 30, 66],
-    [-120, -248, 14.8, -50, -258, 18.2, 30, 68],
-    [-50, -258, 18.2, 60, -234, 24.5, 28, 66],
-    [60, -234, 24.5, 185, -216, 32.0, 26, 64]
-  ];
-
-  function correctCoastalDsmArtifact(x, z, rawH) {
-    if (rawH <= 1.2) return rawH;
-    let bestW = 0;
-    let wSum = 0;
-    let hSum = 0;
-    for (let i = 0; i < COASTAL_CAPS.length; i++) {
-      const c = COASTAL_CAPS[i];
-      const dx = c[3] - c[0], dz = c[4] - c[1];
-      const l2 = dx * dx + dz * dz;
-      const t = l2 > 1e-5 ? Math.max(0, Math.min(1, ((x - c[0]) * dx + (z - c[1]) * dz) / l2)) : 0;
-      const d = Math.hypot(x - (c[0] + dx * t), z - (c[1] + dz * t));
-      const blendR = c[7];
-      if (d >= blendR) continue;
-      const flatR = c[6];
-      const u = Math.max(0, Math.min(1, (d - flatR) / (blendR - flatR)));
-      const w = 1 - u * u * (3 - 2 * u);
-      const ht = c[2] + (c[5] - c[2]) * t;
-      wSum += w;
-      hSum += ht * w;
-      if (w > bestW) bestW = w;
+  function pointInPoly(poly, x, z) {
+    let c = false;
+    for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+      const a = poly[i], b = poly[j];
+      if ((a[1] > z) !== (b[1] > z) && x < (b[0] - a[0]) * (z - a[1]) / ((b[1] - a[1]) || 1e-9) + a[0]) c = !c;
     }
-    if (bestW <= 0 || wSum <= 1e-6) return rawH;
-    const capH = hSum / wSum;
-    if (rawH <= capH) return rawH;
-    return rawH * (1 - bestW) + capH * bestW;
+    return c;
   }
 
-  function getRawDemHeight(x, z) {
-    if (!dem) return 0;
-    const u = (x - dem.xMin) / (dem.xMax - dem.xMin);
-    const v = (z - dem.zMin) / (dem.zMax - dem.zMin);
-    if (u < 0 || u > 1 || v < 0 || v > 1) {
-      // Outside DEM: west is sea, east is gentle slope
-      const cu = Math.max(0, Math.min(1, u));
-      const cv = Math.max(0, Math.min(1, v));
-      const edgeH = sampleDemUV(cu, cv);
-      const distOut = Math.hypot(u - cu, v - cv);
-      if (u < 0) return Math.min(-3, edgeH - distOut * 25);
-      return Math.max(-2, edgeH - distOut * 12);
-    }
-    return correctCoastalDsmArtifact(x, z, sampleDemUV(u, v));
+  function isInsideCampus(x, z) {
+    if (!guardCampus) return false;
+    return pointInPoly(guardCampus, x, z);
+  }
+
+  // Exact nsysu-guard 5m triangle interpolation matching PlaneGeometry diagonal (a + b < 1)
+  function sampleGuardLand(x, z) {
+    if (!guardBounds || !guardH) return null;
+    const gx = (x - guardBounds.xMin) / guardBounds.step;
+    const gz = (z - guardBounds.zMin) / guardBounds.step;
+    const ix = Math.max(0, Math.min(guardBounds.nx - 2, Math.floor(gx)));
+    const iz = Math.max(0, Math.min(guardBounds.nz - 2, Math.floor(gz)));
+    const a = Math.max(0, Math.min(1, gx - ix));
+    const b = Math.max(0, Math.min(1, gz - iz));
+    const nx = guardBounds.nx;
+    const p = guardH[iz * nx + ix] * 0.1;
+    const q = guardH[iz * nx + ix + 1] * 0.1;
+    const r = guardH[(iz + 1) * nx + ix] * 0.1;
+    const s = guardH[(iz + 1) * nx + ix + 1] * 0.1;
+    const val = (a + b < 1)
+      ? (p + (q - p) * a + (r - p) * b)
+      : (s + (r - s) * (1 - a) + (q - s) * (1 - b));
+    return val <= 0.05 ? -1.8 : val;
   }
 
   function sampleDemUV(u, v) {
+    if (!dem) return 0;
     const fx = u * (dem.nx - 1);
     const fz = v * (dem.nz - 1);
     const ix = Math.min(dem.nx - 2, Math.max(0, Math.floor(fx)));
@@ -132,13 +97,167 @@ window.NSYSU.terrain = (function () {
     return h0 + (h1 - h0) * tz;
   }
 
+  function sampleFallbackDem(x, z) {
+    if (!dem) return 0;
+    const u = (x - dem.xMin) / (dem.xMax - dem.xMin);
+    const v = (z - dem.zMin) / (dem.zMax - dem.zMin);
+    if (u < 0 || u > 1 || v < 0 || v > 1) {
+      const cu = Math.max(0, Math.min(1, u));
+      const cv = Math.max(0, Math.min(1, v));
+      const edgeH = sampleDemUV(cu, cv);
+      const distOut = Math.hypot(u - cu, v - cv);
+      if (u < 0) return Math.min(-3, edgeH - distOut * 25);
+      return Math.max(-2, edgeH - distOut * 12);
+    }
+    const h = sampleDemUV(u, v);
+    return h <= 0.6 ? Math.min(-1.8, h - 1.5) : h;
+  }
+
+  // Exact 1:1 nsysu-guard elevation inside guardBounds, blended smoothly into outer DEM beyond south/west edges
+  function getRawDemHeight(x, z) {
+    if (guardBounds) {
+      const inX = x >= guardBounds.xMin && x <= guardBounds.xMax;
+      const inZ = z >= guardBounds.zMin && z <= guardBounds.zMax;
+      if (inX && inZ) {
+        return sampleGuardLand(x, z);
+      }
+      const cx = Math.max(guardBounds.xMin, Math.min(guardBounds.xMax, x));
+      const cz = Math.max(guardBounds.zMin, Math.min(guardBounds.zMax, z));
+      const dOut = Math.hypot(x - cx, z - cz);
+      const edgeG = sampleGuardLand(cx, cz);
+      if (x < guardBounds.xMin) return Math.min(-2.2, edgeG - dOut * 0.25);
+      const edgeF = sampleFallbackDem(cx, cz);
+      const rawF = sampleFallbackDem(x, z);
+      const blend = Math.min(1, dOut / 30);
+      return edgeG * (1 - blend) + (rawF + (edgeG - edgeF) * (1 - blend * 0.5)) * blend;
+    }
+    return sampleFallbackDem(x, z);
+  }
+
+  function guardTerraceAt(x, z) {
+    for (let i = 0; i < guardTerraces.length; i++) {
+      const t = guardTerraces[i];
+      if (x > t.box[0] && x < t.box[2] && z > t.box[1] && z < t.box[3] && pointInPoly(t.poly, x, z)) {
+        return t.f ? t.f(x, z) : t.y;
+      }
+    }
+    return null;
+  }
+
+  function guardPatchAt(x, z) {
+    for (let i = 0; i < guardPatches.length; i++) {
+      const p = guardPatches[i];
+      if (p.kind === 'plate') continue; // Roundabout is rendered by roads.js
+      if (p.poly) {
+        if (x > p.box[0] && x < p.box[2] && z > p.box[1] && z < p.box[3] && pointInPoly(p.poly, x, z)) return p.y;
+        continue;
+      }
+      if (p.kind === 'disc') {
+        const d = p.r - Math.hypot(x - p.c[0], z - p.c[1]);
+        if (d >= 0) return p.y0 + p.rise * Math.min(p.steps, 1 + Math.floor(d / p.run));
+        continue;
+      }
+      const dx = x - p.a[0][0], dz = z - p.a[0][1];
+      const t = dx * p.n[0] + dz * p.n[1];
+      if (t < 0 || t > p.len) continue;
+      const u = dx * p.d[0] + dz * p.d[1];
+      const k = t / p.len;
+      if (u < p.u0 * k || u > p.w + (p.u1 - p.w) * k) continue;
+      if (p.kind === 'stairs') {
+        const mk = p.marks.find(m => t <= m[1]) || p.marks[p.marks.length - 1];
+        return mk[2];
+      }
+      return p.y0 + (p.y1 - p.y0) * k;
+    }
+    return null;
+  }
+
+  function initGuardData() {
+    guardRaw = window.NSYSU_GUARD_TERRAIN;
+    if (!guardRaw || !guardRaw.terrain) return;
+    guardDX = guardRaw.dx !== undefined ? guardRaw.dx : -71.93;
+    guardDZ = guardRaw.dz !== undefined ? guardRaw.dz : -210.40;
+    const t = guardRaw.terrain;
+    guardH = t.h;
+    guardBounds = {
+      xMin: t.x + guardDX,
+      zMin: t.z + guardDZ,
+      step: t.step,
+      nx: t.nx,
+      nz: t.nz,
+      xMax: t.x + guardDX + (t.nx - 1) * t.step,
+      zMax: t.z + guardDZ + (t.nz - 1) * t.step
+    };
+    meshSegX = t.nx - 1;
+    meshSegZ = t.nz - 1;
+
+    guardCampus = (guardRaw.campus || []).map(p => [p[0] + guardDX, p[1] + guardDZ]);
+
+    guardTerraces = (t.terraces || []).map(tr => {
+      const poly = tr.poly.map(q => [q[0] + guardDX, q[1] + guardDZ]);
+      const xs = poly.map(q => q[0]), zs = poly.map(q => q[1]);
+      const out = {
+        name: tr.name || '',
+        poly,
+        box: [Math.min(...xs), Math.min(...zs), Math.max(...xs), Math.max(...zs)],
+        y: tr.y,
+        road: tr.road
+      };
+      if (tr.a && tr.b) {
+        const ax = tr.a[0] + guardDX, az = tr.a[1] + guardDZ;
+        const bx = tr.b[0] + guardDX, bz = tr.b[1] + guardDZ;
+        const u = bx - ax, v = bz - az, l = u * u + v * v || 1;
+        out.a = [ax, az]; out.b = [bx, bz]; out.y0 = tr.y0; out.y1 = tr.y1;
+        out.f = (x, z) => tr.y0 + (tr.y1 - tr.y0) * Math.max(0, Math.min(1, ((x - ax) * u + (z - az) * v) / l));
+      }
+      return out;
+    });
+
+    guardPatches = (t.patches || []).map(src => {
+      const p = { ...src };
+      if (p.poly) {
+        p.poly = src.poly.map(q => [q[0] + guardDX, q[1] + guardDZ]);
+        const xs = p.poly.map(q => q[0]), zs = p.poly.map(q => q[1]);
+        p.box = [Math.min(...xs), Math.min(...zs), Math.max(...xs), Math.max(...zs)];
+        return p;
+      }
+      if (p.kind === 'disc') {
+        p.c = [src.c[0] + guardDX, src.c[1] + guardDZ];
+        return p;
+      }
+      p.a = src.a.map(q => [q[0] + guardDX, q[1] + guardDZ]);
+      p.b = src.b.map(q => [q[0] + guardDX, q[1] + guardDZ]);
+      const a0 = p.a[0], e = p.a[1];
+      const l = Math.hypot(e[0] - a0[0], e[1] - a0[1]) || 1;
+      p.d = [(e[0] - a0[0]) / l, (e[1] - a0[1]) / l];
+      let n = [-p.d[1], p.d[0]];
+      p.len = (p.b[0][0] - a0[0]) * n[0] + (p.b[0][1] - a0[1]) * n[1];
+      if (p.len < 0) { n = [-n[0], -n[1]]; p.len = -p.len; }
+      p.n = n; p.w = l;
+      const uFn = q => (q[0] - a0[0]) * p.d[0] + (q[1] - a0[1]) * p.d[1];
+      p.u0 = uFn(p.b[0]); p.u1 = uFn(p.b[1]);
+      p.marks = [];
+      if (p.kind === 'stairs') {
+        const run = (p.len - (p.deck || 0) - p.landing * (p.flights - 1)) / p.steps;
+        const per = p.steps / p.flights;
+        let s = 0;
+        for (let i = 0; i < p.steps; i++) {
+          const stay = ((i + 1) % per === 0 && i + 1 < p.steps) ? p.landing : 0;
+          p.marks.push([s, s + run + stay, p.y0 + (p.y1 - p.y0) * (i + 1) / p.steps, i % per === 0 || stay > 0]);
+          s += run + stay;
+        }
+        if (p.marks.length) p.marks[p.marks.length - 1][1] = p.len;
+      }
+      return p;
+    });
+  }
+
   // Build ordered centerline for 西子灣隧道 from OSM roads
   function initTunnelData() {
     tunnelPts = [];
     const tunRoads = (worldData.roads || []).filter(r =>
       (r.name && r.name.includes('西子灣隧道')) || r.tunnel
     );
-    // Pick longest segment matching 西子灣隧道
     let best = null;
     for (const r of tunRoads) {
       if (!r.pts || r.pts.length < 2) continue;
@@ -151,22 +270,17 @@ window.NSYSU.terrain = (function () {
     if (best && best.pts.length >= 2) {
       tunnelPts = best.pts.map(p => [p[0], p[1]]);
     } else {
-      // Fallback exact known coordinates of Sizihwan Tunnel portals
       const pWest = window.NSYSU.config.latLonToXZ(22.62482, 120.26690);
       const pEast = window.NSYSU.config.latLonToXZ(22.62485, 120.26930);
       tunnelPts = [[pWest.x, pWest.z], [pEast.x, pEast.z]];
     }
-
-    // Ensure west -> east ordering (smaller x first)
     if (tunnelPts[0][0] > tunnelPts[tunnelPts.length - 1][0]) {
       tunnelPts.reverse();
     }
-
-    // Compute cumulative arc length & gentle floor elevation connecting both portals
     const pStart = tunnelPts[0];
     const pEnd = tunnelPts[tunnelPts.length - 1];
-    const yStart = Math.max(4, Math.min(20, getRawDemHeight(pStart[0] - 20, pStart[1])));
-    const yEnd = Math.max(4, Math.min(24, getRawDemHeight(pEnd[0] + 22, pEnd[1])));
+    const yStart = Math.max(8, Math.min(22, getRawDemHeight(pStart[0] - 18, pStart[1])));
+    const yEnd = Math.max(8, Math.min(24, getRawDemHeight(pEnd[0] + 18, pEnd[1])));
     let totalLen = 0;
     const cum = [0];
     for (let i = 1; i < tunnelPts.length; i++) {
@@ -198,7 +312,6 @@ window.NSYSU.terrain = (function () {
     return { d: bestD, s: bestS, frac, floorY, px: bestPt[0], pz: bestPt[1], dir: bestDir, insideCorridor, strictlyInside };
   }
 
-  // Approximate distance to coastline for beach coloring
   function distToCoast(x, z) {
     let minD = 9999;
     for (let i = 0; i < coastSegs.length; i++) {
@@ -209,62 +322,36 @@ window.NSYSU.terrain = (function () {
     return minD;
   }
 
-  // Smoothed base terrain elevation (sea floor below 0 where DEM <= 0.6) + graded roadbeds!
+  // Exact 1:1 nsysu-guard ground height (ZERO artificial warping by roads/parking lots!)
   function getTerrainHeight(x, z) {
-    let h = getRawDemHeight(x, z);
-    // Keep deep west sea cleanly submerged so wave ripples never clip ugly flats
-    if (h <= 0.6) {
-      return Math.min(-0.8, h - 1.2);
-    }
-    // Slight smooth coastal lip near water
-    if (h < 2.2) {
-      h = 0.6 + (h - 0.6) * 0.9;
-    }
-    // Grade terrain smoothly beneath prepared roads & roundabouts (skip strictly inside tunnel ridge!)
-    if (window.NSYSU.roads && window.NSYSU.roads.isPrepared()) {
-      let skipGrade = false;
-      if (tunnelMeta) {
-        const ti = getTunnelInfo(x, z);
-        if (ti && ti.s > 16 && ti.s < tunnelMeta.totalLen - 16 && ti.d < 14) skipGrade = true;
-      }
-      if (!skipGrade) {
-        if (window.NSYSU.vehicles && window.NSYSU.vehicles.getLotGradedHeight) {
-          h = window.NSYSU.vehicles.getLotGradedHeight(x, z, h);
-        }
-        h = window.NSYSU.roads.getGradedHeight(x, z, h);
-      }
-    }
-    return h;
+    const tr = guardTerraceAt(x, z);
+    if (tr !== null) return tr;
+    return getRawDemHeight(x, z);
   }
 
-  // Exact barycentric height on the rendered THREE.PlaneGeometry triangle!
-  // Matches r128 PlaneGeometry after rotateX(-PI/2): row 0 = -Z (zMin), row segZ = +Z (zMax),
-  // triangle split diagonal is from (ix, iz+1) [c] to (ix+1, iz) [b].
+  // Exact barycentric height matching THREE.PlaneGeometry triangle split diagonal (a + b < 1)
   function getMeshHeight(x, z) {
-    if (!meshHeights || !dem) return getTerrainHeight(x, z);
-    const u = (x - dem.xMin) / (dem.xMax - dem.xMin);
-    const v = (z - dem.zMin) / (dem.zMax - dem.zMin);
-    if (u <= 0 || u >= 1 || v <= 0 || v >= 1) return getTerrainHeight(x, z);
-    const gx = u * meshSegX;
-    const gz = v * meshSegZ;
+    if (!meshHeights || !guardBounds) return getTerrainHeight(x, z);
+    if (x <= guardBounds.xMin || x >= guardBounds.xMax || z <= guardBounds.zMin || z >= guardBounds.zMax) {
+      return getTerrainHeight(x, z);
+    }
+    const gx = (x - guardBounds.xMin) / guardBounds.step;
+    const gz = (z - guardBounds.zMin) / guardBounds.step;
     const ix = Math.min(meshSegX - 1, Math.max(0, Math.floor(gx)));
     const iz = Math.min(meshSegZ - 1, Math.max(0, Math.floor(gz)));
     const fx = gx - ix;
     const fz = gz - iz;
     const stride = meshSegX + 1;
-    const h00 = meshHeights[iz * stride + ix];         // a
-    const h10 = meshHeights[iz * stride + ix + 1];     // b
-    const h01 = meshHeights[(iz + 1) * stride + ix];   // c
-    const h11 = meshHeights[(iz + 1) * stride + ix + 1]; // d
+    const h00 = meshHeights[iz * stride + ix];
+    const h10 = meshHeights[iz * stride + ix + 1];
+    const h01 = meshHeights[(iz + 1) * stride + ix];
+    const h11 = meshHeights[(iz + 1) * stride + ix + 1];
     if (fx + fz <= 1.0) {
-      // Triangle (a, c, b)
       return h00 + (h10 - h00) * fx + (h01 - h00) * fz;
     }
-    // Triangle (c, d, b)
     return h11 + (h01 - h11) * (1 - fx) + (h10 - h11) * (1 - fz);
   }
 
-  // Walkable surface height (accounts for 西子灣隧道 floor, exact terrain triangle + road deck + Bodhi Plaza!)
   function getSurfaceHeight(x, z, currentY) {
     const th = meshHeights ? getMeshHeight(x, z) : getTerrainHeight(x, z);
     if (tunnelMeta) {
@@ -276,17 +363,22 @@ window.NSYSU.terrain = (function () {
         }
       }
     }
-    let y = th;
-    // Check 2-level 蓮海路 elevated viaduct overpass/underpass & exact level mountain road deck height!
+    // Check 2-level viaduct overpass/underpass & exact level road deck height!
     if (window.NSYSU.roads && window.NSYSU.roads.isPrepared()) {
       if (window.NSYSU.roads.getRoadSurfaceHeight) {
         const rh = window.NSYSU.roads.getRoadSurfaceHeight(x, z, currentY);
         if (rh !== null && rh !== undefined) return rh;
       }
+    }
+    // Check nsysu-guard stairs/ramps/disc patches
+    const ph = guardPatchAt(x, z);
+    if (ph !== null) return ph;
+    let y = th;
+    if (window.NSYSU.roads && window.NSYSU.roads.isPrepared()) {
       const roadOff = window.NSYSU.roads.getRoadSurfaceOffset(x, z);
       if (roadOff > 0) y += roadOff;
     }
-    // Bodhi Plaza stepped red-brick deck & National Emblem pedestal (walkable on top without sinking!)
+    // Bodhi Plaza stepped red-brick deck & National Emblem pedestal
     const plaza = window.NSYSU.config && window.NSYSU.config.landmarkDefs.find(d => d.id === 'plaza');
     if (plaza && plaza.x !== undefined) {
       const dp = Math.hypot(x - plaza.x, z - plaza.z);
@@ -310,13 +402,12 @@ window.NSYSU.terrain = (function () {
   }
 
   function buildTerrainMesh(scene) {
-    const width = dem.xMax - dem.xMin;
-    const depth = dem.zMax - dem.zMin;
-    const segX = meshSegX;
-    const segZ = meshSegZ;
-    const geo = new THREE.PlaneGeometry(width, depth, segX, segZ);
+    const b = guardBounds || { xMin: dem.xMin, xMax: dem.xMax, zMin: dem.zMin, zMax: dem.zMax };
+    const width = b.xMax - b.xMin;
+    const depth = b.zMax - b.zMin;
+    const geo = new THREE.PlaneGeometry(width, depth, meshSegX, meshSegZ);
     geo.rotateX(-Math.PI / 2);
-    geo.translate((dem.xMin + dem.xMax) * 0.5, 0, (dem.zMin + dem.zMax) * 0.5);
+    geo.translate((b.xMin + b.xMax) * 0.5, 0, (b.zMin + b.zMax) * 0.5);
 
     const pos = geo.attributes.position;
     meshHeights = new Float32Array(pos.count);
@@ -328,15 +419,14 @@ window.NSYSU.terrain = (function () {
       const z = pos.getZ(i);
       let y = getTerrainHeight(x, z);
 
-      // Carve terrain cleanly below tunnel floor along the full corridor so zero terrain crosses the interior
+      // Carve terrain cleanly below tunnel floor strictly along the tunnel bore
       if (tunnelMeta) {
         const ti = getTunnelInfo(x, z);
-        if (ti && ti.s >= -18 && ti.s <= tunnelMeta.totalLen + 18 && ti.d < 12) {
-          const radial = ti.d < 7.5 ? 1.0 : Math.max(0, 1 - (ti.d - 7.5) / 4.5);
+        if (ti && ti.s >= -18 && ti.s <= tunnelMeta.totalLen + 18 && ti.d < 11) {
+          const radial = ti.d < 7.0 ? 1.0 : Math.max(0, 1 - (ti.d - 7.0) / 4.0);
           const endFade = ti.s < 0 ? Math.max(0, 1 + ti.s / 18)
             : (ti.s > tunnelMeta.totalLen ? Math.max(0, 1 - (ti.s - tunnelMeta.totalLen) / 18) : 1.0);
           const blend = radial * endFade;
-          // At portal mouth, grade terrain to floorY - 0.25 so approach asphalt (+0.27) meets tunnel floor (+0.02) flush!
           const mouthOffset = (ti.s >= 0 && ti.s <= tunnelMeta.totalLen) ? -0.35 : -0.25;
           y = y * (1 - blend) + (ti.floorY + mouthOffset) * blend;
         }
@@ -349,33 +439,35 @@ window.NSYSU.terrain = (function () {
     geo.computeVertexNormals();
     const norm = geo.attributes.normal;
 
+    // Exact nsysu-guard warm sunlit diorama colors!
+    const colSeaBed = new THREE.Color('#246c74');
+    const colBeach = new THREE.Color('#e6cfa2');
+    const colCampus = new THREE.Color('#8fae62');
+    const colHill = new THREE.Color('#5d8145');
+    const colCliff = new THREE.Color('#7a786b');
+
     for (let i = 0; i < pos.count; i++) {
       const x = pos.getX(i);
       const y = pos.getY(i);
       const z = pos.getZ(i);
-      const ny = norm.getY(i); // 1 = flat, <0.7 = steep cliff
+      const ny = norm.getY(i);
       const dc = distToCoast(x, z);
-      const noise = Math.sin(x * 0.045) * Math.cos(z * 0.041) * 0.5 + Math.sin(x * 0.11 + z * 0.09) * 0.25;
+      const nVar = (Math.sin(x * 0.045) * Math.cos(z * 0.041)) * 0.03;
 
       if (y < -0.2) {
-        // Underwater sandy seabed
-        c.setRGB(0.14, 0.25, 0.30);
-      } else if (y < 4.5 && dc < 70 && x < -10) {
-        // Warm golden Sizihwan beach sand
-        c.setRGB(0.84 + noise * 0.05, 0.70 + noise * 0.04, 0.48 + noise * 0.03);
-      } else if (ny < 0.74 && y > 10) {
-        // Shoushan limestone / coral reef cliff (壽山珊瑚礁岩)
-        c.setRGB(0.42 + noise * 0.06, 0.38 + noise * 0.05, 0.31 + noise * 0.04);
-      } else if (y < 14) {
-        // Warm sunlit subtropical campus lawn & earth (no flat mint-green plastic!)
-        c.setRGB(0.27 + noise * 0.05, 0.37 + noise * 0.05, 0.17 + noise * 0.03);
+        c.copy(colSeaBed);
+      } else if (y < 4.5 && dc < 65 && x < -10) {
+        c.copy(colBeach);
+        c.offsetHSL(0, 0, nVar * 0.5);
+      } else if (ny < 0.72 && y > 18) {
+        c.copy(colCliff);
+        c.offsetHSL(0, 0, nVar * 0.6);
+      } else if (guardCampus && isInsideCampus(x, z)) {
+        c.copy(colCampus);
+        c.offsetHSL(0, 0, nVar * 0.55);
       } else {
-        // Lush deep tropical jungle hillside on Shoushan/Chaishan
-        const altMix = Math.min(1, (y - 14) / 110);
-        const r = 0.13 + altMix * 0.05 + noise * 0.03;
-        const g = 0.29 - altMix * 0.05 + noise * 0.04;
-        const b = 0.11 + altMix * 0.02 + noise * 0.02;
-        c.setRGB(r, g, b);
+        c.copy(colHill);
+        c.offsetHSL(0, 0, nVar * 0.6);
       }
       colors[i * 3] = Math.max(0, Math.min(1, c.r));
       colors[i * 3 + 1] = Math.max(0, Math.min(1, c.g));
@@ -383,19 +475,205 @@ window.NSYSU.terrain = (function () {
     }
 
     geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
-    const mat = new THREE.MeshStandardMaterial({
+    const mat = new THREE.MeshLambertMaterial({
       vertexColors: true,
-      map: window.NSYSU.textures.getTerrainDetailTexture(),
-      roughness: 0.95,
-      metalness: 0.02
+      flatShading: true
     });
     terrainMesh = new THREE.Mesh(geo, mat);
     terrainMesh.receiveShadow = true;
     terrainMesh.castShadow = false;
     scene.add(terrainMesh);
+
+    // Lightweight south outer skirt covering 打狗英國領事館 (z = guardBounds.zMax .. 1052)
+    if (dem && guardBounds && dem.zMax > guardBounds.zMax + 10) {
+      const sW = guardBounds.xMax - guardBounds.xMin;
+      const sD = dem.zMax - guardBounds.zMax;
+      const sGeo = new THREE.PlaneGeometry(sW, sD, 48, 32);
+      sGeo.rotateX(-Math.PI / 2);
+      sGeo.translate((guardBounds.xMin + guardBounds.xMax) * 0.5, 0, (guardBounds.zMax + dem.zMax) * 0.5);
+      const sp = sGeo.attributes.position;
+      const sc = new Float32Array(sp.count * 3);
+      for (let i = 0; i < sp.count; i++) {
+        const sx = sp.getX(i), sz = sp.getZ(i);
+        const sy = getRawDemHeight(sx, sz);
+        sp.setY(i, sy);
+        if (sy < -0.2) c.copy(colSeaBed);
+        else if (sy < 4.5 && distToCoast(sx, sz) < 60 && sx < -10) c.copy(colBeach);
+        else c.copy(colHill);
+        sc[i * 3] = c.r; sc[i * 3 + 1] = c.g; sc[i * 3 + 2] = c.b;
+      }
+      sGeo.computeVertexNormals();
+      sGeo.setAttribute('color', new THREE.BufferAttribute(sc, 3));
+      const sMesh = new THREE.Mesh(sGeo, mat);
+      sMesh.receiveShadow = true;
+      scene.add(sMesh);
+    }
   }
 
-  // Build 3D 西子灣隧道 arch interior, lights, and both historic portals
+  // Render ALL 22 nsysu-guard terrain.json patches (19 staircases + 3 ramps + 4-step circular disc) & recessed terraces!
+  function buildGuardPatchesAndTerraces(scene) {
+    const grp = new THREE.Group();
+    const concreteMat = new THREE.MeshLambertMaterial({ color: 0xc9bfb2, flatShading: true });
+    const treadMat = new THREE.MeshLambertMaterial({ color: 0xd6d0c4, flatShading: true });
+    const riserMat = new THREE.MeshLambertMaterial({ color: 0xb8b1a4, flatShading: true });
+    const asphaltPadMat = new THREE.MeshLambertMaterial({ color: 0x6b6470, flatShading: true });
+    const seaMuralMat = (window.NSYSU.textures && window.NSYSU.textures.getSeaMuralTexture)
+      ? new THREE.MeshBasicMaterial({ map: window.NSYSU.textures.getSeaMuralTexture(), side: THREE.DoubleSide })
+      : treadMat;
+
+    // 1. Terraces (圖資大樓後方停車場 & 下坡車道)
+    for (const tr of guardTerraces) {
+      if (!tr.poly || tr.poly.length < 3) continue;
+      if (tr.f) {
+        // Sloped concrete ramp terrace (下坡車道)
+        const pos = [];
+        for (let i = 1; i < tr.poly.length - 1; i++) {
+          const p0 = tr.poly[0], p1 = tr.poly[i], p2 = tr.poly[i + 1];
+          pos.push(
+            p0[0], tr.f(p0[0], p0[1]) + 0.08, p0[1],
+            p2[0], tr.f(p2[0], p2[1]) + 0.08, p2[1],
+            p1[0], tr.f(p1[0], p1[1]) + 0.08, p1[1]
+          );
+        }
+        const g = new THREE.BufferGeometry();
+        g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+        g.computeVertexNormals();
+        const m = new THREE.Mesh(g, asphaltPadMat);
+        m.receiveShadow = true;
+        grp.add(m);
+      } else {
+        const shape = new THREE.Shape();
+        shape.moveTo(tr.poly[0][0], -tr.poly[0][1]);
+        for (let i = 1; i < tr.poly.length; i++) shape.lineTo(tr.poly[i][0], -tr.poly[i][1]);
+        shape.closePath();
+        const g = new THREE.ShapeGeometry(shape);
+        g.rotateX(-Math.PI / 2);
+        const m = new THREE.Mesh(g, asphaltPadMat);
+        m.position.y = tr.y + 0.08;
+        m.receiveShadow = true;
+        grp.add(m);
+      }
+    }
+
+    // 2. Patches (stairs, ramps, disc)
+    for (const p of guardPatches) {
+      if (p.kind === 'plate') continue;
+      if (p.kind === 'disc') {
+        for (let i = 0; i < p.steps; i++) {
+          const r = p.r - i * p.run;
+          const stepMesh = new THREE.Mesh(
+            new THREE.CylinderGeometry(r, r, 1.2, 40),
+            new THREE.MeshLambertMaterial({ color: i % 2 ? 0xc4beb3 : 0xb3ada2, flatShading: true })
+          );
+          stepMesh.position.set(p.c[0], p.y0 + p.rise * (i + 1) - 0.6, p.c[1]);
+          stepMesh.receiveShadow = true;
+          stepMesh.castShadow = true;
+          grp.add(stepMesh);
+        }
+        continue;
+      }
+
+      const at = (t, u) => [p.a[0][0] + p.n[0] * t + p.d[0] * u, p.a[0][1] + p.n[1] * t + p.d[1] * u];
+      const L = t => p.u0 * t / (p.len || 1);
+      const R = t => p.w + (p.u1 - p.w) * t / (p.len || 1);
+
+      if (p.kind === 'ramp') {
+        const a0 = at(0, L(0)), a1 = at(0, R(0)), b0 = at(p.len, L(p.len)), b1 = at(p.len, R(p.len));
+        const pos = [
+          a0[0], p.y0 + 0.05, a0[1], b0[0], p.y1 + 0.05, b0[1], b1[0], p.y1 + 0.05, b1[1],
+          a0[0], p.y0 + 0.05, a0[1], b1[0], p.y1 + 0.05, b1[1], a1[0], p.y0 + 0.05, a1[1]
+        ];
+        const g = new THREE.BufferGeometry();
+        g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+        g.computeVertexNormals();
+        const m = new THREE.Mesh(g, concreteMat);
+        m.receiveShadow = true;
+        grp.add(m);
+        continue;
+      }
+
+      if (p.kind === 'stairs' && p.marks && p.marks.length) {
+        const nSteps = p.marks.length;
+        const treadPos = [];
+        const riserPos = [];
+        const muralPos = [];
+        const muralUV = [];
+        const stepRise = (p.y1 - p.y0) / Math.max(1, nSteps);
+
+        for (let i = 0; i < nSteps; i++) {
+          const [t0, t1, y] = p.marks[i];
+          const yLow = y - stepRise;
+          const a0 = at(t0, L(t0)), b0 = at(t0, R(t0));
+          const a1 = at(t1, L(t1)), b1 = at(t1, R(t1));
+
+          // Horizontal tread
+          treadPos.push(
+            a0[0], y, a0[1], a1[0], y, a1[1], b1[0], y, b1[1],
+            a0[0], y, a0[1], b1[0], y, b1[1], b0[0], y, b0[1]
+          );
+
+          // Vertical riser
+          if (p.paint === 'sea') {
+            const v0 = i / nSteps, v1 = (i + 1) / nSteps;
+            muralPos.push(
+              a0[0], yLow, a0[1], b0[0], yLow, b0[1], b0[0], y, b0[1],
+              a0[0], yLow, a0[1], b0[0], y, b0[1], a0[0], y, a0[1]
+            );
+            muralUV.push(0, v0, 1, v0, 1, v1, 0, v0, 1, v1, 0, v1);
+          } else {
+            riserPos.push(
+              a0[0], yLow, a0[1], b0[0], yLow, b0[1], b0[0], y, b0[1],
+              a0[0], yLow, a0[1], b0[0], y, b0[1], a0[0], y, a0[1]
+            );
+          }
+        }
+
+        if (treadPos.length) {
+          const tg = new THREE.BufferGeometry();
+          tg.setAttribute('position', new THREE.Float32BufferAttribute(treadPos, 3));
+          tg.computeVertexNormals();
+          const tm = new THREE.Mesh(tg, treadMat);
+          tm.receiveShadow = true; tm.castShadow = true;
+          grp.add(tm);
+        }
+        if (riserPos.length) {
+          const rg = new THREE.BufferGeometry();
+          rg.setAttribute('position', new THREE.Float32BufferAttribute(riserPos, 3));
+          rg.computeVertexNormals();
+          const rm = new THREE.Mesh(rg, riserMat);
+          rm.receiveShadow = true;
+          grp.add(rm);
+        }
+        if (muralPos.length) {
+          const mg = new THREE.BufferGeometry();
+          mg.setAttribute('position', new THREE.Float32BufferAttribute(muralPos, 3));
+          mg.setAttribute('uv', new THREE.Float32BufferAttribute(muralUV, 2));
+          mg.computeVertexNormals();
+          const mm = new THREE.Mesh(mg, seaMuralMat);
+          grp.add(mm);
+        }
+
+        // Solid concrete cheek walls anchoring staircase sides neatly into hillside
+        const s0 = at(0, L(0)), s1 = at(p.len, L(p.len));
+        const r0 = at(0, R(0)), r1 = at(p.len, R(p.len));
+        const cheekPos = [];
+        for (const [cA, cB] of [[s0, s1], [r0, r1]]) {
+          cheekPos.push(
+            cA[0], p.y0 - 2.2, cA[1], cB[0], p.y1 - 2.2, cB[1], cB[0], p.y1 + 0.15, cB[1],
+            cA[0], p.y0 - 2.2, cA[1], cB[0], p.y1 + 0.15, cB[1], cA[0], p.y0 + 0.15, cA[1]
+          );
+        }
+        const cg = new THREE.BufferGeometry();
+        cg.setAttribute('position', new THREE.Float32BufferAttribute(cheekPos, 3));
+        cg.computeVertexNormals();
+        const cm = new THREE.Mesh(cg, new THREE.MeshLambertMaterial({ color: 0xc9bfb2, side: THREE.DoubleSide, flatShading: true }));
+        grp.add(cm);
+      }
+    }
+
+    scene.add(grp);
+  }
+
   function buildTunnelStructure(scene) {
     if (!tunnelMeta || tunnelMeta.pts.length < 2) return;
     const grp = new THREE.Group();
@@ -403,12 +681,11 @@ window.NSYSU.terrain = (function () {
     const hw = tunnelMeta.halfWidth;
     const th = tunnelMeta.height;
 
-    const wallMat = new THREE.MeshStandardMaterial({ color: 0x3b3834, roughness: 0.95, side: THREE.DoubleSide });
-    const floorMat = new THREE.MeshStandardMaterial({
-      map: window.NSYSU.textures.getRoadTexture('asphalt_clean'),
-      roughness: 0.9
+    const wallMat = new THREE.MeshLambertMaterial({ color: 0x3b3834, side: THREE.DoubleSide });
+    const floorMat = new THREE.MeshLambertMaterial({
+      map: window.NSYSU.textures.getRoadTexture('asphalt_clean')
     });
-    const archTrimMat = new THREE.MeshStandardMaterial({ color: 0x7a6552, roughness: 0.85, side: THREE.DoubleSide });
+    const archTrimMat = new THREE.MeshLambertMaterial({ color: 0xa39a8d, side: THREE.DoubleSide, flatShading: true });
     const lampMat = new THREE.MeshBasicMaterial({ color: 0xffd58a });
     tunnelLights = [];
 
@@ -428,43 +705,28 @@ window.NSYSU.terrain = (function () {
 
       const segGrp = new THREE.Group();
       segGrp.position.set(midX, yMid, midZ);
-      // Apply pitch around local Z first, then yaw around Y so local +X aligns strictly from A to B in 3D!
       segGrp.rotation.order = 'YZX';
       segGrp.rotation.y = -angle;
       segGrp.rotation.z = pitch;
 
-      // Solid sloped floor slab whose top surface sits at y = +0.02 (flush with approach road deck)
-      const floorGeo = new THREE.BoxGeometry(segLen3D + 2.2, 0.5, hw * 2 + 0.4);
-      const floorMesh = new THREE.Mesh(floorGeo, floorMat);
+      const floorMesh = new THREE.Mesh(new THREE.BoxGeometry(segLen3D + 2.2, 0.5, hw * 2 + 0.4), floorMat);
       floorMesh.position.y = -0.23;
       segGrp.add(floorMesh);
 
-      // Arch ceiling shell (half cylinder oriented cleanly overhead along X axis!)
-      // Default CylinderGeometry has axis Y; theta in [0, PI] has X >= 0.
-      // rotateZ(PI/2) maps (x, y, z) -> (-y, x, z), so Y >= 0 arches OVER the tunnel from -hw to +hw!
       const cylGeo = new THREE.CylinderGeometry(hw + 0.15, hw + 0.15, segLen3D + 2.6, 20, 1, true, 0, Math.PI);
       cylGeo.rotateZ(Math.PI / 2);
       const archMesh = new THREE.Mesh(cylGeo, wallMat);
       archMesh.position.y = 2.0;
       segGrp.add(archMesh);
 
-      // Side vertical walls (solid floor-to-springline on BOTH sides)
       const wallGeo = new THREE.PlaneGeometry(segLen3D + 2.6, 2.8);
-      const leftW = new THREE.Mesh(wallGeo, wallMat);
-      leftW.position.set(0, 1.0, -hw);
-      segGrp.add(leftW);
-      const rightW = new THREE.Mesh(wallGeo, wallMat);
-      rightW.position.set(0, 1.0, hw);
-      segGrp.add(rightW);
+      const leftW = new THREE.Mesh(wallGeo, wallMat); leftW.position.set(0, 1.0, -hw); segGrp.add(leftW);
+      const rightW = new THREE.Mesh(wallGeo, wallMat); rightW.position.set(0, 1.0, hw); segGrp.add(rightW);
 
-      // Dark outer rock backing wall so terrain underside can never bleed through
       const outerGeo = new THREE.CylinderGeometry(hw + 0.9, hw + 0.9, segLen3D + 2.6, 16, 1, true, 0, Math.PI);
       outerGeo.rotateZ(Math.PI / 2);
-      const outerMesh = new THREE.Mesh(outerGeo, archTrimMat);
-      outerMesh.position.y = 2.0;
-      segGrp.add(outerMesh);
+      const outerMesh = new THREE.Mesh(outerGeo, archTrimMat); outerMesh.position.y = 2.0; segGrp.add(outerMesh);
 
-      // Ceiling sodium lamps every ~22m
       const nLamps = Math.max(1, Math.floor(segLen3D / 22));
       for (let k = 0; k < nLamps; k++) {
         const lx = -segLen3D * 0.5 + (k + 0.5) * (segLen3D / nLamps);
@@ -478,16 +740,14 @@ window.NSYSU.terrain = (function () {
           tunnelLights.push(ptL);
         }
       }
-
       grp.add(segGrp);
     }
 
-    // Build historic entrance portals with 「西子灣隧道」 plaque at both ends
     const signTex = window.NSYSU.textures.getTunnelSignTexture('西子灣隧道');
     const signMat = new THREE.MeshBasicMaterial({ map: signTex });
     const portalEnds = [
-      { pt: pts[0], next: pts[1], flip: true },
-      { pt: pts[pts.length - 1], next: pts[pts.length - 2], flip: false }
+      { pt: pts[0], next: pts[1] },
+      { pt: pts[pts.length - 1], next: pts[pts.length - 2] }
     ];
     for (const end of portalEnds) {
       const info = getTunnelInfo(end.pt[0], end.pt[1]);
@@ -496,31 +756,12 @@ window.NSYSU.terrain = (function () {
       pGrp.position.set(end.pt[0], info.floorY, end.pt[1]);
       pGrp.rotation.y = -angle;
 
-      // Stone portal pillars & top lintel (open arch hole inside!)
       const pillarGeo = new THREE.BoxGeometry(3.2, th + 2.8, 2.2);
-      const pL = new THREE.Mesh(pillarGeo, archTrimMat);
-      pL.position.set(0, (th + 2.8) * 0.5, -(hw + 1.0));
-      pL.castShadow = true; pL.receiveShadow = true;
-      pGrp.add(pL);
-      const pR = new THREE.Mesh(pillarGeo, archTrimMat);
-      pR.position.set(0, (th + 2.8) * 0.5, hw + 1.0);
-      pR.castShadow = true; pR.receiveShadow = true;
-      pGrp.add(pR);
-
-      const lintel = new THREE.Mesh(new THREE.BoxGeometry(3.4, 3.0, hw * 2 + 4.4), archTrimMat);
-      lintel.position.set(0, th + 1.4, 0);
-      lintel.castShadow = true; lintel.receiveShadow = true;
-      pGrp.add(lintel);
-
-      const sign = new THREE.Mesh(new THREE.PlaneGeometry(5.6, 1.4), signMat);
-      sign.position.set(1.75, th + 1.4, 0);
-      sign.rotation.y = Math.PI / 2;
-      pGrp.add(sign);
-      const signBack = new THREE.Mesh(new THREE.PlaneGeometry(5.6, 1.4), signMat);
-      signBack.position.set(-1.75, th + 1.4, 0);
-      signBack.rotation.y = -Math.PI / 2;
-      pGrp.add(signBack);
-
+      const pL = new THREE.Mesh(pillarGeo, archTrimMat); pL.position.set(0, (th + 2.8) * 0.5, -(hw + 1.0)); pL.castShadow = true; pGrp.add(pL);
+      const pR = new THREE.Mesh(pillarGeo, archTrimMat); pR.position.set(0, (th + 2.8) * 0.5, hw + 1.0); pR.castShadow = true; pGrp.add(pR);
+      const lintel = new THREE.Mesh(new THREE.BoxGeometry(3.4, 3.0, hw * 2 + 4.4), archTrimMat); lintel.position.set(0, th + 1.4, 0); lintel.castShadow = true; pGrp.add(lintel);
+      const sign = new THREE.Mesh(new THREE.PlaneGeometry(5.6, 1.4), signMat); sign.position.set(1.75, th + 1.4, 0); sign.rotation.y = Math.PI / 2; pGrp.add(sign);
+      const signBack = new THREE.Mesh(new THREE.PlaneGeometry(5.6, 1.4), signMat); signBack.position.set(-1.75, th + 1.4, 0); signBack.rotation.y = -Math.PI / 2; pGrp.add(signBack);
       grp.add(pGrp);
     }
 
@@ -529,32 +770,29 @@ window.NSYSU.terrain = (function () {
 
   function buildOcean(scene) {
     const normalMap = window.NSYSU.textures.getWaterNormalCanvas();
-    const oceanGeo = new THREE.PlaneGeometry(5200, 5200, 40, 40);
+    const oceanGeo = new THREE.PlaneGeometry(5400, 5400, 40, 40);
     oceanGeo.rotateX(-Math.PI / 2);
 
+    // nsysu-guard vibrant Sizihwan turquoise (#2f8f98)
     oceanMat = new THREE.MeshStandardMaterial({
-      color: 0x165f82,
-      emissive: 0x051824,
-      emissiveIntensity: 0.25,
-      roughness: 0.14,
-      metalness: 0.42,
-      normalMap: normalMap,
-      normalScale: new THREE.Vector2(0.45, 0.45),
+      color: 0x2f8f98,
+      emissive: 0x0b2c32,
+      emissiveIntensity: 0.16,
+      roughness: 0.22,
+      metalness: 0.28,
+      normalMap,
+      normalScale: new THREE.Vector2(0.32, 0.32),
       transparent: true,
-      opacity: 0.90
+      opacity: 0.94
     });
 
     oceanMesh = new THREE.Mesh(oceanGeo, oceanMat);
-    oceanMesh.position.set(-400, 0.0, 0);
+    oceanMesh.position.set(-380, 0.0, 0);
     oceanMesh.receiveShadow = true;
     scene.add(oceanMesh);
 
-    // Subtle shoreline foam ribbon along OSM coastline segments
     const foamMat = new THREE.MeshBasicMaterial({
-      color: 0xeaf6ff,
-      transparent: true,
-      opacity: 0.42,
-      depthWrite: false
+      color: 0xeefbff, transparent: true, opacity: 0.45, depthWrite: false
     });
     const foamGeo = new THREE.BufferGeometry();
     const verts = [];
@@ -562,33 +800,25 @@ window.NSYSU.terrain = (function () {
       const dx = seg[2] - seg[0], dz = seg[3] - seg[1];
       const len = Math.hypot(dx, dz);
       if (len < 0.5) continue;
-      const nx = -dz / len * 4.5;
-      const nz = dx / len * 4.5;
-      // Two triangles forming a foam strip
+      const nx = -dz / len * 4.5, nz = dx / len * 4.5;
       verts.push(
-        seg[0] - nx, 0.12, seg[1] - nz,
-        seg[0] + nx, 0.12, seg[1] + nz,
-        seg[2] - nx, 0.12, seg[3] - nz,
-        seg[2] - nx, 0.12, seg[3] - nz,
-        seg[0] + nx, 0.12, seg[1] + nz,
-        seg[2] + nx, 0.12, seg[3] + nz
+        seg[0] - nx, 0.12, seg[1] - nz, seg[0] + nx, 0.12, seg[1] + nz, seg[2] - nx, 0.12, seg[3] - nz,
+        seg[2] - nx, 0.12, seg[3] - nz, seg[0] + nx, 0.12, seg[1] + nz, seg[2] + nx, 0.12, seg[3] + nz
       );
     }
     if (verts.length > 0) {
       foamGeo.setAttribute('position', new THREE.Float32BufferAttribute(verts, 3));
-      const foam = new THREE.Mesh(foamGeo, foamMat);
-      scene.add(foam);
+      scene.add(new THREE.Mesh(foamGeo, foamMat));
     }
   }
 
   function buildSkyAndLights(scene) {
-    // Gradient shader sky dome
     skyUniforms = {
-      topColor: { value: new THREE.Color(0x1f4b82) },
-      horizonColor: { value: new THREE.Color(0xf2a365) },
-      bottomColor: { value: new THREE.Color(0x28384e) },
-      sunDir: { value: new THREE.Vector3(-1, 0.25, 0.2).normalize() },
-      sunColor: { value: new THREE.Color(0xffd280) }
+      topColor: { value: new THREE.Color(0x6fb5dc) },
+      horizonColor: { value: new THREE.Color(0xa9d8ea) },
+      bottomColor: { value: new THREE.Color(0x7ca6b8) },
+      sunDir: { value: new THREE.Vector3(-0.6, 0.5, 0.3).normalize() },
+      sunColor: { value: new THREE.Color(0xfff0c4) }
     };
     const skyGeo = new THREE.SphereGeometry(2800, 32, 18);
     const skyMat = new THREE.ShaderMaterial({
@@ -614,11 +844,11 @@ window.NSYSU.terrain = (function () {
           vec3 dir = normalize(vWorldPos);
           float h = dir.y;
           vec3 col = h >= 0.0
-            ? mix(horizonColor, topColor, pow(clamp(h, 0.0, 1.0), 0.55))
+            ? mix(horizonColor, topColor, pow(clamp(h, 0.0, 1.0), 0.6))
             : mix(horizonColor, bottomColor, pow(clamp(-h, 0.0, 1.0), 0.45));
           float sunAmt = max(dot(dir, normalize(sunDir)), 0.0);
-          col += sunColor * pow(sunAmt, 16.0) * 0.45;
-          col += sunColor * pow(sunAmt, 180.0) * 1.1;
+          col += sunColor * pow(sunAmt, 16.0) * 0.32;
+          col += sunColor * pow(sunAmt, 180.0) * 0.9;
           gl_FragColor = vec4(col, 1.0);
         }
       `
@@ -626,20 +856,11 @@ window.NSYSU.terrain = (function () {
     skyMesh = new THREE.Mesh(skyGeo, skyMat);
     scene.add(skyMesh);
 
-    // Sun & moon discs
-    sunDisc = new THREE.Mesh(
-      new THREE.SphereGeometry(62, 16, 16),
-      new THREE.MeshBasicMaterial({ color: 0xffefc2 })
-    );
+    sunDisc = new THREE.Mesh(new THREE.SphereGeometry(60, 16, 16), new THREE.MeshBasicMaterial({ color: 0xfff0c4 }));
     scene.add(sunDisc);
-
-    moonDisc = new THREE.Mesh(
-      new THREE.SphereGeometry(42, 16, 16),
-      new THREE.MeshBasicMaterial({ color: 0xe6f0ff })
-    );
+    moonDisc = new THREE.Mesh(new THREE.SphereGeometry(42, 16, 16), new THREE.MeshBasicMaterial({ color: 0xe6f0ff }));
     scene.add(moonDisc);
 
-    // Starfield for night sky
     const starCount = 900;
     const starPos = new Float32Array(starCount * 3);
     for (let i = 0; i < starCount; i++) {
@@ -652,65 +873,56 @@ window.NSYSU.terrain = (function () {
     }
     const starGeo = new THREE.BufferGeometry();
     starGeo.setAttribute('position', new THREE.BufferAttribute(starPos, 3));
-    starField = new THREE.Points(starGeo, new THREE.PointsMaterial({
-      color: 0xffffff, size: 7, transparent: true, opacity: 0.0, sizeAttenuation: true
-    }));
+    starField = new THREE.Points(starGeo, new THREE.PointsMaterial({ color: 0xffffff, size: 7, transparent: true, opacity: 0.0 }));
     scene.add(starField);
 
-    // Soft drifting clouds
     cloudGroup = new THREE.Group();
-    const cloudMat = new THREE.MeshStandardMaterial({
-      color: 0xffffff, roughness: 0.95, metalness: 0.0, transparent: true, opacity: 0.72
-    });
-    for (let i = 0; i < 24; i++) {
+    const cloudMat = new THREE.MeshLambertMaterial({ color: 0xffffff, transparent: true, opacity: 0.82 });
+    for (let i = 0; i < 20; i++) {
       const cg = new THREE.Group();
       const puffs = 3 + Math.floor(Math.random() * 3);
       for (let p = 0; p < puffs; p++) {
-        const s = 26 + Math.random() * 34;
-        const puff = new THREE.Mesh(new THREE.BoxGeometry(s * 1.9, s * 0.55, s * 1.25), cloudMat);
+        const s = 26 + Math.random() * 32;
+        const puff = new THREE.Mesh(new THREE.BoxGeometry(s * 1.9, s * 0.52, s * 1.2), cloudMat);
         puff.position.set((p - puffs * 0.5) * 32, (Math.random() - 0.5) * 10, (Math.random() - 0.5) * 20);
         cg.add(puff);
       }
-      cg.position.set((Math.random() - 0.5) * 2800, 320 + Math.random() * 160, (Math.random() - 0.5) * 2800);
-      cg.userData.speed = 4 + Math.random() * 6;
+      cg.position.set((Math.random() - 0.5) * 2800, 340 + Math.random() * 140, (Math.random() - 0.5) * 2800);
+      cg.userData.speed = 3.5 + Math.random() * 5;
       cloudGroup.add(cg);
     }
     scene.add(cloudGroup);
 
-    // Lights
-    hemiLight = new THREE.HemisphereLight(0xaad0ff, 0x3b4d34, 0.75);
+    // nsysu-guard warm bright sunlit diorama lighting!
+    hemiLight = new THREE.HemisphereLight(0xfff0dc, 0x7a6a62, 1.05);
     scene.add(hemiLight);
 
-    dirLight = new THREE.DirectionalLight(0xffe0b2, 1.35);
+    dirLight = new THREE.DirectionalLight(0xffe2b8, 1.65);
     dirLight.castShadow = true;
     dirLight.shadow.mapSize.width = 2048;
     dirLight.shadow.mapSize.height = 2048;
     dirLight.shadow.camera.near = 50;
     dirLight.shadow.camera.far = 2600;
     const d = 620;
-    dirLight.shadow.camera.left = -d;
-    dirLight.shadow.camera.right = d;
-    dirLight.shadow.camera.top = d;
-    dirLight.shadow.camera.bottom = -d;
+    dirLight.shadow.camera.left = -d; dirLight.shadow.camera.right = d;
+    dirLight.shadow.camera.top = d; dirLight.shadow.camera.bottom = -d;
     dirLight.shadow.bias = -0.0005;
     scene.add(dirLight);
     scene.add(dirLight.target);
 
-    fillLight = new THREE.DirectionalLight(0x88b4e6, 0.35);
+    fillLight = new THREE.DirectionalLight(0xbde2f5, 0.35);
     fillLight.position.set(200, 120, -200);
     scene.add(fillLight);
 
-    scene.fog = new THREE.FogExp2(0xd8b89d, 0.00042);
+    scene.fog = new THREE.FogExp2(0xa9d8ea, 0.00048);
   }
 
   function updateEnvironment(timeOfDay, dt, focusPos, scene) {
     timeElapsed += dt;
-    // Animate ocean wave ripples
     if (oceanMat && oceanMat.normalMap) {
-      oceanMat.normalMap.offset.x = (timeElapsed * 0.032) % 1;
-      oceanMat.normalMap.offset.y = (timeElapsed * 0.021) % 1;
+      oceanMat.normalMap.offset.x = (timeElapsed * 0.028) % 1;
+      oceanMat.normalMap.offset.y = (timeElapsed * 0.018) % 1;
     }
-    // Drift clouds gently
     if (cloudGroup) {
       for (const cg of cloudGroup.children) {
         cg.position.x += cg.userData.speed * dt;
@@ -718,24 +930,12 @@ window.NSYSU.terrain = (function () {
       }
     }
 
-    // Sun angle: 6:00 rises East (+X), 12:00 zenith, 17:30-18:10 sets West (-X over Taiwan Strait!)
     const sunArc = ((timeOfDay - 6.0) / 12.0) * Math.PI;
     const sunElev = Math.sin(sunArc);
-    const sunX = Math.cos(sunArc) * 1800; // +X East at 6am, -X West at 6pm
-    const sunY = sunElev * 1400;
-    const sunZ = 420; // slight southern tilt
+    const sunVec = new THREE.Vector3(Math.cos(sunArc) * 1800, sunElev * 1400, 420).normalize();
+    if (sunDisc) { sunDisc.position.copy(sunVec).multiplyScalar(2350); sunDisc.visible = sunElev > -0.14; }
+    if (moonDisc) { moonDisc.position.copy(sunVec).multiplyScalar(-2350); moonDisc.visible = sunElev < 0.08; }
 
-    const sunVec = new THREE.Vector3(sunX, sunY, sunZ).normalize();
-    if (sunDisc) {
-      sunDisc.position.copy(sunVec).multiplyScalar(2350);
-      sunDisc.visible = sunElev > -0.14;
-    }
-    if (moonDisc) {
-      moonDisc.position.copy(sunVec).multiplyScalar(-2350);
-      moonDisc.visible = sunElev < 0.08;
-    }
-
-    // Keep shadow frustum anchored near player for crisp shadows anywhere on map
     const fx = focusPos ? focusPos.x : 0;
     const fz = focusPos ? focusPos.z : 0;
     const keyVec = sunElev > -0.05 ? sunVec : sunVec.clone().negate();
@@ -743,61 +943,53 @@ window.NSYSU.terrain = (function () {
     dirLight.target.position.set(fx, 0, fz);
     dirLight.target.updateMatrixWorld();
 
-    // Color palettes driven by sunElev
     const isNight = Math.max(0, Math.min(1, (-sunElev + 0.05) / 0.25));
     const sunsetFactor = Math.exp(-Math.pow((sunElev - 0.08) / 0.16, 2));
     const dayFactor = Math.max(0, Math.min(1, (sunElev - 0.02) / 0.35));
 
-    const topDay = new THREE.Color(0x2867b2);
+    const topDay = new THREE.Color(0x6fb5dc);
     const topSet = new THREE.Color(0x3a3b75);
     const topNight = new THREE.Color(0x060d1c);
-    const horDay = new THREE.Color(0xbce0ff);
+    const horDay = new THREE.Color(0xa9d8ea);
     const horSet = new THREE.Color(0xf58c4e);
     const horNight = new THREE.Color(0x13223b);
 
     const topCol = topDay.clone().lerp(topSet, sunsetFactor * 0.85).lerp(topNight, isNight);
     const horCol = horDay.clone().lerp(horSet, sunsetFactor).lerp(horNight, isNight);
-    const botCol = new THREE.Color(0x1d3145).lerp(new THREE.Color(0x08111e), isNight);
+    const botCol = new THREE.Color(0x7ca6b8).lerp(new THREE.Color(0x08111e), isNight);
 
     skyUniforms.topColor.value.copy(topCol);
     skyUniforms.horizonColor.value.copy(horCol);
     skyUniforms.bottomColor.value.copy(botCol);
     skyUniforms.sunDir.value.copy(sunVec);
     skyUniforms.sunColor.value.copy(
-      new THREE.Color(0xfff0c8).lerp(new THREE.Color(0xff7e38), sunsetFactor).multiplyScalar(1 - isNight * 0.9)
+      new THREE.Color(0xfff0c4).lerp(new THREE.Color(0xff7e38), sunsetFactor).multiplyScalar(1 - isNight * 0.9)
     );
+    if (starField) starField.material.opacity = isNight * 0.92;
 
-    if (starField) {
-      starField.material.opacity = isNight * 0.92;
-    }
-
-    // Lighting intensities & fog
-    dirLight.intensity = dayFactor * 1.45 + sunsetFactor * 0.95 + isNight * 0.38;
+    dirLight.intensity = dayFactor * 1.32 + sunsetFactor * 0.92 + isNight * 0.38;
     dirLight.color.copy(
-      new THREE.Color(0xfff4e0).lerp(new THREE.Color(0xff9f59), sunsetFactor).lerp(new THREE.Color(0x9ab8e8), isNight)
+      new THREE.Color(0xffe2b8).lerp(new THREE.Color(0xff9f59), sunsetFactor).lerp(new THREE.Color(0x9ab8e8), isNight)
     );
-    hemiLight.intensity = 0.25 + dayFactor * 0.65 + sunsetFactor * 0.28;
-    hemiLight.color.copy(new THREE.Color(0x9bc8ff).lerp(new THREE.Color(0xffb480), sunsetFactor * 0.6).lerp(new THREE.Color(0x2d4870), isNight));
+    hemiLight.intensity = 0.28 + dayFactor * 0.68 + sunsetFactor * 0.28;
+    hemiLight.color.copy(new THREE.Color(0xfff0dc).lerp(new THREE.Color(0xffb480), sunsetFactor * 0.5).lerp(new THREE.Color(0x2d4870), isNight));
 
     if (oceanMat) {
       oceanMat.color.copy(
-        new THREE.Color(0x0d5c85).lerp(new THREE.Color(0x3a486b), sunsetFactor * 0.65).lerp(new THREE.Color(0x07192b), isNight)
+        new THREE.Color(0x2f8f98).lerp(new THREE.Color(0x3a486b), sunsetFactor * 0.55).lerp(new THREE.Color(0x07192b), isNight)
       );
       oceanMat.emissive.copy(
-        new THREE.Color(0x061f30).lerp(new THREE.Color(0x4a2414), sunsetFactor * 0.55).lerp(new THREE.Color(0x020810), isNight)
+        new THREE.Color(0x0b2c32).lerp(new THREE.Color(0x4a2414), sunsetFactor * 0.45).lerp(new THREE.Color(0x020810), isNight)
       );
     }
 
     if (scene && scene.fog) {
       scene.fog.color.copy(horCol);
-      scene.fog.density = 0.00034 + sunsetFactor * 0.00018 + isNight * 0.00015;
+      scene.fog.density = 0.00046 + sunsetFactor * 0.00018 + isNight * 0.00015;
     }
 
-    // Night window glow & streetlight glow
-    const nightGlow = Math.max(0.06, isNight * 1.25 + sunsetFactor * 0.55);
-    if (window.NSYSU.textures) {
-      window.NSYSU.textures.setNightEmissiveIntensity(nightGlow);
-    }
+    const nightGlow = Math.max(0.05, isNight * 1.25 + sunsetFactor * 0.50);
+    if (window.NSYSU.textures) window.NSYSU.textures.setNightEmissiveIntensity(nightGlow);
     return { isNight, sunsetFactor, dayFactor };
   }
 
@@ -810,11 +1002,13 @@ window.NSYSU.terrain = (function () {
         coastSegs.push([line[i][0], line[i][1], line[i + 1][0], line[i + 1][1]]);
       }
     }
+    initGuardData();
     initTunnelData();
   }
 
   function buildScene(scene) {
     buildTerrainMesh(scene);
+    buildGuardPatchesAndTerraces(scene);
     buildTunnelStructure(scene);
     buildOcean(scene);
     buildSkyAndLights(scene);
@@ -836,6 +1030,8 @@ window.NSYSU.terrain = (function () {
     getNormal,
     getTunnelInfo,
     getTunnelMeta: () => tunnelMeta,
+    isInsideCampus,
+    getGuardOffset: () => ({ dx: guardDX, dz: guardDZ }),
     distToCoast,
     updateEnvironment,
     getSunIntensity: () => dirLight ? dirLight.intensity : 1

@@ -158,54 +158,54 @@ window.NSYSU.textures = (function () {
     if (cache[key]) return cache[key];
 
     const presets = {
-      // Classic NSYSU Administration Bldg & British Consulate deep fired red brick
+      // Classic NSYSU Administration Bldg & British Consulate deep fired red brick (nsysu-guard palette)
       redBrick: {
-        base: '#9a3f30', pattern: 'brick', mortar: 'rgba(235,220,200,0.34)',
-        slab: '#e6dccf', slabH: 18, pilasters: true, pilasterColor: '#a84736',
-        frame: '#f2ece2', glassTop: '#4c7596', glassBot: '#1d3245',
-        rows: 4, cols: 4, winH: 0.46, darkRatio: 0.46, seed: 1, roughness: 0.88, metalness: 0.04
+        base: '#a9523a', pattern: 'brick', mortar: 'rgba(235,220,200,0.28)',
+        slab: '#e4dccd', slabH: 18, pilasters: true, pilasterColor: '#b56149',
+        frame: '#e8e0d4', glassTop: '#4c5c6b', glassBot: '#2d3742',
+        rows: 4, cols: 4, winH: 0.44, darkRatio: 0.46, seed: 1, roughness: 0.88, metalness: 0.04
       },
-      // Authentic NSYSU campus-wide warm terracotta brick + white sunshade concrete slabs!
+      // Authentic NSYSU campus-wide warm terracotta brick + limestone concrete slabs!
       nsysuTerracotta: {
-        base: '#a8513c', pattern: 'terracotta',
-        slab: '#e3dbd0', slabH: 20, pilasters: true, pilasterColor: '#dfd6ca',
-        frame: '#eee8df', glassTop: '#4d7c9e', glassMid: '#2d526e', glassBot: '#1a2d3d',
-        rows: 4, cols: 4, winH: 0.44, darkRatio: 0.42, seed: 2, roughness: 0.84, metalness: 0.06
+        base: '#b0593f', pattern: 'terracotta',
+        slab: '#e4dccd', slabH: 18, pilasters: true, pilasterColor: '#e0d6c6',
+        frame: '#ede6db', glassTop: '#4a5a69', glassMid: '#3d4a57', glassBot: '#2a3540',
+        rows: 4, cols: 4, winH: 0.42, darkRatio: 0.44, seed: 2, roughness: 0.86, metalness: 0.04
       },
-      // 圖資大樓 12F signature cream stone + terracotta accent + long west-facing sunset windows
+      // 圖資大樓 12F signature NSYSU terracotta-red accent + limestone columns + slate glass
       libraryTower: {
-        base: '#d8cdc0', pattern: 'terracotta', ribbon: true,
-        slab: '#a64d3a', slabH: 14, pilasters: true, pilasterColor: '#e6dfd6',
-        frame: '#34414f', glassTop: '#649ac2', glassMid: '#3a668a', glassBot: '#1c364d',
-        rows: 4, cols: 3, winH: 0.56, darkRatio: 0.34, seed: 3, roughness: 0.48, metalness: 0.22
+        base: '#ab4f3b', pattern: 'terracotta', ribbon: true,
+        slab: '#e4dccd', slabH: 16, pilasters: true, pilasterColor: '#e6ded0',
+        frame: '#3d4a57', glassTop: '#566c80', glassMid: '#3d4a57', glassBot: '#26313b',
+        rows: 4, cols: 3, winH: 0.54, darkRatio: 0.36, seed: 3, roughness: 0.72, metalness: 0.10
       },
       // 文學院 / 藝術大樓 warm hillside brick & sunlit cream colonnades
       artsBrick: {
-        base: '#b35c44', pattern: 'brick', mortar: 'rgba(240,226,210,0.3)',
-        slab: '#ebe2d4', slabH: 18, pilasters: true, pilasterColor: '#e8dfd1',
-        frame: '#4a3d34', glassTop: '#5b8299', glassBot: '#243c4d',
-        rows: 4, cols: 4, winH: 0.46, darkRatio: 0.48, seed: 4, roughness: 0.85, metalness: 0.04
+        base: '#a9523a', pattern: 'brick', mortar: 'rgba(240,226,210,0.26)',
+        slab: '#e4dccd', slabH: 18, pilasters: true, pilasterColor: '#e6ddd0',
+        frame: '#4a3d34', glassTop: '#4e6070', glassBot: '#2c3945',
+        rows: 4, cols: 4, winH: 0.44, darkRatio: 0.48, seed: 4, roughness: 0.86, metalness: 0.04
       },
       // 海科院 clean marine white & Pacific ocean blue ribbon accents
       marineBlue: {
-        base: '#eef3f6', pattern: 'stripe', stripeColor: 'rgba(22,102,164,0.42)', ribbon: true,
-        slab: '#2b77b0', slabH: 14, pilasters: false,
-        frame: '#234a6b', glassTop: '#53a5d1', glassBot: '#1d4461',
-        rows: 4, cols: 4, winH: 0.45, darkRatio: 0.46, seed: 5, roughness: 0.52, metalness: 0.14
+        base: '#eef2f4', pattern: 'stripe', stripeColor: 'rgba(47,143,152,0.40)', ribbon: true,
+        slab: '#3a7f9c', slabH: 14, pilasters: false,
+        frame: '#2d4b5e', glassTop: '#569ab3', glassBot: '#2a4d5c',
+        rows: 4, cols: 4, winH: 0.44, darkRatio: 0.46, seed: 5, roughness: 0.68, metalness: 0.08
       },
-      // 武嶺 / 翠亨 student dormitories warm brick-peach tile
+      // 武嶺 / 翠亨 student dormitories warm brick-peach tile (nsysu-guard #c98a68 / #b9654a)
       dormTerracotta: {
-        base: '#c78c6d', pattern: 'terracotta',
-        slab: '#e8dfd3', slabH: 14, pilasters: true, pilasterColor: '#dfd4c6',
-        frame: '#594134', glassTop: '#52738a', glassBot: '#253847',
-        rows: 4, cols: 5, winH: 0.44, darkRatio: 0.32, seed: 6, roughness: 0.84, metalness: 0.04
+        base: '#c98a68', pattern: 'terracotta',
+        slab: '#e8dfd3', slabH: 14, pilasters: true, pilasterColor: '#e2d7c7',
+        frame: '#594134', glassTop: '#4e5d6b', glassBot: '#2e3842',
+        rows: 4, cols: 5, winH: 0.42, darkRatio: 0.34, seed: 6, roughness: 0.86, metalness: 0.04
       },
       // 蔣公行館 / 西子灣沙灘會館 white stucco seaside heritage villa
       historicVilla: {
         base: '#f0e9dc', pattern: 'terracotta',
-        slab: '#c9b8a3', slabH: 14, pilasters: true, pilasterColor: '#efe7d8',
-        frame: '#4c382a', glassTop: '#4e778c', glassBot: '#233b47',
-        rows: 2, cols: 4, winH: 0.52, darkRatio: 0.42, seed: 7, roughness: 0.78, metalness: 0.04
+        slab: '#d2a77d', slabH: 14, pilasters: true, pilasterColor: '#efe7d8',
+        frame: '#4c382a', glassTop: '#4c5f6e', glassBot: '#2b3842',
+        rows: 2, cols: 4, winH: 0.50, darkRatio: 0.42, seed: 7, roughness: 0.82, metalness: 0.03
       },
       modernGlass: {
         base: '#d8dde3', pattern: 'terracotta', ribbon: true,
@@ -291,13 +291,13 @@ window.NSYSU.textures = (function () {
     const ctx = c.getContext('2d');
 
     if (kind === 'asphalt_clean') {
-      // Seamless world-space aggregate dark asphalt (no baked stripes -> zero seams at bends/junctions!)
-      ctx.fillStyle = '#32363c';
+      // nsysu-guard warm slate-charcoal asphalt with subtle fine mineral aggregate
+      ctx.fillStyle = '#4d4953';
       ctx.fillRect(0, 0, 512, 512);
-      for (let i = 0; i < 18; i++) {
+      for (let i = 0; i < 16; i++) {
         const px = Math.random() * 512, py = Math.random() * 512, r = 38 + Math.random() * 68;
         const g = ctx.createRadialGradient(px, py, 2, px, py, r);
-        const col = Math.random() > 0.5 ? 'rgba(255,255,255,0.028)' : 'rgba(0,0,0,0.045)';
+        const col = Math.random() > 0.5 ? 'rgba(255,248,238,0.028)' : 'rgba(20,16,24,0.042)';
         g.addColorStop(0, col); g.addColorStop(1, 'rgba(0,0,0,0)');
         ctx.fillStyle = g;
         for (const ox of [-512, 0, 512]) {
@@ -306,22 +306,22 @@ window.NSYSU.textures = (function () {
           }
         }
       }
-      for (let i = 0; i < 9500; i++) {
+      for (let i = 0; i < 8200; i++) {
         const bright = Math.random() > 0.48;
-        ctx.fillStyle = bright ? 'rgba(225,229,235,0.058)' : 'rgba(10,12,15,0.11)';
+        ctx.fillStyle = bright ? 'rgba(235,228,220,0.048)' : 'rgba(24,20,28,0.085)';
         const s = Math.random() > 0.85 ? 2 : 1.5;
         ctx.fillRect(Math.random() * 512, Math.random() * 512, s, s);
       }
     } else if (kind === 'curb_flat') {
-      ctx.fillStyle = '#c8c3ba';
+      ctx.fillStyle = '#c9bfb2';
       ctx.fillRect(0, 0, 512, 512);
-      for (let i = 0; i < 4500; i++) {
-        ctx.fillStyle = Math.random() > 0.5 ? 'rgba(255,255,255,0.07)' : 'rgba(40,38,34,0.09)';
+      for (let i = 0; i < 3800; i++) {
+        ctx.fillStyle = Math.random() > 0.5 ? 'rgba(255,250,242,0.07)' : 'rgba(60,52,44,0.07)';
         ctx.fillRect(Math.random() * 512, Math.random() * 512, 2, 2);
       }
     } else if (kind === 'centerline_dash') {
       ctx.clearRect(0, 0, 512, 512);
-      ctx.fillStyle = 'rgba(245, 198, 52, 0.96)';
+      ctx.fillStyle = 'rgba(240, 169, 58, 0.98)';
       ctx.fillRect(216, 40, 80, 190);
       ctx.fillRect(216, 300, 80, 190);
     } else if (kind === 'asphalt' || kind === 'asphalt_main') {
@@ -373,10 +373,10 @@ window.NSYSU.textures = (function () {
         ctx.fillRect(Math.random() * 512, Math.random() * 512, 2, 2);
       }
     } else if (kind === 'paver') {
-      // Crisp NSYSU red-brick walkway with pale stone border trim
-      ctx.fillStyle = '#d4cabd';
+      // Crisp NSYSU red-brick walkway with warm limestone edge trim (nsysu-guard #b5674d / #e4dccd)
+      ctx.fillStyle = '#e4dccd';
       ctx.fillRect(0, 0, 512, 512);
-      ctx.fillStyle = '#b4654e';
+      ctx.fillStyle = '#b5674d';
       ctx.fillRect(36, 0, 440, 512);
       ctx.strokeStyle = 'rgba(238, 224, 206, 0.45)';
       ctx.lineWidth = 3;
@@ -445,80 +445,104 @@ window.NSYSU.textures = (function () {
         ctx.fillRect(x, 24, 42, 464);
       }
     } else if (kind === 'roundabout') {
-      // Authentic NSYSU 蓮海路「單車道標線圓環」: seamless asphalt + white hatched 槽化線 + green bike guide + ↺ arrows!
-      ctx.fillStyle = '#32363c';
+      // nsysu-guard authentic ringPaint roundabout: warm slate asphalt + radial white apron + yellow disc + CCW arrows + 往校區/往柴山/往市區!
+      ctx.fillStyle = '#4a4650';
       ctx.fillRect(0, 0, 512, 512);
-      for (let i = 0; i < 9000; i++) {
-        ctx.fillStyle = Math.random() > 0.48 ? 'rgba(225,229,235,0.055)' : 'rgba(10,12,15,0.11)';
+      for (let i = 0; i < 6500; i++) {
+        ctx.fillStyle = Math.random() > 0.48 ? 'rgba(235,230,220,0.045)' : 'rgba(20,18,24,0.08)';
         ctx.fillRect(Math.random() * 512, Math.random() * 512, 1.8, 1.8);
       }
       const cx = 256, cy = 256;
+      const W = '#f3f1ea', Y = '#f0a93a';
       // Outer solid white ring border
-      ctx.strokeStyle = 'rgba(246, 244, 238, 0.94)';
-      ctx.lineWidth = 7;
+      ctx.strokeStyle = W;
+      ctx.lineWidth = 8;
       ctx.beginPath(); ctx.arc(cx, cy, 244, 0, Math.PI * 2); ctx.stroke();
 
-      // Subtle green bicycle lane accent ring (單車道標線圓環!)
-      ctx.strokeStyle = 'rgba(56, 134, 88, 0.36)';
-      ctx.lineWidth = 22;
-      ctx.beginPath(); ctx.arc(cx, cy, 224, 0, Math.PI * 2); ctx.stroke();
-
-      // Yield dashed teeth ring
-      ctx.save();
-      ctx.setLineDash([18, 16]);
-      ctx.strokeStyle = 'rgba(244, 242, 236, 0.85)';
+      // Radial white zebra-apron stripes (r = 198..244)
+      ctx.strokeStyle = 'rgba(243, 241, 234, 0.72)';
       ctx.lineWidth = 5;
-      ctx.beginPath(); ctx.arc(cx, cy, 206, 0, Math.PI * 2); ctx.stroke();
-      ctx.restore();
+      for (let i = 0; i < 48; i++) {
+        const a = (i / 48) * Math.PI * 2;
+        ctx.beginPath();
+        ctx.moveTo(cx + Math.cos(a) * 198, cy + Math.sin(a) * 198);
+        ctx.lineTo(cx + Math.cos(a) * 242, cy + Math.sin(a) * 242);
+        ctx.stroke();
+      }
+      // Subtle red outer curb accent ring (nsysu-guard #c83a4a)
+      ctx.strokeStyle = 'rgba(200, 58, 74, 0.85)';
+      ctx.lineWidth = 6;
+      ctx.beginPath(); ctx.arc(cx, cy, 249, 0, Math.PI * 2); ctx.stroke();
+
+      // Inner white ring & road surface before hatched center
+      ctx.strokeStyle = W;
+      ctx.lineWidth = 6;
+      ctx.beginPath(); ctx.arc(cx, cy, 198, 0, Math.PI * 2); ctx.stroke();
 
       // 4 crisp white strictly counter-clockwise directional lane arrows (逆時針: 南->東->北->西)
-      ctx.fillStyle = 'rgba(248, 248, 244, 0.96)';
-      ctx.strokeStyle = 'rgba(248, 248, 244, 0.96)';
+      ctx.fillStyle = W;
+      ctx.strokeStyle = W;
       ctx.lineWidth = 9;
       for (let k = 0; k < 4; k++) {
-        const aStart = k * Math.PI * 0.5 + 0.55;
-        const aEnd = k * Math.PI * 0.5 - 0.05;
+        const aStart = k * Math.PI * 0.5 + 0.56;
+        const aEnd = k * Math.PI * 0.5 - 0.04;
         ctx.beginPath();
-        ctx.arc(cx, cy, 172, aStart, aEnd, true);
+        ctx.arc(cx, cy, 166, aStart, aEnd, true);
         ctx.stroke();
-        const ax = cx + Math.cos(aEnd) * 172;
-        const ay = cy + Math.sin(aEnd) * 172;
-        const tx = Math.sin(aEnd);
-        const ty = -Math.cos(aEnd);
-        const nx = -ty;
-        const ny = tx;
+        const ax = cx + Math.cos(aEnd) * 166;
+        const ay = cy + Math.sin(aEnd) * 166;
+        const tx = Math.sin(aEnd), ty = -Math.cos(aEnd);
+        const nx = -ty, ny = tx;
         ctx.beginPath();
-        ctx.moveTo(ax + tx * 22, ay + ty * 22);
-        ctx.lineTo(ax - tx * 6 + nx * 15, ay - ty * 6 + ny * 15);
-        ctx.lineTo(ax - tx * 6 - nx * 15, ay - ty * 6 - ny * 15);
+        ctx.moveTo(ax + tx * 20, ay + ty * 20);
+        ctx.lineTo(ax - tx * 6 + nx * 14, ay - ty * 6 + ny * 14);
+        ctx.lineTo(ax - tx * 6 - nx * 14, ay - ty * 6 - ny * 14);
         ctx.closePath();
         ctx.fill();
       }
 
-      // Inner counter-clockwise angled channelization stripes (槽化線, r = 84..134)
+      // Painted Taiwanese directional road lettering (往校區 / 往柴山 / 往市區)
+      ctx.fillStyle = 'rgba(243, 241, 234, 0.94)';
+      ctx.font = 'bold 20px "Microsoft JhengHei", "Noto Sans TC", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      const drawArcWord = (word, angle, rad) => {
+        ctx.save();
+        ctx.translate(cx + Math.cos(angle) * rad, cy + Math.sin(angle) * rad);
+        ctx.rotate(angle + Math.PI * 0.5);
+        ctx.fillText(word, 0, 0);
+        ctx.restore();
+      };
+      drawArcWord('往校區', 0.32, 220);
+      drawArcWord('往柴山', -2.35, 220);
+      drawArcWord('往市區', 1.80, 220);
+
+      // Inner counter-clockwise angled yellow/white channelization stripes (槽化線, r = 90..136)
       ctx.save();
       ctx.beginPath();
-      ctx.arc(cx, cy, 134, 0, Math.PI * 2);
-      ctx.arc(cx, cy, 84, 0, Math.PI * 2, true);
+      ctx.arc(cx, cy, 136, 0, Math.PI * 2);
+      ctx.arc(cx, cy, 90, 0, Math.PI * 2, true);
       ctx.clip();
-      ctx.fillStyle = '#383d44';
+      ctx.fillStyle = '#4a4650';
       ctx.fillRect(0, 0, 512, 512);
-      ctx.strokeStyle = 'rgba(244, 242, 236, 0.88)';
-      ctx.lineWidth = 7;
       for (let m = 0; m < 24; m++) {
+        ctx.strokeStyle = (m % 2 === 0) ? Y : W;
+        ctx.lineWidth = 7;
         const ang = (m / 24) * Math.PI * 2;
         ctx.beginPath();
-        ctx.moveTo(cx + Math.cos(ang) * 85, cy + Math.sin(ang) * 85);
-        ctx.lineTo(cx + Math.cos(ang - 0.36) * 133, cy + Math.sin(ang - 0.36) * 133);
+        ctx.moveTo(cx + Math.cos(ang) * 90, cy + Math.sin(ang) * 90);
+        ctx.lineTo(cx + Math.cos(ang - 0.34) * 135, cy + Math.sin(ang - 0.34) * 135);
         ctx.stroke();
       }
       ctx.restore();
 
-      // Solid white rings framing the hatched channelization apron
-      ctx.strokeStyle = 'rgba(246, 244, 238, 0.94)';
+      // Solid white rings + iconic nsysu-guard warm yellow center disc (#f2c04a)
+      ctx.fillStyle = '#f2c04a';
+      ctx.beginPath(); ctx.arc(cx, cy, 90, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = W;
       ctx.lineWidth = 6;
-      ctx.beginPath(); ctx.arc(cx, cy, 134, 0, Math.PI * 2); ctx.stroke();
-      ctx.beginPath(); ctx.arc(cx, cy, 84, 0, Math.PI * 2); ctx.stroke();
+      ctx.beginPath(); ctx.arc(cx, cy, 136, 0, Math.PI * 2); ctx.stroke();
+      ctx.beginPath(); ctx.arc(cx, cy, 90, 0, Math.PI * 2); ctx.stroke();
     } else {
       ctx.fillStyle = '#8b6f4e';
       ctx.fillRect(0, 0, 512, 512);
@@ -901,6 +925,87 @@ window.NSYSU.textures = (function () {
     return tex;
   }
 
+  // nsysu-guard iconic painted ocean-mural staircase texture (海工館彩繪階梯!)
+  function getSeaMuralTexture() {
+    if (cache.seaMural) return cache.seaMural;
+    const c = makeCanvas(1024, 512);
+    const ctx = c.getContext('2d');
+    const G = ctx.createLinearGradient(0, 512, 0, 0);
+    G.addColorStop(0, '#0e2f6e');
+    G.addColorStop(0.35, '#1c62ad');
+    G.addColorStop(0.7, '#4fb0d6');
+    G.addColorStop(1, '#c9eef2');
+    ctx.fillStyle = G;
+    ctx.fillRect(0, 0, 1024, 512);
+    ctx.lineCap = 'round';
+    for (let i = 0; i < 9; i++) {
+      ctx.strokeStyle = i % 2 ? 'rgba(255,255,255,0.67)' : 'rgba(159,220,240,0.67)';
+      ctx.lineWidth = 9 + (i % 3) * 5;
+      ctx.beginPath();
+      const y = 40 + i * 54;
+      ctx.moveTo(-20, y);
+      for (let x = 0; x < 1100; x += 180) {
+        ctx.bezierCurveTo(x + 50, y - 46, x + 110, y + 46, x + 180, y + (i % 2 ? 8 : -8));
+      }
+      ctx.stroke();
+    }
+    const fish = (x, y, s, col, d = 1) => {
+      ctx.save(); ctx.translate(x, y); ctx.scale(s * d, s);
+      ctx.fillStyle = col;
+      ctx.beginPath(); ctx.ellipse(0, 0, 34, 17, 0, 0, 7); ctx.fill();
+      ctx.beginPath(); ctx.moveTo(-26, 0); ctx.lineTo(-56, -20); ctx.lineTo(-50, 0); ctx.lineTo(-56, 20); ctx.fill();
+      ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(18, -4, 5, 0, 7); ctx.fill();
+      ctx.restore();
+    };
+    ctx.save(); ctx.translate(330, 300); ctx.fillStyle = '#f4fbff';
+    ctx.beginPath(); ctx.moveTo(-190, 0);
+    ctx.bezierCurveTo(-120, -120, 90, -120, 170, -10);
+    ctx.bezierCurveTo(200, 10, 250, -10, 262, -62);
+    ctx.bezierCurveTo(300, -40, 330, -50, 340, -74);
+    ctx.bezierCurveTo(345, 0, 270, 50, 190, 60);
+    ctx.bezierCurveTo(60, 110, -150, 90, -190, 0); ctx.fill();
+    ctx.fillStyle = '#12408a'; ctx.beginPath(); ctx.arc(-120, -8, 9, 0, 7); ctx.fill();
+    ctx.restore();
+    for (const [x, y, s, k, d] of [[760, 170, 1.1, '#f2b84b', 1], [850, 220, 0.9, '#f2b84b', 1], [720, 240, 0.8, '#ef7f6a', 1], [900, 400, 1.3, '#ffffff', -1], [650, 430, 0.9, '#9fe0e6', -1], [120, 130, 0.9, '#ef7f6a', 1], [210, 90, 0.7, '#f2b84b', 1]]) {
+      fish(x, y, s, k, d);
+    }
+    ctx.save(); ctx.translate(830, 320); ctx.fillStyle = '#3d9a86';
+    ctx.beginPath(); ctx.ellipse(0, 0, 60, 44, 0, 0, 7); ctx.fill();
+    for (const [x, y, r] of [[66, -4, 18], [38, -46, 16], [38, 46, 16], [-46, -36, 13], [-46, 36, 13]]) {
+      ctx.beginPath(); ctx.ellipse(x, y, r * 1.3, r * 0.8, y / 50, 0, 7); ctx.fill();
+    }
+    ctx.restore();
+    const tex = configureTex(c, 1, 1, true);
+    tex.wrapS = THREE.ClampToEdgeWrapping;
+    tex.wrapT = THREE.ClampToEdgeWrapping;
+    cache.seaMural = tex;
+    return tex;
+  }
+
+  // Crisp 2-digit glowing Taiwanese traffic light countdown LED texture (cached!)
+  function getTrafficCountdownTexture(num, colorHex = '#38ff6e') {
+    const val = Math.max(0, Math.min(99, Math.round(num)));
+    const key = `tlcd_${val}_${colorHex}`;
+    if (cache[key]) return cache[key];
+    const c = makeCanvas(128, 128);
+    const ctx = c.getContext('2d');
+    ctx.fillStyle = '#111417';
+    ctx.fillRect(0, 0, 128, 128);
+    ctx.strokeStyle = '#343b42';
+    ctx.lineWidth = 6;
+    ctx.strokeRect(4, 4, 120, 120);
+    ctx.fillStyle = colorHex;
+    ctx.font = 'bold 78px monospace';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(String(val).padStart(2, '0'), 64, 68);
+    const tex = configureTex(c, 1, 1, true);
+    tex.wrapS = THREE.ClampToEdgeWrapping;
+    tex.wrapT = THREE.ClampToEdgeWrapping;
+    cache[key] = tex;
+    return tex;
+  }
+
   function setNightEmissiveIntensity(intensity) {
     Object.keys(cache).forEach(k => {
       if (k.startsWith('mat_')) {
@@ -923,6 +1028,8 @@ window.NSYSU.textures = (function () {
     getParkingSignTexture,
     getVehiclePlateAndBadgeTexture,
     getLouisaSignTexture,
+    getSeaMuralTexture,
+    getTrafficCountdownTexture,
     setNightEmissiveIntensity
   };
 })();

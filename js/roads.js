@@ -25,22 +25,45 @@ window.NSYSU.roads = (function () {
   let roundabouts = []; // Strictly 1 real OSM roundabout!
   let viaductPiers = [];
   let streetLampBulbMat = null;
+  let trafficLightAssemblies = [];
+  let trafficTimer = 0;
 
-  // Real 蓮海路 elevated viaduct behind 蔣公行館 / Louisa Coffee covering P08 under-bridge scooter lot!
-  const VIADUCT_HALF_W = 6.3;
-  const VIADUCT_THICK = 0.65;
-  const UNDER_LOT_Y = 4.4;
-  const VIADUCT_PTS = [
-    [-118.0, -44.3, 5.6],
-    [-120.8, -68.0, 7.8],
-    [-121.6, -82.0, 9.4],
-    [-121.8, -102.0, 9.4],
-    [-120.6, -122.0, 9.4],
-    [-118.2, -142.0, 9.4],
-    [-116.2, -154.0, 8.7],
-    [-113.5, -162.0, 7.7],
-    [-112.0, -166.0, 7.25]
+  // Real 蓮海路 elevated viaduct loaded 1:1 from nsysu-guard terrain.json decks[0] (fallback if missing)
+  let VIADUCT_HALF_W = 5.2;
+  const VIADUCT_THICK = 0.72;
+  let VIADUCT_PTS = [
+    [-118.0, -44.3, 8.6],
+    [-120.8, -68.0, 9.3],
+    [-121.3, -104.9, 11.47],
+    [-117.8, -136.6, 12.69],
+    [-113.53, -160.30, 12.7]
   ];
+  let viaductZMin = -161.0;
+  let viaductZMax = 116.5;
+
+  function loadGuardViaduct() {
+    const gt = window.NSYSU_GUARD_TERRAIN;
+    if (!gt || !gt.terrain || !gt.terrain.decks || !gt.terrain.decks.length) return;
+    const d0 = gt.terrain.decks[0];
+    if (!d0.points || d0.points.length < 2) return;
+    const dx = gt.dx !== undefined ? gt.dx : -71.93;
+    const dz = gt.dz !== undefined ? gt.dz : -210.40;
+    VIADUCT_HALF_W = (d0.width || 10.0) * 0.5 + 0.2;
+    // Subsample smoothly (every 2nd point + exact last point) for clean 8m bridge spans
+    const pts = [];
+    for (let i = 0; i < d0.points.length; i += 2) {
+      const p = d0.points[i];
+      pts.push([p[0] + dx, p[1] + dz, p[2]]);
+    }
+    const last = d0.points[d0.points.length - 1];
+    const lShift = [last[0] + dx, last[1] + dz, last[2]];
+    if (Math.hypot(pts[pts.length - 1][0] - lShift[0], pts[pts.length - 1][1] - lShift[1]) > 0.5) {
+      pts.push(lShift);
+    }
+    VIADUCT_PTS = pts;
+    viaductZMin = Math.min(...pts.map(p => p[1])) - 1.0;
+    viaductZMax = Math.max(...pts.map(p => p[1])) + 1.0;
+  }
 
   function getViaductInfo(x, z) {
     let bestD = Infinity, bestY = 0, bestPx = 0, bestPz = 0;
@@ -57,11 +80,23 @@ window.NSYSU.roads = (function () {
         bestPx = px; bestPz = pz;
       }
     }
-    const inZ = z <= -45 && z >= -166.2;
+    const inZ = z <= viaductZMax && z >= viaductZMin;
     const onDeck = inZ && bestD <= VIADUCT_HALF_W + 0.5;
-    const insideSpan = z <= -74 && z >= -156 && bestD <= VIADUCT_HALF_W + 1.8;
+    const insideSpan = z <= 105 && z >= -156 && bestD <= VIADUCT_HALF_W + 1.8;
     return { onDeck, insideSpan, deckY: bestY, soffitY: bestY - VIADUCT_THICK, d: bestD, halfW: VIADUCT_HALF_W, px: bestPx, pz: bestPz };
   }
+
+  // Real NSYSU & surrounding Taiwanese traffic light intersections (verified from OSM highway=traffic_signals!)
+  const TRAFFIC_LIGHT_DEFS = [
+    { name: '蓮海路 × 國研大樓・體育館路口', x: 32.0, z: 251.0, axis: 0, off: 6.2, cycleOff: 0 },
+    { name: '西子灣隧道西口 × 蓮海路', x: 118.0, z: 148.0, axis: 0.12, off: 6.0, cycleOff: 12 },
+    { name: '蓮海路 × 海堤道路 / 籃球場口', x: -58.0, z: 250.0, axis: 0, off: 6.0, cycleOff: 22 },
+    { name: '蓮海路 × 海堤南口', x: 21.0, z: 526.0, axis: 0.08, off: 6.4, cycleOff: 8 },
+    { name: '壽山門 / 翠亨道 L棟口', x: 355.0, z: -125.0, axis: -0.35, off: 5.8, cycleOff: 18 },
+    { name: '西子灣隧道東口 × 哨船街', x: 411.0, z: 237.0, axis: 0.18, off: 6.4, cycleOff: 5 },
+    { name: '哨船街中段（英國領事館山下）', x: 387.0, z: 494.0, axis: 0.14, off: 6.0, cycleOff: 27 },
+    { name: '哨船街 × 蓮海路（渡船頭口）', x: 375.0, z: 705.0, axis: 0.10, off: 6.2, cycleOff: 15 }
+  ];
 
   const TIER_PRI = { main: 4, local: 3, paver: 2, trail: 1 };
   const LAYER_Y = {
@@ -240,6 +275,7 @@ window.NSYSU.roads = (function () {
     junctions = [];
     roundabouts = [];
     prepared = false;
+    loadGuardViaduct();
 
     // 1. Detect the ONE REAL OSM roundabout (junction=roundabout -> 蓮海路 / 學生活動中心 單車道標線圓環)
     const rbWays = (data.roads || []).filter(r => r.roundabout === true && r.pts && r.pts.length >= 2);
@@ -437,8 +473,8 @@ window.NSYSU.roads = (function () {
         const a = ch.pts[i], b = ch.pts[i + 1];
         const mx = (a[0] + b[0]) * 0.5, mz = (a[2] + b[2]) * 0.5;
         const vi = getViaductInfo(mx, mz);
-        // Skip ground-level grading/deck on the main 蓮海路 viaduct span (covered by 3D concrete bridge!)
-        const isViaduct = (mz <= -46 && mz >= -166 && vi.d < 7.8 && (ch.tier === 'main' || (mz <= -74 && mz >= -156 && ch.tier === 'local')));
+        // Skip ground-level grading/deck on the 蓮海路 viaduct span (covered by 1:1 decks[0] bridge!)
+        const isViaduct = (mz <= 112 && mz >= -161 && vi.d < 6.8 && (ch.tier === 'main' || (mz <= -45 && mz >= -156 && ch.tier === 'local')));
         if (isViaduct) continue;
         const seg = {
           ax: a[0], ay: a[1], az: a[2],
@@ -501,17 +537,7 @@ window.NSYSU.roads = (function () {
       }
     }
 
-    // Override LAST: guarantee lower parking pocket underneath 蓮海路 viaduct sits at exact 4.4m (4.35m headroom!)
-    if (z <= -70 && z >= -158) {
-      const vi = getViaductInfo(x, z);
-      if (vi.d < 16.5) {
-        const bl = 1.0 - smoothstep(9.0, 16.5, vi.d);
-        const zFade = Math.min(1, smoothstep(-70, -80, z) * smoothstep(-158, -148, z));
-        const w = bl * zFade;
-        rawTerrainH = rawTerrainH * (1 - w) + UNDER_LOT_Y * w;
-      }
-    }
-
+    // 1:1 nsysu-guard terrain.json is never distorted; road decks adapt cleanly above terrain via stationY!
     return rawTerrainH;
   }
 
@@ -746,12 +772,12 @@ window.NSYSU.roads = (function () {
       if (fixedY !== undefined) {
         const yFn = () => fixedY;
         if (!omitCurb) {
-          pushRoundCap(curbBaseAcc, x, z, hw + 0.38, LAYER_Y.curbBase - 0.015, yFn, 14, 7.0);
+          pushRoundCap(curbBaseAcc, x, z, hw + 0.38, LAYER_Y.curbBase - 0.06, yFn, 14, 7.0);
         }
-        pushRoundCap(asphaltAcc, x, z, hw, LAYER_Y.asphalt - (omitCurb ? 0.02 : 0.005), yFn, 14, 9.0);
+        pushRoundCap(asphaltAcc, x, z, hw, LAYER_Y.asphalt - (omitCurb ? 0.025 : 0.01), yFn, 14, 9.0);
       } else {
-        pushRoundCap(curbBaseAcc, x, z, hw + 0.38, LAYER_Y.curbBase, meshH, 14, 7.0);
-        pushRoundCap(asphaltAcc, x, z, hw, LAYER_Y.asphalt, meshH, 14, 9.0);
+        pushRoundCap(curbBaseAcc, x, z, hw + 0.38, LAYER_Y.curbBase - 0.05, meshH, 14, 7.0);
+        pushRoundCap(asphaltAcc, x, z, hw, LAYER_Y.asphalt - 0.008, meshH, 14, 9.0);
       }
     }
 
@@ -764,7 +790,7 @@ window.NSYSU.roads = (function () {
       let accDist = 0;
       let lampDist = 0;
 
-      // Precompute collision-proof station elevations across L/C/R terrain samples for ALL vehicle roads
+      // Precompute collision-proof station elevations across 5 terrain samples across road width!
       let stationY = null;
       let stationMinM = null;
       let stationMaxM = null;
@@ -775,18 +801,21 @@ window.NSYSU.roads = (function () {
         for (let k = 0; k < pts.length; k++) {
           const pk = pts[k];
           const mk = miters[k];
-          const off = (ch.hw + 0.45) * mk.scale;
-          const mL = meshH(pk[0] - mk.nx * off, pk[2] - mk.nz * off);
+          const off = (ch.hw + 0.5) * mk.scale;
+          let maxCrossM = -Infinity;
+          let minCrossM = Infinity;
+          for (const fr of [-1.0, -0.5, 0.0, 0.5, 1.0]) {
+            const mh = meshH(pk[0] + mk.nx * off * fr, pk[2] + mk.nz * off * fr);
+            if (mh > maxCrossM) maxCrossM = mh;
+            if (mh < minCrossM) minCrossM = mh;
+          }
           const mC = meshH(pk[0], pk[2]);
-          const mR = meshH(pk[0] + mk.nx * off, pk[2] + mk.nz * off);
-          const maxCrossM = Math.max(mL, mC, mR);
-          const minCrossM = Math.min(mL, mC, mR);
           stationMinM[k] = minCrossM;
           stationMaxM[k] = maxCrossM;
           const nearRbEdge = mainRb && Math.hypot(pk[0] - mainRb.x, pk[2] - mainRb.z) < mainRb.outerR + 2.5;
-          stationY[k] = nearRbEdge ? (mC - 0.01) : Math.max(levelRoadY(pk), maxCrossM + 0.05);
+          stationY[k] = nearRbEdge ? (mC - 0.01) : Math.max(levelRoadY(pk), maxCrossM + 0.06);
         }
-        // One gentle smoothing pass while strictly enforcing stationY >= maxCrossM + 0.05 away from roundabout edge
+        // One gentle smoothing pass while strictly enforcing stationY >= maxCrossM + 0.06 away from roundabout edge
         const smoothY = new Float64Array(stationY);
         for (let k = 1; k < pts.length - 1; k++) {
           const nearRbEdge = mainRb && Math.hypot(pts[k][0] - mainRb.x, pts[k][2] - mainRb.z) < mainRb.outerR + 2.5;
@@ -795,7 +824,7 @@ window.NSYSU.roads = (function () {
           } else {
             smoothY[k] = Math.max(
               stationY[k - 1] * 0.22 + stationY[k] * 0.56 + stationY[k + 1] * 0.22,
-              stationMaxM[k] + 0.05
+              stationMaxM[k] + 0.06
             );
           }
         }
@@ -840,8 +869,8 @@ window.NSYSU.roads = (function () {
             Math.hypot(p1[0] - mainRb.x, p1[2] - mainRb.z) < mainRb.outerR - 0.5)) {
           continue;
         }
-        // Skip ground-level 蓮海路 & under-bridge service ribbon inside the 3D viaduct span
-        if (mz <= -46 && mz >= -166 && getViaductInfo(mx, mz).d < 7.8 && (ch.tier === 'main' || (mz <= -74 && mz >= -156 && ch.tier === 'local'))) {
+        // Skip ground-level 蓮海路 & under-bridge service ribbon inside the 1:1 decks[0] viaduct span
+        if (mz <= 112 && mz >= -161 && getViaductInfo(mx, mz).d < 6.8 && (ch.tier === 'main' || (mz <= -45 && mz >= -156 && ch.tier === 'local'))) {
           continue;
         }
 
@@ -853,7 +882,7 @@ window.NSYSU.roads = (function () {
           const y0 = stationY[i];
           const y1 = stationY[i + 1];
           const isSloped = (y0 > 7.5 || y1 > 7.5);
-          const needsEmbank = ((y0 - stationMinM[i]) > 0.30 || (y1 - stationMinM[i + 1]) > 0.30);
+          const needsEmbank = ((y0 - stationMinM[i]) > 0.25 || (y1 - stationMinM[i + 1]) > 0.25);
           // Layer 2: concrete curb/shoulder border (horizontally level across cross-section!)
           const cb0 = (ch.hw + 0.38) * m0.scale;
           const cb1 = (ch.hw + 0.38) * m1.scale;
@@ -890,8 +919,11 @@ window.NSYSU.roads = (function () {
             pushQuadWorldUV(embankAcc, cR1, cR0, rBot1, rBot0, 6.0);
           }
 
-          if (m0.bend && (!mainRb || Math.hypot(p0[0] - mainRb.x, p0[2] - mainRb.z) > mainRb.outerR - 1)) {
-            maybeCap(p0[0], p0[2], ch.hw, false, isSloped ? y0 : undefined, isSloped);
+          if (m0.bend && (!mainRb || Math.hypot(p0[0] - mainRb.x, p0[2] - mainRb.z) > mainRb.outerR + 0.5)) {
+            const viB = getViaductInfo(p0[0], p0[2]);
+            if (!(p0[2] <= 112 && p0[2] >= -166 && viB.d < 9.5)) {
+              maybeCap(p0[0], p0[2], ch.hw, false, isSloped ? y0 : undefined, isSloped);
+            }
           }
 
           // Layer 4: crisp yellow dashed centerline trimmed back from junctions & roundabout
@@ -925,19 +957,23 @@ window.NSYSU.roads = (function () {
             }
           }
 
-          // Curved-arm Taiwanese streetlamps every ~36m along main campus roads
+          // Curved-arm Taiwanese streetlamps every ~36m along main campus roads (strictly OFF driving lanes & intersections!)
           lampDist += segLen;
-          if (ch.tier === 'main' && lampDist >= 36 && lampPositions.length < 95 && p0[0] < 420 && aC0[1] < 95 && !isNearJunction(p0[0], p0[2], 8)) {
+          if (ch.tier === 'main' && lampDist >= 36 && lampPositions.length < 95 && p0[0] < 420 && aC0[1] < 95 && !isNearJunction(p0[0], p0[2], 14)) {
             lampDist = 0;
             const side = 1;
-            const lx = p0[0] + side * m0.nx * (ch.hw + 0.85);
-            const lz = p0[2] + side * m0.nz * (ch.hw + 0.85);
-            lampPositions.push({ x: lx, y: meshH(lx, lz), z: lz, yaw: Math.atan2(-side * m0.nx, -side * m0.nz) });
+            const lx = p0[0] + side * m0.nx * (ch.hw + 1.15);
+            const lz = p0[2] + side * m0.nz * (ch.hw + 1.15);
+            const nearTl = TRAFFIC_LIGHT_DEFS.some(tl => Math.hypot(lx - tl.x, lz - tl.z) < 14);
+            const inPark = window.NSYSU.vehicles && window.NSYSU.vehicles.isPointInParkingLot && window.NSYSU.vehicles.isPointInParkingLot(lx, lz, 2.0);
+            if (!nearTl && !inPark && !isNearVehicleRoad(lx, lz, 0.55)) {
+              lampPositions.push({ x: lx, y: meshH(lx, lz), z: lz, yaw: Math.atan2(-side * m0.nx, -side * m0.nz) });
+            }
           }
         } else {
           // Layer 1: Conforming 3-vertex-across campus red-brick walkways & Shoushan wooden boardwalks
           // Skip segments overlapping vehicle lanes so brick/steps terminate cleanly at asphalt curbs!
-          if (isNearVehicleRoad(mx, mz, 0.5)) {
+          if (isNearVehicleRoad(mx, mz, 0.6)) {
             accDist += segLen;
             continue;
           }
@@ -951,12 +987,16 @@ window.NSYSU.roads = (function () {
           const pL1 = [p1[0] - m1.nx * hw1, 0, p1[2] - m1.nz * hw1];
           const pC1 = [p1[0], 0, p1[2]];
           const pR1 = [p1[0] + m1.nx * hw1, 0, p1[2] + m1.nz * hw1];
-          pL0[1] = meshH(pL0[0], pL0[2]) + lift;
-          pC0[1] = meshH(pC0[0], pC0[2]) + lift;
-          pR0[1] = meshH(pR0[0], pR0[2]) + lift;
-          pL1[1] = meshH(pL1[0], pL1[2]) + lift;
-          pC1[1] = meshH(pC1[0], pC1[2]) + lift;
-          pR1[1] = meshH(pR1[0], pR1[2]) + lift;
+          const h0L = meshH(pL0[0], pL0[2]), h0C = meshH(pC0[0], pC0[2]), h0R = meshH(pR0[0], pR0[2]);
+          const h1L = meshH(pL1[0], pL1[2]), h1C = meshH(pC1[0], pC1[2]), h1R = meshH(pR1[0], pR1[2]);
+          const b0 = Math.max(h0C, (h0L + h0R) * 0.5) + lift;
+          const b1 = Math.max(h1C, (h1L + h1R) * 0.5) + lift;
+          pL0[1] = Math.max(h0L + lift, b0);
+          pC0[1] = b0;
+          pR0[1] = Math.max(h0R + lift, b0);
+          pL1[1] = Math.max(h1L + lift, b1);
+          pC1[1] = b1;
+          pR1[1] = Math.max(h1R + lift, b1);
           pushQuadLocalUV(targetAcc, pL0, pC0, pL1, pC1, 0, v0, 0.5, v1);
           pushQuadLocalUV(targetAcc, pC0, pR0, pC1, pR1, 0.5, v0, 1, v1);
         }
@@ -978,8 +1018,8 @@ window.NSYSU.roads = (function () {
       );
       const jy = Math.max(j.y, jMaxM + 0.05);
       const jFn = () => jy;
-      pushRoundCap(curbBaseAcc, j.x, j.z, jr, LAYER_Y.curbBase - 0.015, jFn, 16, 7.0);
-      pushRoundCap(asphaltAcc, j.x, j.z, j.maxHW + 0.15, LAYER_Y.asphalt - 0.005, jFn, 16, 9.0);
+      pushRoundCap(curbBaseAcc, j.x, j.z, jr, LAYER_Y.curbBase - 0.06, jFn, 16, 7.0);
+      pushRoundCap(asphaltAcc, j.x, j.z, j.maxHW + 0.15, LAYER_Y.asphalt - 0.008, jFn, 16, 9.0);
     }
 
     // Build layered meshes with guaranteed renderOrder & clean vertical separation -> ZERO green slits or curb bleed!
@@ -999,8 +1039,8 @@ window.NSYSU.roads = (function () {
     const mDash = finalizeAcc(dashAcc, new THREE.MeshBasicMaterial({
       map: tx.getRoadTexture('centerline_dash'), transparent: true, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4
     }), false);
-    const mEmbank = finalizeAcc(embankAcc, new THREE.MeshStandardMaterial({
-      color: 0x62656a, roughness: 0.94, side: THREE.DoubleSide
+    const mEmbank = finalizeAcc(embankAcc, new THREE.MeshLambertMaterial({
+      color: 0xb8b0a4, flatShading: true, side: THREE.DoubleSide
     }));
 
     if (mPaver) { mPaver.renderOrder = 1; grp.add(mPaver); }
@@ -1010,10 +1050,11 @@ window.NSYSU.roads = (function () {
     if (mAsphalt) { mAsphalt.renderOrder = 3; grp.add(mAsphalt); }
     if (mDash) { mDash.renderOrder = 4; grp.add(mDash); }
 
-    // === Build 3D 蓮海路高架橋 (Concrete Box-Girder Viaduct covering P08 behind 蔣公行館 / Louisa Coffee!) ===
-    const concreteMat = new THREE.MeshStandardMaterial({ color: 0xbcb7ae, roughness: 0.88, metalness: 0.06 });
-    const barrierMat = new THREE.MeshStandardMaterial({ color: 0xd0cbc2, roughness: 0.82 });
-    const vAsphaltMat = new THREE.MeshStandardMaterial({ map: tx.getRoadTexture('asphalt_clean'), roughness: 0.88 });
+    // === Build 1:1 nsysu-guard decks[0] 蓮海路高架橋 ===
+    const concreteMat = new THREE.MeshLambertMaterial({ color: 0xa39a8d, flatShading: true });
+    const barrierMat = new THREE.MeshLambertMaterial({ color: 0xc9bfb2, flatShading: true });
+    const barrierCapMat = new THREE.MeshLambertMaterial({ color: 0xe4dccd, flatShading: true });
+    const vAsphaltMat = new THREE.MeshLambertMaterial({ map: tx.getRoadTexture('asphalt_clean') });
     const underLightMat = new THREE.MeshBasicMaterial({ color: 0xffe4aa });
     viaductPiers = [];
 
@@ -1030,19 +1071,18 @@ window.NSYSU.roads = (function () {
       segGrp.rotation.y = -angle;
       segGrp.rotation.z = pitch;
 
-      // Solid concrete box-girder slab (top sits strictly at local y = 0!)
       const slab = new THREE.Mesh(new THREE.BoxGeometry(len3D + 0.9, VIADUCT_THICK, VIADUCT_HALF_W * 2), concreteMat);
       slab.position.y = -VIADUCT_THICK * 0.5;
       slab.castShadow = true; slab.receiveShadow = true;
       segGrp.add(slab);
 
-      // Asphalt top surface & crisp yellow dashed centerline
-      const top = new THREE.Mesh(new THREE.PlaneGeometry(len3D + 0.9, VIADUCT_HALF_W * 2 - 0.8), vAsphaltMat);
+      const top = new THREE.Mesh(new THREE.PlaneGeometry(len3D + 0.9, VIADUCT_HALF_W * 2 - 0.7), vAsphaltMat);
       top.rotation.x = -Math.PI / 2;
       top.position.y = 0.03;
       top.receiveShadow = true;
       segGrp.add(top);
-      const vDashGeo = new THREE.PlaneGeometry(0.38, len3D + 0.4);
+
+      const vDashGeo = new THREE.PlaneGeometry(0.36, len3D + 0.4);
       vDashGeo.rotateX(-Math.PI / 2);
       vDashGeo.rotateY(Math.PI / 2);
       const vdUv = vDashGeo.attributes.uv;
@@ -1055,43 +1095,49 @@ window.NSYSU.roads = (function () {
       vDash.position.y = 0.045;
       segGrp.add(vDash);
 
-      // Concrete jersey barriers along both elevated edges
       for (const side of [-1, 1]) {
-        const bar = new THREE.Mesh(new THREE.BoxGeometry(len3D + 0.9, 0.92, 0.42), barrierMat);
-        bar.position.set(0, 0.44, side * (VIADUCT_HALF_W - 0.21));
+        const bar = new THREE.Mesh(new THREE.BoxGeometry(len3D + 0.9, 0.92, 0.36), barrierMat);
+        bar.position.set(0, 0.44, side * (VIADUCT_HALF_W - 0.18));
         bar.castShadow = true;
         segGrp.add(bar);
+        const cap = new THREE.Mesh(new THREE.BoxGeometry(len3D + 0.92, 0.10, 0.42), barrierCapMat);
+        cap.position.set(0, 0.92, side * (VIADUCT_HALF_W - 0.18));
+        segGrp.add(cap);
       }
 
-      // Warm under-bridge LED lighting strip illuminating P08 parked scooters below!
       const midZ = (a[1] + b[1]) * 0.5;
-      if (midZ <= -76 && midZ >= -152) {
-        const uStrip = new THREE.Mesh(new THREE.BoxGeometry(len3D * 0.72, 0.12, 0.45), underLightMat);
+      const midX = (a[0] + b[0]) * 0.5;
+      const midDeck = (a[2] + b[2]) * 0.5;
+      const groundUnder = meshH(midX, midZ);
+      const clearance = midDeck - VIADUCT_THICK - groundUnder;
+
+      if (clearance > 2.8 && i % 2 === 0) {
+        const uStrip = new THREE.Mesh(new THREE.BoxGeometry(len3D * 0.72, 0.12, 0.42), underLightMat);
         uStrip.position.set(0, -VIADUCT_THICK - 0.05, 0);
         segGrp.add(uStrip);
-        const uLight = new THREE.PointLight(0xffd28a, 0.65, 28);
-        uLight.position.set(0, -VIADUCT_THICK - 0.5, 0);
-        segGrp.add(uLight);
+        if (midZ <= -70 && midZ >= -150) {
+          const uLight = new THREE.PointLight(0xffd28a, 0.55, 26);
+          uLight.position.set(0, -VIADUCT_THICK - 0.5, 0);
+          segGrp.add(uLight);
+        }
       }
       grp.add(segGrp);
 
-      // Twin rows of solid reinforced-concrete bridge piers along the elevated parking span!
-      if (midZ <= -74 && midZ >= -154) {
+      // Twin concrete piers wherever viaduct sits > 2.6m above real terrain.json ground!
+      if (clearance > 2.6 && i % 2 === 0) {
         const perpX = -dz / horizLen, perpZ = dx / horizLen;
-        const pierOffset = VIADUCT_HALF_W - 1.0;
-        const pierTop = Math.min(a[2], b[2]) - VIADUCT_THICK;
-        const pierH = Math.max(2.5, pierTop - 2.0);
-        for (const tFrac of [0.22, 0.78]) {
-          const pxBase = a[0] + dx * tFrac, pzBase = a[1] + dz * tFrac;
-          for (const side of [-1, 1]) {
-            const px = pxBase + perpX * pierOffset * side;
-            const pz = pzBase + perpZ * pierOffset * side;
-            const pier = new THREE.Mesh(new THREE.BoxGeometry(0.85, pierH, 0.85), concreteMat);
-            pier.position.set(px, 2.0 + pierH * 0.5, pz);
-            pier.castShadow = true; pier.receiveShadow = true;
-            grp.add(pier);
-            viaductPiers.push({ x: px, z: pz, r: 0.58, topY: pierTop + 0.5 });
-          }
+        const pierOffset = VIADUCT_HALF_W - 0.9;
+        const pierTop = Math.min(a[2], b[2]) - VIADUCT_THICK + 0.15;
+        for (const side of [-1, 1]) {
+          const px = midX + perpX * pierOffset * side;
+          const pz = midZ + perpZ * pierOffset * side;
+          const gy = meshH(px, pz) - 0.6;
+          const pierH = Math.max(1.8, pierTop - gy);
+          const pier = new THREE.Mesh(new THREE.BoxGeometry(0.76, pierH, 0.76), concreteMat);
+          pier.position.set(px, gy + pierH * 0.5, pz);
+          pier.castShadow = true; pier.receiveShadow = true;
+          grp.add(pier);
+          viaductPiers.push({ x: px, z: pz, r: 0.52, topY: pierTop + 0.4 });
         }
       }
     }
@@ -1159,54 +1205,40 @@ window.NSYSU.roads = (function () {
       rbMesh.receiveShadow = true;
       grp.add(rbMesh);
 
-      // Subtle low-profile inner center island (authentic Taiwanese campus標線圓環!)
+      // nsysu-guard iconic yellow disc + 32 orange flexible bollards ringing the center!
       const cy = meshH(mainRb.x, mainRb.z) + LAYER_Y.roundabout;
       const islandGrp = new THREE.Group();
       islandGrp.position.set(mainRb.x, cy, mainRb.z);
-      const lowCurb = new THREE.Mesh(
-        new THREE.CylinderGeometry(mainRb.innerR, mainRb.innerR + 0.22, 0.20, 32),
-        new THREE.MeshStandardMaterial({ color: 0xd4cfc7, roughness: 0.85 })
-      );
-      lowCurb.position.y = 0.08;
-      lowCurb.receiveShadow = true;
-      islandGrp.add(lowCurb);
-      const lawn = new THREE.Mesh(
-        new THREE.CylinderGeometry(mainRb.innerR - 0.35, mainRb.innerR - 0.28, 0.22, 28),
-        new THREE.MeshStandardMaterial({ color: 0x3b6e34, roughness: 0.95 })
-      );
-      lawn.position.y = 0.11;
-      lawn.receiveShadow = true;
-      islandGrp.add(lawn);
-      // Compact glowing yellow reflector bollard ring (no fake palm / no huge highway board!)
-      const bollardMat = new THREE.MeshStandardMaterial({ color: 0xf4b632, emissive: 0xd48c00, emissiveIntensity: 0.35, roughness: 0.4 });
-      for (let b = 0; b < 6; b++) {
-        const ba = (b / 6) * Math.PI * 2;
-        const bol = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.11, 0.72, 8), bollardMat);
-        bol.position.set(Math.cos(ba) * (mainRb.innerR - 0.12), 0.38, Math.sin(ba) * (mainRb.innerR - 0.12));
+      const bollardMat = new THREE.MeshLambertMaterial({ color: 0xf0a93a, flatShading: true });
+      const bGeo = new THREE.CylinderGeometry(0.055, 0.068, 0.62, 6);
+      for (let b = 0; b < 32; b++) {
+        const ba = (b / 32) * Math.PI * 2;
+        const bol = new THREE.Mesh(bGeo, bollardMat);
+        bol.position.set(Math.cos(ba) * (mainRb.innerR + 0.55), 0.31, Math.sin(ba) * (mainRb.innerR + 0.55));
         islandGrp.add(bol);
       }
-      // Compact Taiwanese blue circular 「遵行方向 ↺」 roundabout sign facing approaching traffic!
+      // Compact Taiwanese blue circular 「遵行方向 ↺」 roundabout sign!
       const signPost = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.04, 0.045, 1.35, 8),
+        new THREE.CylinderGeometry(0.045, 0.05, 1.45, 8),
         new THREE.MeshStandardMaterial({ color: 0xb0b7bf, roughness: 0.45, metalness: 0.6 })
       );
-      signPost.position.set(0, 0.72, mainRb.innerR * 0.62);
+      signPost.position.set(0, 0.72, 0);
       islandGrp.add(signPost);
       const rbSignTex = tx.getKeepRightRoundaboutSignTexture();
       const rbSignMat = new THREE.MeshBasicMaterial({ map: rbSignTex, transparent: true, side: THREE.FrontSide });
-      const rbSignF = new THREE.Mesh(new THREE.CircleGeometry(0.32, 24), rbSignMat);
-      rbSignF.position.set(0, 1.48, mainRb.innerR * 0.62 + 0.03);
+      const rbSignF = new THREE.Mesh(new THREE.CircleGeometry(0.38, 24), rbSignMat);
+      rbSignF.position.set(0, 1.56, 0.03);
       islandGrp.add(rbSignF);
-      const rbSignB = new THREE.Mesh(new THREE.CircleGeometry(0.32, 24), rbSignMat);
-      rbSignB.position.set(0, 1.48, mainRb.innerR * 0.62 - 0.03);
+      const rbSignB = new THREE.Mesh(new THREE.CircleGeometry(0.38, 24), rbSignMat);
+      rbSignB.position.set(0, 1.56, -0.03);
       rbSignB.rotation.y = Math.PI;
       islandGrp.add(rbSignB);
       const rbSignBack = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.32, 0.32, 0.04, 24),
+        new THREE.CylinderGeometry(0.38, 0.38, 0.04, 24),
         new THREE.MeshStandardMaterial({ color: 0xd0d5dc, roughness: 0.5, metalness: 0.4 })
       );
       rbSignBack.rotation.x = Math.PI / 2;
-      rbSignBack.position.set(0, 1.48, mainRb.innerR * 0.62);
+      rbSignBack.position.set(0, 1.56, 0);
       islandGrp.add(rbSignBack);
       grp.add(islandGrp);
       mainRb.deckY = cy;
@@ -1282,7 +1314,189 @@ window.NSYSU.roads = (function () {
       grp.add(bulbs);
     }
 
+    // Build 8 real animated Taiwanese cantilevered traffic light intersections!
+    buildTrafficLights(grp, meshH, tx);
+
     scene.add(grp);
+  }
+
+  function makeSingleTrafficPole(poleMat, boxMat, visorMat, yellowMat, tx, isPhaseA) {
+    const pGrp = new THREE.Group();
+    // Upright galvanized steel pole (6.2m tall) + yellow/black safety wrap at base
+    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.16, 6.2, 8), poleMat);
+    pole.position.y = 3.1;
+    pole.castShadow = true;
+    pGrp.add(pole);
+    for (let s = 0; s < 3; s++) {
+      const band = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.158, 0.165, 0.30, 8),
+        s % 2 === 0 ? yellowMat : boxMat
+      );
+      band.position.y = 0.55 + s * 0.30;
+      pGrp.add(band);
+    }
+
+    // Horizontal tapered cantilever arm spanning 5.2m cleanly over the lane
+    const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.105, 5.2, 7), poleMat);
+    arm.rotation.z = Math.PI / 2;
+    arm.position.set(2.55, 5.75, 0);
+    arm.castShadow = true;
+    pGrp.add(arm);
+
+    // Horizontal 3-aspect Taiwanese overhead traffic light housing (1.62m x 0.52m) facing approaching traffic (+Z/-Z)
+    const head = new THREE.Mesh(new THREE.BoxGeometry(1.62, 0.52, 0.34), boxMat);
+    head.position.set(3.85, 5.72, 0);
+    head.castShadow = true;
+    pGrp.add(head);
+
+    const makeLens = (lx, zSide, offColor) => {
+      const mat = new THREE.MeshBasicMaterial({ color: offColor });
+      const disc = new THREE.Mesh(new THREE.CircleGeometry(0.175, 16), mat);
+      disc.position.set(lx, 5.72, zSide * 0.178);
+      if (zSide < 0) disc.rotation.y = Math.PI;
+      pGrp.add(disc);
+      // Hooded visor shade
+      const visor = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.19, 0.19, 0.22, 12, 1, true, 0, Math.PI),
+        visorMat
+      );
+      visor.rotation.x = Math.PI / 2;
+      visor.rotation.z = zSide > 0 ? Math.PI * 0.5 : -Math.PI * 0.5;
+      visor.position.set(lx, 5.76, zSide * 0.25);
+      pGrp.add(visor);
+      return mat;
+    };
+
+    const redMatF = makeLens(3.33, 1, 0x3b1212);
+    const yelMatF = makeLens(3.85, 1, 0x3d3010);
+    const grnMatF = makeLens(4.37, 1, 0x0e331c);
+    const redMatB = makeLens(3.33, -1, 0x3b1212);
+    const yelMatB = makeLens(3.85, -1, 0x3d3010);
+    const grnMatB = makeLens(4.37, -1, 0x0e331c);
+
+    // Adjacent 2-digit glowing LED countdown timer panel
+    const cdBox = new THREE.Mesh(new THREE.BoxGeometry(0.58, 0.52, 0.30), boxMat);
+    cdBox.position.set(2.62, 5.72, 0);
+    pGrp.add(cdBox);
+    const cdMatF = new THREE.MeshBasicMaterial({ map: tx.getTrafficCountdownTexture(18, '#38ff6e') });
+    const cdPlaneF = new THREE.Mesh(new THREE.PlaneGeometry(0.46, 0.44), cdMatF);
+    cdPlaneF.position.set(2.62, 5.72, 0.158);
+    pGrp.add(cdPlaneF);
+    const cdMatB = new THREE.MeshBasicMaterial({ map: tx.getTrafficCountdownTexture(18, '#38ff6e') });
+    const cdPlaneB = new THREE.Mesh(new THREE.PlaneGeometry(0.46, 0.44), cdMatB);
+    cdPlaneB.position.set(2.62, 5.72, -0.158);
+    cdPlaneB.rotation.y = Math.PI;
+    pGrp.add(cdPlaneB);
+
+    // Pole-mounted Taiwanese Pedestrian Signal box (小綠人 / 小紅人)
+    const pedBox = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.62, 0.24), boxMat);
+    pedBox.position.set(0.30, 2.55, 0);
+    pGrp.add(pedBox);
+    const pedTopMat = new THREE.MeshBasicMaterial({ color: 0x3a1212 });
+    const pedBotMat = new THREE.MeshBasicMaterial({ color: 0x0e381e });
+    for (const zSide of [-1, 1]) {
+      const topL = new THREE.Mesh(new THREE.PlaneGeometry(0.20, 0.22), pedTopMat);
+      topL.position.set(0.30, 2.69, zSide * 0.126);
+      if (zSide < 0) topL.rotation.y = Math.PI;
+      pGrp.add(topL);
+      const botL = new THREE.Mesh(new THREE.PlaneGeometry(0.20, 0.22), pedBotMat);
+      botL.position.set(0.30, 2.41, zSide * 0.126);
+      if (zSide < 0) botL.rotation.y = Math.PI;
+      pGrp.add(botL);
+    }
+
+    return {
+      group: pGrp,
+      isPhaseA,
+      reds: [redMatF, redMatB],
+      yellows: [yelMatF, yelMatB],
+      greens: [grnMatF, grnMatB],
+      cdMats: [cdMatF, cdMatB],
+      pedTopMat,
+      pedBotMat,
+      lastCdKey: ''
+    };
+  }
+
+  function buildTrafficLights(grp, meshH, tx) {
+    trafficLightAssemblies = [];
+    const poleMat = new THREE.MeshStandardMaterial({ color: 0x9aa3ad, roughness: 0.42, metalness: 0.65 });
+    const boxMat = new THREE.MeshStandardMaterial({ color: 0x1a1e24, roughness: 0.65, metalness: 0.35 });
+    const visorMat = new THREE.MeshStandardMaterial({ color: 0x15181d, roughness: 0.8, side: THREE.DoubleSide });
+    const yellowMat = new THREE.MeshLambertMaterial({ color: 0xf2c037 });
+
+    for (const def of TRAFFIC_LIGHT_DEFS) {
+      const cos = Math.cos(def.axis), sin = Math.sin(def.axis);
+      const poles = [];
+      // 2 opposing cantilevered poles (Phase A controls main axis, Phase B controls cross street)
+      const configs = [
+        { ox: -def.off, oz: def.off, yaw: def.axis, phaseA: true },
+        { ox: def.off, oz: -def.off, yaw: def.axis + Math.PI * 0.5, phaseA: false }
+      ];
+      for (const cfg of configs) {
+        const px = def.x + cfg.ox * cos - cfg.oz * sin;
+        const pz = def.z + cfg.ox * sin + cfg.oz * cos;
+        const py = meshH(px, pz);
+        const poleObj = makeSingleTrafficPole(poleMat, boxMat, visorMat, yellowMat, tx, cfg.phaseA);
+        poleObj.group.position.set(px, py, pz);
+        poleObj.group.rotation.y = cfg.yaw;
+        grp.add(poleObj.group);
+        poles.push(poleObj);
+        if (window.NSYSU.buildings && window.NSYSU.buildings.addCircleCollider) {
+          window.NSYSU.buildings.addCircleCollider(px, pz, 0.28, py + 6.5);
+        }
+      }
+      trafficLightAssemblies.push({ def, poles });
+    }
+    updateTrafficLights(0, 0);
+  }
+
+  function updateTrafficLights(dt, isNight) {
+    if (!trafficLightAssemblies.length) return;
+    trafficTimer += dt;
+    const tx = window.NSYSU.textures;
+    const CYCLE = 44.0; // 18G + 3Y + 1R + 18G + 3Y + 1R
+    const RED_ON = 0xff2b2b, RED_OFF = 0x3b1212;
+    const YEL_ON = 0xffc81f, YEL_OFF = 0x3d3010;
+    const GRN_ON = 0x26ff73, GRN_OFF = 0x0e331c;
+
+    for (const asm of trafficLightAssemblies) {
+      const t = (trafficTimer + asm.def.cycleOff) % CYCLE;
+      for (const p of asm.poles) {
+        let state = 'red', rem = 0;
+        if (p.isPhaseA) {
+          if (t < 18) { state = 'green'; rem = Math.ceil(18 - t); }
+          else if (t < 21) { state = 'yellow'; rem = Math.ceil(21 - t); }
+          else { state = 'red'; rem = Math.ceil(44 - t); }
+        } else {
+          if (t < 22) { state = 'red'; rem = Math.ceil(22 - t); }
+          else if (t < 40) { state = 'green'; rem = Math.ceil(40 - t); }
+          else if (t < 43) { state = 'yellow'; rem = Math.ceil(43 - t); }
+          else { state = 'red'; rem = Math.ceil(44 - t + 22); }
+        }
+        const rCol = state === 'red' ? RED_ON : RED_OFF;
+        const yCol = state === 'yellow' ? YEL_ON : YEL_OFF;
+        const gCol = state === 'green' ? GRN_ON : GRN_OFF;
+        for (const m of p.reds) m.color.setHex(rCol);
+        for (const m of p.yellows) m.color.setHex(yCol);
+        for (const m of p.greens) m.color.setHex(gCol);
+
+        const blink = (state === 'green' && rem <= 4 && Math.floor(trafficTimer * 4) % 2 === 0);
+        p.pedTopMat.color.setHex(state === 'green' ? 0x3a1212 : 0xff3b30);
+        p.pedBotMat.color.setHex(state === 'green' && !blink ? 0x26ff73 : 0x0e381e);
+
+        const hexStr = state === 'green' ? '#38ff6e' : (state === 'yellow' ? '#ffd230' : '#ff453a');
+        const ck = `${rem}_${hexStr}`;
+        if (ck !== p.lastCdKey && tx && tx.getTrafficCountdownTexture) {
+          p.lastCdKey = ck;
+          const tex = tx.getTrafficCountdownTexture(rem, hexStr);
+          for (const cm of p.cdMats) {
+            cm.map = tex;
+            cm.needsUpdate = true;
+          }
+        }
+      }
+    }
   }
 
   function updateNightLights(isNight, sunsetFactor) {
@@ -1303,6 +1517,8 @@ window.NSYSU.roads = (function () {
     isNearRoad,
     isPrepared: () => prepared,
     updateNightLights,
-    getStats: () => ({ chains: chains.length, junctions: junctions.length, roundabouts: roundabouts.length })
+    updateTrafficLights,
+    getTrafficLightCount: () => trafficLightAssemblies.length,
+    getStats: () => ({ chains: chains.length, junctions: junctions.length, roundabouts: roundabouts.length, trafficLights: trafficLightAssemblies.length })
   };
 })();

@@ -27,11 +27,41 @@ window.NSYSU.game = (function () {
     if (THREE.sRGBEncoding) renderer.outputEncoding = THREE.sRGBEncoding;
     if (THREE.ACESFilmicToneMapping) {
       renderer.toneMapping = THREE.ACESFilmicToneMapping;
-      renderer.toneMappingExposure = 1.08;
+      renderer.toneMappingExposure = 0.95;
     }
 
     scene = new THREE.Scene();
     camera = new THREE.PerspectiveCamera(62, window.innerWidth / window.innerHeight, 0.35, 3600);
+
+    // Procedural bright coastal sky/studio reflection map so cars & scooters gleam like real showroom lacquer!
+    if (THREE.PMREMGenerator) {
+      const envC = document.createElement('canvas');
+      envC.width = 256; envC.height = 128;
+      const ectx = envC.getContext('2d');
+      const g = ectx.createLinearGradient(0, 0, 0, 128);
+      g.addColorStop(0.0, '#6db6df');
+      g.addColorStop(0.45, '#d6eef8');
+      g.addColorStop(0.50, '#fff7e8');
+      g.addColorStop(0.56, '#b8c49e');
+      g.addColorStop(1.0, '#5a6650');
+      ectx.fillStyle = g;
+      ectx.fillRect(0, 0, 256, 128);
+      // Warm sun studio softbox highlight
+      const sg = ectx.createRadialGradient(85, 32, 2, 85, 32, 26);
+      sg.addColorStop(0, 'rgba(255,250,235,1.0)');
+      sg.addColorStop(0.4, 'rgba(255,240,200,0.45)');
+      sg.addColorStop(1, 'rgba(255,240,200,0.0)');
+      ectx.fillStyle = sg;
+      ectx.fillRect(50, 0, 70, 70);
+      const envTex = new THREE.CanvasTexture(envC);
+      envTex.mapping = THREE.EquirectangularReflectionMapping;
+      if (THREE.sRGBEncoding) envTex.encoding = THREE.sRGBEncoding;
+      const pmrem = new THREE.PMREMGenerator(renderer);
+      pmrem.compileEquirectangularShader();
+      scene.environment = pmrem.fromEquirectangular(envTex).texture;
+      envTex.dispose();
+      pmrem.dispose();
+    }
 
     timeOfDay = window.NSYSU.config.defaultTimeOfDay;
 
@@ -73,7 +103,10 @@ window.NSYSU.game = (function () {
     const pState = window.NSYSU.player.getState();
     envState = window.NSYSU.terrain.updateEnvironment(timeOfDay, dt, pState, scene);
     window.NSYSU.buildings.updateNightLights(envState.isNight, envState.sunsetFactor);
-    if (window.NSYSU.roads) window.NSYSU.roads.updateNightLights(envState.isNight, envState.sunsetFactor);
+    if (window.NSYSU.roads) {
+      window.NSYSU.roads.updateNightLights(envState.isNight, envState.sunsetFactor);
+      if (window.NSYSU.roads.updateTrafficLights) window.NSYSU.roads.updateTrafficLights(dt, envState.isNight);
+    }
     window.NSYSU.player.update(dt, camera, envState.isNight);
     if (window.NSYSU.vehicles) window.NSYSU.vehicles.update(dt, pState, envState.isNight);
     window.NSYSU.entities.update(dt, pState);

@@ -8,7 +8,7 @@ window.NSYSU.config = {
     metersPerDegLon: 111320 * Math.cos(22.6265 * Math.PI / 180),
     metersPerDegLat: 110740
   },
-  defaultTimeOfDay: 17.15, // Prime Sizihwan golden-amber sunset!
+  defaultTimeOfDay: 15.2, // Bright warm Kaohsiung sunlit afternoon matching nsysu-guard!
   seaLevel: 0.0,
   spawnMatch: '行政大樓',
   // Convert lat/lon to local world (x, z)

@@ -177,16 +177,18 @@ window.NSYSU.mmbcu = (function () {
     const bodyMat = new THREE.MeshStandardMaterial({
       color: 0xffffff,
       map: getScalePaintTexture(cw.hex),
-      roughness: 0.34,
-      metalness: 0.58
+      roughness: 0.22,
+      metalness: 0.65,
+      envMapIntensity: 0.95
     });
     const darkPlasticMat = new THREE.MeshStandardMaterial({
       map: getBellyRibTexture(),
-      roughness: 0.78,
-      metalness: 0.12
+      roughness: 0.68,
+      metalness: 0.16,
+      envMapIntensity: 0.55
     });
-    const metalMat = new THREE.MeshStandardMaterial({ color: 0x3b424d, roughness: 0.35, metalness: 0.75 });
-    const chromeMat = new THREE.MeshStandardMaterial({ color: 0xd0d7de, roughness: 0.2, metalness: 0.9 });
+    const metalMat = new THREE.MeshStandardMaterial({ color: 0x3b424d, roughness: 0.28, metalness: 0.82, envMapIntensity: 1.0 });
+    const chromeMat = new THREE.MeshStandardMaterial({ color: 0xdbe2ea, roughness: 0.14, metalness: 0.94, envMapIntensity: 1.25 });
     const seatMat = new THREE.MeshStandardMaterial({ color: 0x1e2126, roughness: 0.65, metalness: 0.08 });
     const drlMat = new THREE.MeshBasicMaterial({ color: 0xdff8ff });
     const hlMat = new THREE.MeshBasicMaterial({ color: 0xfff8df });
@@ -292,12 +294,25 @@ window.NSYSU.mmbcu = (function () {
     screen.rotation.x = -0.42;
     root.add(screen);
 
-    // Digital LCD dashboard
+    // Digital LCD dashboard + front brake levers & master cylinder reservoirs + bar-end weights!
     if (high) {
       const dash = new THREE.Mesh(new THREE.PlaneGeometry(0.20, 0.08), new THREE.MeshBasicMaterial({ map: getDashTexture() }));
       dash.position.set(0, 1.19, -0.34);
       dash.rotation.x = -0.6;
       root.add(dash);
+      for (const side of [-1, 1]) {
+        const res = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.048, 0.045), darkPlasticMat);
+        res.position.set(side * 0.22, 1.155, -0.45);
+        root.add(res);
+        const lever = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.014, 0.018), chromeMat);
+        lever.position.set(side * 0.28, 1.12, -0.50);
+        lever.rotation.y = side * -0.18;
+        root.add(lever);
+        const barEnd = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.024, 0.045, 8), metalMat);
+        barEnd.rotation.z = Math.PI / 2;
+        barEnd.position.set(side * 0.39, 1.12, -0.42);
+        root.add(barEnd);
+      }
     }
 
     // Steering handlebar group (rotates slightly on turn!)

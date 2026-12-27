@@ -345,9 +345,9 @@ window.NSYSU.buildings = (function () {
   function buildBuildings(scene, data) {
     const grp = new THREE.Group();
     const terrain = window.NSYSU.terrain;
-    const roofMat = new THREE.MeshStandardMaterial({ color: 0x8b6757, roughness: 0.90, metalness: 0.04 });
-    const concreteRoofMat = new THREE.MeshStandardMaterial({ color: 0xc2b9ae, roughness: 0.92, metalness: 0.04 });
-    const trimMat = new THREE.MeshStandardMaterial({ color: 0xe3dbd0, roughness: 0.80, metalness: 0.08 });
+    const roofMat = new THREE.MeshLambertMaterial({ color: 0xa85c48, flatShading: true });
+    const concreteRoofMat = new THREE.MeshLambertMaterial({ color: 0xc4b7a6, flatShading: true });
+    const trimMat = new THREE.MeshLambertMaterial({ color: 0xe4dccd, flatShading: true });
     const signList = [
       { match: '行政大樓', zh: '行政大樓', en: 'Administration Bldg' },
       { match: '圖資大樓', zh: '圖資大樓', en: 'Library & Information' },
@@ -504,12 +504,8 @@ window.NSYSU.buildings = (function () {
 
       let mat;
       if (l.type === 'swimming_pool') {
-        mat = new THREE.MeshStandardMaterial({
-          color: 0x22aadd, emissive: 0x0a4a66, emissiveIntensity: 0.25,
-          roughness: 0.15, metalness: 0.2
-        });
+        mat = new THREE.MeshLambertMaterial({ color: 0x3fa7b5, flatShading: true });
       } else if (l.name && l.name.includes('足球場')) {
-        // Fit track UV cleanly to bbox
         const uvs = geo.attributes.uv;
         const pos = geo.attributes.position;
         const w = (box.maxX - box.minX) || 1;
@@ -517,17 +513,37 @@ window.NSYSU.buildings = (function () {
         for (let i = 0; i < pos.count; i++) {
           uvs.setXY(i, (pos.getX(i) - box.minX) / w, 1 - (pos.getZ(i) - box.minZ) / d);
         }
-        mat = new THREE.MeshStandardMaterial({ map: trackTex, roughness: 0.85 });
+        mat = new THREE.MeshLambertMaterial({ map: trackTex });
       } else if (l.type === 'pitch' || l.type === 'ice_rink') {
-        const isCourt = l.name && (l.name.includes('籃球') || l.name.includes('排球') || l.name.includes('網球'));
-        const col = l.name && l.name.includes('棒壘') ? 0x6b9150 : (isCourt ? 0x2d6d85 : 0x3b8a4e);
-        mat = new THREE.MeshStandardMaterial({ color: col, roughness: 0.82 });
+        // nsysu-guard crisp sport court palette!
+        let col = 0x5f9e6e;
+        if (l.name && l.name.includes('籃球')) col = 0xb8694a;
+        else if (l.name && l.name.includes('網球')) col = 0x3f7f8c;
+        else if (l.name && l.name.includes('排球')) col = 0xc98f4f;
+        else if (l.name && l.name.includes('棒壘')) col = 0x7da85a;
+        else if (l.name && l.name.includes('冰')) col = 0x9aa3a8;
+        mat = new THREE.MeshLambertMaterial({ color: col, flatShading: true });
       } else {
-        mat = new THREE.MeshStandardMaterial({ color: 0x458042, roughness: 0.92 });
+        mat = new THREE.MeshLambertMaterial({ color: 0x7fb35a, flatShading: true });
       }
       const mesh = new THREE.Mesh(geo, mat);
       mesh.receiveShadow = true;
       grp.add(mesh);
+
+      // Crisp white perimeter court lines (nsysu-guard #fff6e6)
+      if (l.type === 'pitch' && !(l.name && l.name.includes('足球場'))) {
+        const lineMat = new THREE.MeshBasicMaterial({ color: 0xfff6e6, side: THREE.DoubleSide });
+        for (let i = 0; i < poly.length; i++) {
+          const p = poly[i], q = poly[(i + 1) % poly.length];
+          const len = Math.hypot(q[0] - p[0], q[1] - p[1]);
+          if (len < 4) continue;
+          const strip = new THREE.Mesh(new THREE.PlaneGeometry(0.18, len), lineMat);
+          strip.rotation.x = -Math.PI / 2;
+          strip.rotation.z = -Math.atan2(q[0] - p[0], q[1] - p[1]);
+          strip.position.set((p[0] + q[0]) * 0.5, y + 0.04, (p[1] + q[1]) * 0.5);
+          grp.add(strip);
+        }
+      }
 
       // Add soccer goalposts on 中山大學足球場
       if (l.name && l.name.includes('足球場')) {
@@ -623,6 +639,118 @@ window.NSYSU.buildings = (function () {
       }
     }
 
+    // Iconic nsysu-guard Campus Props: 3D colorful N-S-Y-S-U letters, white circular pavilion & guard booths!
+    const gOff = terrain.getGuardOffset ? terrain.getGuardOffset() : { dx: -71.93, dz: -210.40 };
+    const gdX = gOff.dx, gdZ = gOff.dz;
+
+    // 1. 3D Colorful 「N-S-Y-S-U」 Block Letters at 中庭廣場
+    {
+      const lx = 117 + gdX, lz = 226.5 + gdZ;
+      const ly = terrain.getTerrainHeight(lx, lz);
+      const lGrp = new THREE.Group();
+      lGrp.position.set(lx, ly, lz);
+      lGrp.rotation.y = -0.12;
+      const plinth = new THREE.Mesh(new THREE.BoxGeometry(9.6, 0.25, 1.0), new THREE.MeshLambertMaterial({ color: 0x6d6a66, flatShading: true }));
+      plinth.position.y = 0.12; plinth.receiveShadow = true; lGrp.add(plinth);
+      const letCols = [0x1f8a4c, 0xe87a22, 0xf2c01e, 0x2456b8, 0xd3262f];
+      const mkBar = (w, h, bx, by, rz, mat, xOff) => {
+        const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, 0.45), mat);
+        m.position.set(xOff + bx, 0.24 + by, 0);
+        m.rotation.z = rz;
+        m.castShadow = true;
+        lGrp.add(m);
+      };
+      ['N', 'S', 'Y', 'S', 'U'].forEach((ch, idx) => {
+        const xOff = -3.8 + idx * 1.9;
+        const mMat = new THREE.MeshLambertMaterial({ color: letCols[idx], flatShading: true });
+        if (ch === 'N') {
+          mkBar(0.38, 2.0, -0.52, 1.0, 0, mMat, xOff);
+          mkBar(0.38, 2.0, 0.52, 1.0, 0, mMat, xOff);
+          mkBar(0.38, 2.1, 0, 1.0, 0.5, mMat, xOff);
+        } else if (ch === 'U') {
+          mkBar(0.38, 1.7, -0.52, 1.15, 0, mMat, xOff);
+          mkBar(0.38, 1.7, 0.52, 1.15, 0, mMat, xOff);
+          mkBar(1.3, 0.40, 0, 0.20, 0, mMat, xOff);
+        } else if (ch === 'Y') {
+          mkBar(0.38, 1.0, 0, 0.5, 0, mMat, xOff);
+          mkBar(0.38, 1.25, -0.35, 1.45, 0.55, mMat, xOff);
+          mkBar(0.38, 1.25, 0.35, 1.45, -0.55, mMat, xOff);
+        } else {
+          for (const sy of [0.2, 1.0, 1.8]) mkBar(1.32, 0.38, 0, sy, 0, mMat, xOff);
+          mkBar(0.38, 0.8, -0.46, 1.4, 0, mMat, xOff);
+          mkBar(0.38, 0.8, 0.46, 0.6, 0, mMat, xOff);
+        }
+      });
+      grp.add(lGrp);
+      addBoxCollider(lx, lz, 4.9, 0.65, -0.12, ly + 2.6);
+    }
+
+    // 2. White Circular Pavilion (白色圓亭與銅像) on the 4-step 中庭廣場 disc!
+    {
+      const px = 108 + gdX, pz = 183.4 + gdZ;
+      const py = terrain.getTerrainHeight(px, pz) + 0.68;
+      const pGrp = new THREE.Group();
+      pGrp.position.set(px, py, pz);
+      const wMat = new THREE.MeshLambertMaterial({ color: 0xefece4, flatShading: true });
+      const bzMat = new THREE.MeshLambertMaterial({ color: 0x5b5a4c, flatShading: true });
+      const pBase = new THREE.Mesh(new THREE.CylinderGeometry(4.2, 4.5, 0.45, 20), wMat);
+      pBase.position.y = 0.22; pBase.receiveShadow = true; pGrp.add(pBase);
+      for (let i = 0; i < 8; i++) {
+        const ang = (i / 8) * Math.PI * 2;
+        const col = new THREE.Mesh(new THREE.CylinderGeometry(0.20, 0.24, 3.8, 8), wMat);
+        col.position.set(Math.cos(ang) * 3.6, 2.3, Math.sin(ang) * 3.6);
+        col.castShadow = true;
+        pGrp.add(col);
+      }
+      const pRing = new THREE.Mesh(new THREE.CylinderGeometry(4.3, 4.3, 0.55, 20), wMat);
+      pRing.position.y = 4.35; pRing.castShadow = true; pGrp.add(pRing);
+      const pDome = new THREE.Mesh(new THREE.SphereGeometry(3.8, 16, 8, 0, Math.PI * 2, 0, Math.PI * 0.5), wMat);
+      pDome.scale.y = 0.58; pDome.position.y = 4.6; pDome.castShadow = true; pGrp.add(pDome);
+      const ped = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.68, 1.35, 10), wMat);
+      ped.position.y = 1.1; pGrp.add(ped);
+      const statue = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.30, 1.45, 8), bzMat);
+      statue.position.y = 2.45; pGrp.add(statue);
+      grp.add(pGrp);
+      addCircleCollider(px, pz, 0.85, py + 3.5);
+    }
+
+    // 3. Authentic Campus Security Guard Booths (管制哨) from nsysu-guard gates!
+    const gGates = (window.NSYSU_GUARD_TERRAIN && window.NSYSU_GUARD_TERRAIN.gates) || [];
+    const boothBodyMat = new THREE.MeshLambertMaterial({ color: 0xf3efe4, flatShading: true });
+    const boothGlassMat = new THREE.MeshLambertMaterial({ color: 0x4b5d70, flatShading: true });
+    const boothRoofMat = new THREE.MeshLambertMaterial({ color: 0xc73e3a, flatShading: true });
+    const boothYelMat = new THREE.MeshLambertMaterial({ color: 0xf4c53a, flatShading: true });
+    for (const g of gGates) {
+      const gx = g.x + gdX, gz = g.z + gdZ;
+      const rot = (g.rot || 0) * Math.PI / 180;
+      const off = (g.width || 6) * 0.5 + 1.9;
+      const bx = gx + Math.cos(rot) * off;
+      const bz = gz - Math.sin(rot) * off;
+      const by = terrain.getTerrainHeight(bx, bz);
+      const bGrp = new THREE.Group();
+      bGrp.position.set(bx, by, bz);
+      bGrp.rotation.y = rot;
+      const baseB = new THREE.Mesh(new THREE.BoxGeometry(1.7, 1.1, 1.9), boothBodyMat); baseB.position.y = 0.55; baseB.castShadow = true; bGrp.add(baseB);
+      const midG = new THREE.Mesh(new THREE.BoxGeometry(1.6, 1.05, 1.8), boothGlassMat); midG.position.y = 1.6; bGrp.add(midG);
+      const roofB = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.24, 2.4), boothRoofMat); roofB.position.y = 2.24; roofB.castShadow = true; bGrp.add(roofB);
+      const postY = new THREE.Mesh(new THREE.BoxGeometry(0.32, 1.1, 0.32), boothYelMat); postY.position.set(-1.3, 0.55, 0); bGrp.add(postY);
+      // Raised red/white barrier arm so cars & scooters pass freely!
+      const armGrp = new THREE.Group();
+      armGrp.position.set(-1.3, 1.1, 0);
+      armGrp.rotation.z = -1.25;
+      for (let k = 0; k < 6; k++) {
+        const seg = new THREE.Mesh(
+          new THREE.BoxGeometry(0.75, 0.11, 0.09),
+          new THREE.MeshBasicMaterial({ color: k % 2 ? 0xfff6e6 : 0xe0302a })
+        );
+        seg.position.set(-0.45 - k * 0.75, 0, 0);
+        armGrp.add(seg);
+      }
+      bGrp.add(armGrp);
+      grp.add(bGrp);
+      addBoxCollider(bx, bz, 0.95, 1.05, rot, by + 2.6);
+    }
+
     // Cozy Louisa Coffee outdoor seaside patio right outside 蔣公行館!
     const lxP = -97.5, lzP = -92.0;
     const lyP = Math.max(4.4, terrain.getTerrainHeight(lxP, lzP));
@@ -660,14 +788,13 @@ window.NSYSU.buildings = (function () {
 
     // Parked scooters, cars & YouBikes across all 21 official lots are now managed by js/vehicles.js!
 
-    // Iconic Seawall Tetrapods (西子灣消波塊!) & Beach Umbrellas
-    const tetraGeo = new THREE.ConeGeometry(1.7, 2.6, 3);
-    const tetraMat = new THREE.MeshStandardMaterial({ color: 0x8e9296, roughness: 0.95 });
+    // Iconic Seawall Concrete Coping & Faceted Tetrapods (nsysu-guard #c9bfb2 / #a49c94)
+    const tetraGeo = new THREE.TetrahedronGeometry(1.75);
+    const tetraMat = new THREE.MeshLambertMaterial({ color: 0xa49c94, flatShading: true });
     const tetraPos = [];
     for (const seg of (data.coastline || [])) {
       for (let i = 0; i < seg.length - 1; i++) {
         const a = seg[i], b = seg[i + 1];
-        // Focus tetrapods along campus seawall corridor (mid-campus west edge)
         const midZ = (a[1] + b[1]) * 0.5;
         const midX = (a[0] + b[0]) * 0.5;
         if (midZ < -680 || midZ > 260 || midX > -120) continue;
@@ -784,15 +911,16 @@ window.NSYSU.buildings = (function () {
   }
 
   function makeBanyanCanopyGeo() {
+    // nsysu-guard crisp faceted low-poly banyan cluster (Icosahedron detail 0)
     const lobes = [
-      [0, 6.6, 0, 3.1, 2.0, 3.1],
-      [-2.1, 5.7, 1.1, 2.2, 1.5, 2.2],
-      [2.0, 5.9, -0.9, 2.3, 1.6, 2.1],
-      [0.6, 5.5, 2.0, 2.0, 1.4, 2.0],
-      [-0.8, 5.6, -2.1, 2.1, 1.5, 2.1]
+      [0, 6.4, 0, 3.0, 2.1, 3.0],
+      [-2.1, 5.6, 1.1, 2.2, 1.6, 2.2],
+      [2.0, 5.8, -0.9, 2.3, 1.65, 2.1],
+      [0.6, 5.4, 2.0, 2.0, 1.5, 2.0],
+      [-0.8, 5.5, -2.1, 2.1, 1.55, 2.1]
     ];
     const parts = lobes.map(([x, y, z, sx, sy, sz]) => {
-      const g = new THREE.SphereGeometry(1, 9, 7);
+      const g = new THREE.IcosahedronGeometry(1, 0);
       g.scale(sx, sy, sz);
       g.translate(x, y, z);
       return g;
@@ -801,13 +929,14 @@ window.NSYSU.buildings = (function () {
   }
 
   function makeForestClusterGeo() {
+    // nsysu-guard crisp faceted Shoushan jungle canopy
     const lobes = [
-      [0, 3.8, 0, 4.1, 2.8, 4.1],
-      [2.6, 2.8, 1.6, 3.0, 2.1, 3.0],
-      [-2.5, 2.9, -1.4, 2.9, 2.2, 2.9]
+      [0, 3.6, 0, 4.1, 2.9, 4.1],
+      [2.6, 2.7, 1.6, 3.0, 2.2, 3.0],
+      [-2.5, 2.8, -1.4, 2.9, 2.3, 2.9]
     ];
     return mergeGeos(lobes.map(([x, y, z, sx, sy, sz]) => {
-      const g = new THREE.IcosahedronGeometry(1, 1);
+      const g = new THREE.IcosahedronGeometry(1, 0);
       g.scale(sx, sy, sz);
       g.translate(x, y, z);
       return g;
@@ -819,6 +948,7 @@ window.NSYSU.buildings = (function () {
     const dem = data.dem;
     const dummy = new THREE.Object3D();
     const inParking = (px, pz) => window.NSYSU.vehicles && window.NSYSU.vehicles.isPointInParkingLot && window.NSYSU.vehicles.isPointInParkingLot(px, pz, 3.8);
+    const inLeisure = (px, pz) => (data.leisure || []).some(l => l.poly && l.poly.length >= 3 && pointInPoly(px, pz, l.poly));
 
     // 1. Real arched multi-frond Coconut Palms along 西子灣 coastline & 蓮海路!
     const plazaLm = window.NSYSU.config.landmarkDefs.find(d => d.id === 'plaza');
@@ -829,7 +959,7 @@ window.NSYSU.buildings = (function () {
       if (plazaLm && Math.hypot(x - plazaLm.x, z - plazaLm.z) < 20) continue;
       const y = terrain.getTerrainHeight(x, z);
       const dc = terrain.distToCoast(x, z);
-      if (y > 1.2 && y < 14 && dc < 155 && !isInsideAnyBuilding(x, z, 3) && !isNearRoad(x, z, 3.5) && !inParking(x, z)) {
+      if (y > 1.2 && y < 14 && dc < 155 && !isInsideAnyBuilding(x, z, 3) && !isNearRoad(x, z, 3.5) && !inParking(x, z) && !inLeisure(x, z)) {
         palmTrunks.push({ x, y, z, s: 0.85 + Math.random() * 0.5, rot: Math.random() * 6.28 });
       }
     }
@@ -863,7 +993,7 @@ window.NSYSU.buildings = (function () {
       const z = dem.zMin + Math.random() * (dem.zMax - dem.zMin);
       if (plazaLm && Math.hypot(x - plazaLm.x, z - plazaLm.z) < 32) continue;
       const y = terrain.getTerrainHeight(x, z);
-      if (y > 2.2 && y < 28 && !isInsideAnyBuilding(x, z, 3.8) && !isNearRoad(x, z, 3.8) && !inParking(x, z)) {
+      if (y > 2.2 && y < 28 && !isInsideAnyBuilding(x, z, 3.8) && !isNearRoad(x, z, 3.8) && !inParking(x, z) && !inLeisure(x, z)) {
         banyans.push({ x, y, z, s: 0.78 + Math.random() * 0.62, rot: Math.random() * 6.28 });
       }
     }
@@ -872,8 +1002,8 @@ window.NSYSU.buildings = (function () {
       const tGeo = new THREE.CylinderGeometry(0.32, 0.56, 4.9, 7);
       tGeo.translate(0, 2.45, 0);
       const cGeo = makeBanyanCanopyGeo();
-      const tMesh = new THREE.InstancedMesh(tGeo, new THREE.MeshStandardMaterial({ color: 0x5c4635, roughness: 0.96 }), banyanCount);
-      const cMesh = new THREE.InstancedMesh(cGeo, new THREE.MeshStandardMaterial({ color: 0x2b5f2b, roughness: 0.88 }), banyanCount);
+      const tMesh = new THREE.InstancedMesh(tGeo, new THREE.MeshLambertMaterial({ color: 0x8d7a66, flatShading: true }), banyanCount);
+      const cMesh = new THREE.InstancedMesh(cGeo, new THREE.MeshLambertMaterial({ color: 0x6fa03e, flatShading: true }), banyanCount);
       tMesh.castShadow = false; cMesh.castShadow = true;
       for (let i = 0; i < banyanCount; i++) {
         const p = banyans[i];
@@ -907,9 +1037,10 @@ window.NSYSU.buildings = (function () {
       const cGeo = makeForestClusterGeo();
       const cMesh = new THREE.InstancedMesh(
         cGeo,
-        new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.92 }),
+        new THREE.MeshLambertMaterial({ color: 0xffffff, flatShading: true }),
         forestCount
       );
+      const guardGreens = [0x56793f, 0x486b3b, 0x4f7340, 0x658a48, 0x5d8f38, 0x7fb04a];
       const col = new THREE.Color();
       for (let i = 0; i < forestCount; i++) {
         const p = forest[i];
@@ -918,8 +1049,7 @@ window.NSYSU.buildings = (function () {
         dummy.scale.setScalar(p.s);
         dummy.updateMatrix();
         cMesh.setMatrixAt(i, dummy.matrix);
-        const gVar = Math.random();
-        col.setRGB(0.11 + gVar * 0.08, 0.25 + gVar * 0.13, 0.09 + gVar * 0.05);
+        col.setHex(guardGreens[i % guardGreens.length]);
         cMesh.setColorAt(i, col);
       }
       cMesh.instanceMatrix.needsUpdate = true;
