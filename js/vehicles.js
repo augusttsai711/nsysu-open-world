@@ -197,6 +197,64 @@ window.NSYSU.vehicles = (function () {
   let built = false;
   let plateSeq = 100;
   let currentHighlight = null;
+  let sparkPool = [];
+
+  function attachDamageSmoke(root, isCar) {
+    const sg = new THREE.Group();
+    sg.position.set(0, isCar ? 0.96 : 0.72, isCar ? -1.65 : -0.25);
+    const pGeo = new THREE.SphereGeometry(isCar ? 0.28 : 0.16, 7, 6);
+    const puffs = [];
+    for (let i = 0; i < 4; i++) {
+      const m = new THREE.Mesh(
+        pGeo,
+        new THREE.MeshBasicMaterial({ color: 0x52575e, transparent: true, opacity: 0.42, depthWrite: false })
+      );
+      m.position.set((Math.random() - 0.5) * 0.22, i * 0.25, (Math.random() - 0.5) * 0.22);
+      m.userData = { phase: i * 0.25, ox: (Math.random() - 0.5) * 0.28, oz: (Math.random() - 0.5) * 0.28 };
+      sg.add(m);
+      puffs.push(m);
+    }
+    sg.visible = false;
+    sg.userData.puffs = puffs;
+    root.add(sg);
+    return sg;
+  }
+
+  function initSparkPool() {
+    if (!grp) return;
+    sparkPool = [];
+    const sGeo = new THREE.BoxGeometry(0.06, 0.06, 0.26);
+    for (let i = 0; i < 36; i++) {
+      const sMat = new THREE.MeshBasicMaterial({
+        color: i % 2 === 0 ? 0xffd24d : 0xff7b1a,
+        transparent: true, opacity: 0.95, depthWrite: false
+      });
+      const m = new THREE.Mesh(sGeo, sMat);
+      m.visible = false;
+      grp.add(m);
+      sparkPool.push({ mesh: m, vx: 0, vy: 0, vz: 0, life: 0, maxLife: 0.4 });
+    }
+  }
+
+  function spawnCrashSparks(x, y, z, count = 14) {
+    if (!sparkPool.length) return;
+    let spawned = 0;
+    for (let i = 0; i < sparkPool.length && spawned < count; i++) {
+      const sp = sparkPool[i];
+      if (sp.life > 0) continue;
+      sp.life = 0.28 + Math.random() * 0.26;
+      sp.maxLife = sp.life;
+      const ang = Math.random() * Math.PI * 2;
+      const hSpd = 3.2 + Math.random() * 6.5;
+      sp.vx = Math.cos(ang) * hSpd;
+      sp.vy = 2.6 + Math.random() * 4.8;
+      sp.vz = Math.sin(ang) * hSpd;
+      sp.mesh.position.set(x + (Math.random() - 0.5) * 0.4, y + 0.35 + Math.random() * 0.4, z + (Math.random() - 0.5) * 0.4);
+      sp.mesh.visible = true;
+      sp.mesh.material.opacity = 1.0;
+      spawned++;
+    }
+  }
 
   const dummy = new THREE.Object3D();
   const zeroMat = new THREE.Matrix4().makeScale(0, 0, 0);
@@ -883,8 +941,9 @@ window.NSYSU.vehicles = (function () {
         withLight,
         plate: plateStr
       });
+      const smokeGroup = attachDamageSmoke(mm.group, false);
       return {
-        group: mm.group, bodyMat: mm.bodyMat, tailMat: mm.tailMat, headlight: mm.headlight,
+        group: mm.group, bodyMat: mm.bodyMat, tailMat: mm.tailMat, revMat: null, smokeGroup, headlight: mm.headlight,
         wheelF: mm.wheelF, wheelR: mm.wheelR, wheels: [mm.wheelF, mm.wheelR], steerWheels: [], steerGrp: mm.steerGrp,
         spec, modelId, colorHex: cHex, colorName: cObj.name, plate: plateStr
       };
@@ -910,10 +969,11 @@ window.NSYSU.vehicles = (function () {
     trimMesh.receiveShadow = true;
     root.add(trimMesh);
 
-    // Extra emissive brake-light overlay strips so braking flares visibly!
+    // Extra emissive brake-light & reverse backup light overlay strips!
     let wheels = [];
     let steerWheels = [];
     let wheelF = null, wheelR = null;
+    let revMat = null;
     if (isCar) {
       const wb = spec.wheelBase || 1.35;
       const wxOff = modelId === 'audi_a6' ? 0.86 : (modelId === 'pickup' ? 0.78 : 0.81);
@@ -933,13 +993,19 @@ window.NSYSU.vehicles = (function () {
       }
       wheelF = wheels[0]; wheelR = wheels[2];
 
-      // Crisp rear brake bar overlay + canvas-textured license plate & trunk badge!
+      // Crisp rear brake bar overlay + white LED reverse backup lights + canvas-textured license plate!
       const rearZ = modelId === 'audi_a6' ? 2.52 : (modelId === 'pickup' ? 2.05 : 2.33);
       const tlY = modelId === 'audi_a6' ? 0.81 : (modelId === 'pickup' ? 0.58 : 0.78);
+      revMat = new THREE.MeshStandardMaterial({
+        color: 0xe6edf2, emissive: 0xffffff, emissiveIntensity: 0.0, roughness: 0.2
+      });
       for (const side of [-1, 1]) {
         const brake = new THREE.Mesh(new THREE.BoxGeometry(modelId === 'audi_a6' ? 0.46 : 0.34, 0.085, 0.025), tailMat);
         brake.position.set(side * (modelId === 'audi_a6' ? 0.64 : 0.58), tlY, rearZ);
         root.add(brake);
+        const rev = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.065, 0.028), revMat);
+        rev.position.set(side * (modelId === 'audi_a6' ? 0.34 : 0.32), tlY, rearZ + 0.005);
+        root.add(rev);
       }
       if (window.NSYSU.textures && window.NSYSU.textures.getVehiclePlateAndBadgeTexture) {
         const pTex = window.NSYSU.textures.getVehiclePlateAndBadgeTexture(
@@ -983,8 +1049,9 @@ window.NSYSU.vehicles = (function () {
       root.add(headlight.target);
     }
 
+    const smokeGroup = attachDamageSmoke(root, isCar);
     return {
-      group: root, bodyMat, tailMat, headlight,
+      group: root, bodyMat, tailMat, revMat, smokeGroup, headlight,
       wheelF, wheelR, wheels, steerWheels, steerGrp: new THREE.Group(),
       spec, modelId, colorHex: cHex, colorName: cObj.name, plate: plateStr
     };
@@ -1110,8 +1177,8 @@ window.NSYSU.vehicles = (function () {
     const pool = instPools[s.modelId];
     if (!pool || s.poolIdx === undefined) return;
     if (s.active) {
-      dummy.position.set(s.x, s.y, s.z);
-      const lean = s.kind === 'scooter' ? -0.055 : (s.modelId === 'youbike' ? 0.04 : 0);
+      const lean = s.tipped ? 1.28 : (s.kind === 'scooter' ? -0.055 : (s.modelId === 'youbike' ? 0.04 : 0));
+      dummy.position.set(s.x, s.tipped ? s.y + 0.12 : s.y, s.z);
       dummy.rotation.set(0, s.yaw, lean);
       dummy.scale.set(1, 1, 1);
       dummy.updateMatrix();
@@ -1335,7 +1402,7 @@ window.NSYSU.vehicles = (function () {
       trafficAgents.push({
         id: 'tr_' + i, curve, t,
         speedT: spec.kind === 'car' ? 0.011 : 0.016,
-        speedScale: 1, honkCd: 0,
+        speedScale: 1, honkCd: 0, hitTimer: 0, curSpd: 0,
         modelId: r.modelId, spec,
         colorHex: colObj.hex, colorName: colObj.name, plate,
         hero, rider, x: p0.x, y: y0, z: p0.z, yaw: 0
@@ -1363,14 +1430,16 @@ window.NSYSU.vehicles = (function () {
     targetRing.renderOrder = 8;
     grp.add(targetRing);
 
+    initSparkPool();
     scene.add(grp);
     built = true;
   }
 
-  // O(1) spatial-hashed collision across 1,200+ parked scooters & cars!
-  function resolveParkedCollision(x, z, y, radius) {
-    if (!built) return { x, z };
+  // O(1) spatial-hashed collision across 1,200+ parked scooters & cars (with GTA scooter knock-over!)
+  function resolveParkedCollision(x, z, y, radius, speed = 0) {
+    if (!built) return { x, z, hit: false, nx: 0, nz: 0, knockedOver: false, targetName: '', isScooter: false };
     let cx = x, cz = z;
+    let hit = false, hNx = 0, hNz = 0, knockedOver = false, targetName = '', isScooter = false;
     const gx0 = Math.floor((cx - 4) / GRID_CELL);
     const gx1 = Math.floor((cx + 4) / GRID_CELL);
     const gz0 = Math.floor((cz - 4) / GRID_CELL);
@@ -1388,14 +1457,60 @@ window.NSYSU.vehicles = (function () {
             if (Math.abs(dx) > minR || Math.abs(dz) > minR) continue;
             const d = Math.hypot(dx, dz);
             if (d < minR) {
-              if (d < 0.001) cx += minR;
-              else { const push = minR - d; cx += (dx / d) * push; cz += (dz / d) * push; }
+              const nx = d < 0.001 ? 1 : dx / d;
+              const nz = d < 0.001 ? 0 : dz / d;
+              const push = minR - d;
+              cx += nx * push; cz += nz * push;
+              if (!hit) {
+                hit = true; hNx = nx; hNz = nz;
+                targetName = s.spec ? s.spec.short : '車輛';
+                isScooter = (s.kind !== 'car');
+              }
+              if (speed > 4.0 && s.kind !== 'car' && !s.tipped) {
+                s.tipped = true;
+                unregisterFromGrid(s);
+                s.x -= nx * 0.65;
+                s.z -= nz * 0.65;
+                registerInGrid(s);
+                updateSlotMatrix(s);
+                knockedOver = true;
+              }
             }
           }
         }
       }
     }
-    return { x: cx, z: cz };
+    return { x: cx, z: cz, hit, nx: hNx, nz: hNz, knockedOver, targetName, isScooter };
+  }
+
+  function resolveTrafficCollision(px, py, pz, pRad, pVx, pVz) {
+    if (!built) return { hit: false };
+    let cx = px, cz = pz;
+    for (let i = 0; i < trafficAgents.length; i++) {
+      const ag = trafficAgents[i];
+      if (Math.abs(py - ag.y) > 2.6) continue;
+      const agRad = ag.spec.kind === 'car' ? 1.75 : 0.95;
+      const minR = pRad + agRad;
+      const dx = cx - ag.x, dz = cz - ag.z;
+      const d = Math.hypot(dx, dz);
+      if (d < minR) {
+        const nx = d < 0.001 ? 1 : dx / d;
+        const nz = d < 0.001 ? 0 : dz / d;
+        const push = minR - d + 0.08;
+        cx += nx * push; cz += nz * push;
+        const relSpd = -(pVx * nx + pVz * nz);
+        const impSpd = Math.max(relSpd, ag.curSpd * 0.6 + Math.hypot(pVx, pVz) * 0.5);
+        ag.hitTimer = 2.6;
+        ag.curSpd = 0;
+        ag.speedScale = 0;
+        return {
+          hit: true, x: cx, z: cz, nx, nz, impSpd,
+          targetName: ag.spec.short,
+          isCar: ag.spec.kind === 'car'
+        };
+      }
+    }
+    return { hit: false };
   }
 
   function findNearestClaimable(px, pz, maxDist = 5.6) {
@@ -1485,6 +1600,7 @@ window.NSYSU.vehicles = (function () {
       reused.x = x; reused.y = y; reused.z = z; reused.yaw = yaw;
       reused.colorHex = vehData.colorHex; reused.colorName = vehData.colorName; reused.plate = vehData.plate;
       reused.active = true;
+      reused.tipped = false;
       registerInGrid(reused);
       updateSlotMatrix(reused);
       return;
@@ -1499,10 +1615,25 @@ window.NSYSU.vehicles = (function () {
     for (let i = 0; i < trafficAgents.length; i++) {
       const ag = trafficAgents[i];
       if (ag.honkCd > 0) ag.honkCd -= dt;
-      const distPlayer = Math.hypot(playerState.x - ag.x, playerState.z - ag.z);
-      const shouldYield = (playerState.mode === 'walk' && distPlayer < 7.2);
-      ag.speedScale = THREE.MathUtils.lerp(ag.speedScale, shouldYield ? 0 : 1, dt * 6);
-      if (shouldYield && ag.honkCd <= 0 && distPlayer < 5.5) {
+      if (ag.hitTimer > 0) ag.hitTimer -= dt;
+      const dxP = playerState.x - ag.x, dzP = playerState.z - ag.z;
+      const distPlayer = Math.hypot(dxP, dzP);
+      const fwdX = -Math.sin(ag.yaw), fwdZ = -Math.cos(ag.yaw);
+      const pDot = distPlayer > 0.01 ? (dxP * fwdX + dzP * fwdZ) / distPlayer : 0;
+      const yieldToPlayer = (playerState.mode === 'walk' && distPlayer < 7.2) ||
+        ((playerState.mode === 'car' || playerState.mode === 'scooter') && distPlayer < 9.0 && pDot > 0.65);
+
+      let redLightStop = false;
+      if (window.NSYSU.roads && window.NSYSU.roads.getTrafficLightSignal) {
+        const sig = window.NSYSU.roads.getTrafficLightSignal(ag.x, ag.z, fwdX, fwdZ);
+        if (sig && sig.state === 'red' && sig.approaching && sig.dist < 13 && sig.dist > 3.2) {
+          redLightStop = true;
+        }
+      }
+
+      const shouldYield = yieldToPlayer || redLightStop || ag.hitTimer > 0;
+      ag.speedScale = THREE.MathUtils.lerp(ag.speedScale, shouldYield ? 0 : 1, dt * (shouldYield ? 8 : 4));
+      if (yieldToPlayer && ag.honkCd <= 0 && distPlayer < 6.0) {
         ag.honkCd = 5.5;
         if (window.NSYSU.audio && window.NSYSU.audio.playHorn) window.NSYSU.audio.playHorn(ag.modelId === 'audi_a6' ? 'audi_a6' : ag.spec.kind);
       }
@@ -1515,6 +1646,7 @@ window.NSYSU.vehicles = (function () {
       ag.hero.group.position.set(p.x, py, p.z);
       ag.hero.group.rotation.y = yaw;
       const effSpd = ag.speedScale * (ag.spec.kind === 'car' ? 12 : 14);
+      ag.curSpd = effSpd;
       if (ag.hero.wheels) {
         const spin = -effSpd * dt / (ag.spec.wheelRad || 0.24);
         for (const w of ag.hero.wheels) w.rotation.x += spin;
@@ -1523,6 +1655,24 @@ window.NSYSU.vehicles = (function () {
       if (ag.rider && window.NSYSU.character) {
         window.NSYSU.character.animate(ag.rider, { mode: 'scooter', speed: effSpd, onGround: true, dt });
       }
+    }
+
+    // Update 3D crash spark particles
+    for (let i = 0; i < sparkPool.length; i++) {
+      const sp = sparkPool[i];
+      if (sp.life <= 0) continue;
+      sp.life -= dt;
+      if (sp.life <= 0) {
+        sp.mesh.visible = false;
+        continue;
+      }
+      sp.vy -= 14.5 * dt;
+      sp.mesh.position.x += sp.vx * dt;
+      sp.mesh.position.y += sp.vy * dt;
+      sp.mesh.position.z += sp.vz * dt;
+      sp.mesh.rotation.x += dt * 14;
+      sp.mesh.rotation.y += dt * 10;
+      sp.mesh.material.opacity = Math.max(0, sp.life / sp.maxLife);
     }
 
     for (let i = displacedNpcs.length - 1; i >= 0; i--) {
@@ -1556,6 +1706,8 @@ window.NSYSU.vehicles = (function () {
     getLotGradedHeight,
     isPointInParkingLot,
     resolveParkedCollision,
+    resolveTrafficCollision,
+    spawnCrashSparks,
     findNearestClaimable,
     getCurrentHighlight: () => currentHighlight,
     claimVehicle,

@@ -425,14 +425,17 @@ window.NSYSU.terrain = (function () {
       if (pCenter !== null && guardPatches.some(p => p.kind === 'stairs' && p.marks && x >= Math.min(p.a[0][0], p.a[1][0], p.b[0][0], p.b[1][0]) - 3.5 && x <= Math.max(p.a[0][0], p.a[1][0], p.b[0][0], p.b[1][0]) + 3.5 && z >= Math.min(p.a[0][1], p.a[1][1], p.b[0][1], p.b[1][1]) - 3.5 && z <= Math.max(p.a[0][1], p.a[1][1], p.b[0][1], p.b[1][1]) + 3.5)) {
         stairCarve = pCenter;
       } else {
-        for (const [ox, oz] of [[-2.4, 0], [2.4, 0], [0, -2.4], [0, 2.4]]) {
+        for (const [ox, oz] of [
+          [-4.8, 0], [4.8, 0], [0, -4.8], [0, 4.8],
+          [-3.5, -3.5], [3.5, -3.5], [-3.5, 3.5], [3.5, 3.5]
+        ]) {
           const pn = guardPatchAt(x + ox, z + oz);
-          if (pn !== null && guardPatches.some(p => p.kind === 'stairs' && x + ox >= Math.min(p.a[0][0], p.a[1][0], p.b[0][0], p.b[1][0]) - 0.5 && x + ox <= Math.max(p.a[0][0], p.a[1][0], p.b[0][0], p.b[1][0]) + 0.5 && z + oz >= Math.min(p.a[0][1], p.a[1][1], p.b[0][1], p.b[1][1]) - 0.5 && z + oz <= Math.max(p.a[0][1], p.a[1][1], p.b[0][1], p.b[1][1]) + 0.5)) {
+          if (pn !== null && guardPatches.some(p => p.kind === 'stairs' && x + ox >= Math.min(p.a[0][0], p.a[1][0], p.b[0][0], p.b[1][0]) - 0.8 && x + ox <= Math.max(p.a[0][0], p.a[1][0], p.b[0][0], p.b[1][0]) + 0.8 && z + oz >= Math.min(p.a[0][1], p.a[1][1], p.b[0][1], p.b[1][1]) - 0.8 && z + oz <= Math.max(p.a[0][1], p.a[1][1], p.b[0][1], p.b[1][1]) + 0.8)) {
             if (stairCarve === null || pn < stairCarve) stairCarve = pn;
           }
         }
       }
-      if (stairCarve !== null) y = Math.min(y, stairCarve - 0.14);
+      if (stairCarve !== null) y = Math.min(y, stairCarve - 0.65);
 
       // Carve terrain cleanly below tunnel floor strictly along the tunnel bore
       if (tunnelMeta) {

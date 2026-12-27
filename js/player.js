@@ -20,12 +20,21 @@ window.NSYSU.player = (function () {
     inWater: false,
     speed: 0,
     carThrottleSpd: 0,
+    gear: 'D',           // 'P' | 'R' | 'N' | 'D' | 'S'
+    autoGearNum: 1,      // 1..7 (or 1..4 for pickup)
+    rpm: 850,
+    vehHp: 100,
+    vehMaxHp: 100,
+    camShake: 0,
+    impactCooldown: 0,
+    parkHintCooldown: 0,
     snacks: 2,
     bananas: 3,
     ridingBus: false,
     onRooftop: null,
     insideTunnel: false
   };
+  const GEAR_ORDER = ['P', 'R', 'N', 'D', 'S'];
 
   let avatarGrp = null;
   let charParts = null;
@@ -133,6 +142,10 @@ window.NSYSU.player = (function () {
     state.vehColorName = hero.colorName;
     state.vehPlate = hero.plate;
     state.carThrottleSpd = 0;
+    state.gear = 'D';
+    state.autoGearNum = 1;
+    state.rpm = 850;
+    state.vehHp = 100;
     if (hero.spec.kind === 'car') {
       state.camDist = Math.max(state.camDist, 10.2);
     }
@@ -251,6 +264,18 @@ window.NSYSU.player = (function () {
         }
       } else if (e.code === 'KeyG') {
         cycleVehicleColor();
+      } else if (e.code === 'KeyZ' || e.code === 'PageUp') {
+        if (state.mode === 'car') { e.preventDefault(); shiftGear(-1); }
+      } else if (e.code === 'KeyC' || e.code === 'PageDown') {
+        if (state.mode === 'car') { e.preventDefault(); shiftGear(1); }
+      } else if (e.code === 'KeyJ') {
+        if (window.NSYSU.gameplay && window.NSYSU.gameplay.toggleDeliveryMission) {
+          window.NSYSU.gameplay.toggleDeliveryMission();
+        }
+      } else if (e.code === 'KeyB') {
+        if (window.NSYSU.ui && window.NSYSU.ui.toggleGarage) {
+          window.NSYSU.ui.toggleGarage();
+        }
       } else if (e.code === 'KeyF') {
         handleVehicleToggleF();
       } else if (e.code === 'KeyX') {
@@ -333,10 +358,12 @@ window.NSYSU.player = (function () {
     }
     for (const v of window.NSYSU.config.snackVendors) {
       if (Math.hypot(state.x - v.x, state.z - v.z) < 10) {
+        if (window.NSYSU.gameplay && window.NSYSU.gameplay.spendCash && !window.NSYSU.gameplay.spendCash(65, v.snack)) {
+          return;
+        }
         state.snacks = Math.min(5, state.snacks + 1);
         state.bananas = Math.min(5, state.bananas + 2);
-        window.NSYSU.audio.playCoin();
-        window.NSYSU.ui.toast(`${v.icon} 在「${v.name}」買了 ${v.snack}！（早餐+1、香蕉誘餌+2）`);
+        window.NSYSU.ui.toast(`${v.icon} 在「${v.name}」買了 ${v.snack}（-$65 · 早餐+1、香蕉誘餌+2）`);
         return;
       }
     }
@@ -414,6 +441,87 @@ window.NSYSU.player = (function () {
     state.mode = newMode;
     updateVehicleMeshes();
     if (window.NSYSU.ui) window.NSYSU.ui.syncModeButtons(newMode);
+  }
+
+  function setGear(g) {
+    if (state.mode !== 'car' || !GEAR_ORDER.includes(g) || g === state.gear) return;
+    const absSpd = Math.abs(state.carThrottleSpd);
+    if ((g === 'P' && absSpd > 3.5) ||
+        (g === 'R' && state.carThrottleSpd > 4.5) ||
+        ((g === 'D' || g === 'S') && state.carThrottleSpd < -4.5)) {
+      if (window.NSYSU.ui) window.NSYSU.ui.toast(`⚠️ 請先煞車減速再切入 ${g} 檔！`);
+      return;
+    }
+    state.gear = g;
+    if (window.NSYSU.audio && window.NSYSU.audio.playGearShift) {
+      window.NSYSU.audio.playGearShift(g === 'S');
+    }
+    const labels = { P: 'P 停車檔', R: 'R 倒車檔', N: 'N 空檔', D: 'D 前進檔', S: 'S 運動檔' };
+    if (window.NSYSU.ui) window.NSYSU.ui.toast(`⚙️ 自排切換：${labels[g]}`);
+  }
+
+  function shiftGear(delta) {
+    if (state.mode !== 'car') return;
+    const idx = GEAR_ORDER.indexOf(state.gear);
+    const nextIdx = Math.max(0, Math.min(GEAR_ORDER.length - 1, idx + delta));
+    if (nextIdx !== idx) setGear(GEAR_ORDER[nextIdx]);
+  }
+
+  function repairVehicle() {
+    state.vehHp = state.vehMaxHp;
+    if (currentVehicle && currentVehicle.hero && currentVehicle.hero.smokeGroup) {
+      currentVehicle.hero.smokeGroup.visible = false;
+    }
+  }
+
+  function applyPaintColor(hex, name) {
+    if (!currentVehicle) return false;
+    currentVehicle.colorHex = hex;
+    currentVehicle.colorName = name;
+    state.vehColorName = name;
+    lastVehicleInfo.colorHex = hex;
+    lastVehicleInfo.colorName = name;
+    if (currentVehicle.modelId === 'audi_a6') {
+      myAudiInfo.colorHex = hex;
+      myAudiInfo.colorName = name;
+    }
+    if (currentVehicle.modelId === 'mmbcu' && window.NSYSU.mmbcu) {
+      const cwMap = { 0x2c5c46: 'mambaGreen', 0xdce3e8: 'pearlWhite', 0x20252c: 'obsidianBlack', 0x2d4f6b: 'steelBlue' };
+      window.NSYSU.mmbcu.applyColorway(currentVehicle.hero, cwMap[hex] || 'mambaGreen');
+    } else if (currentVehicle.hero && currentVehicle.hero.bodyMat) {
+      currentVehicle.hero.bodyMat.color.setHex(hex);
+    }
+    return true;
+  }
+
+  function handleImpact(nx, nz, impSpd, kind, label) {
+    if (state.impactCooldown > 0) return;
+    state.impactCooldown = 0.35;
+    const clampedImp = Math.max(2.0, Math.min(35.0, impSpd));
+    const vn = state.vx * nx + state.vz * nz;
+    if (vn < 0) {
+      state.vx -= nx * vn * 1.45;
+      state.vz -= nz * vn * 1.45;
+    }
+    if (state.mode === 'car') {
+      state.carThrottleSpd = -Math.sign(state.carThrottleSpd || 1) * Math.min(3.5, clampedImp * 0.32);
+    }
+    state.camShake = Math.min(0.65, clampedImp * 0.042);
+    if (window.NSYSU.audio && window.NSYSU.audio.playCrash) {
+      window.NSYSU.audio.playCrash(Math.min(1, clampedImp / 18));
+    }
+    if (window.NSYSU.vehicles && window.NSYSU.vehicles.spawnCrashSparks) {
+      const sx = state.x - nx * 1.1;
+      const sz = state.z - nz * 1.1;
+      window.NSYSU.vehicles.spawnCrashSparks(sx, state.y + 0.55, sz, Math.min(18, Math.round(6 + clampedImp * 0.7)));
+    }
+    if ((state.mode === 'car' || state.mode === 'scooter') && clampedImp > 4.2) {
+      const dmg = Math.min(26, (clampedImp - 3.8) * 2.0);
+      state.vehHp = Math.max(0, state.vehHp - dmg);
+    }
+    if (window.NSYSU.gameplay && window.NSYSU.gameplay.onCollisionEvent) {
+      window.NSYSU.gameplay.onCollisionEvent(kind, clampedImp, label);
+    }
   }
 
   function cycleVehicleColor() {
@@ -538,6 +646,9 @@ window.NSYSU.player = (function () {
     }
 
     if (state.graceTimer > 0) state.graceTimer -= dt;
+    if (state.impactCooldown > 0) state.impactCooldown -= dt;
+    if (state.parkHintCooldown > 0) state.parkHintCooldown -= dt;
+    if (state.camShake > 0) state.camShake = Math.max(0, state.camShake - dt * 1.8);
     const baseTerrainY = terrain.getTerrainHeight(state.x, state.z);
     const tiCheck = terrain.getTunnelInfo(state.x, state.z);
     state.insideTunnel = !!(tiCheck && tiCheck.strictlyInside && state.y < tiCheck.floorY + 8);
@@ -579,28 +690,127 @@ window.NSYSU.player = (function () {
       if (mLen > 0.1) state.yaw = lerpAngle(state.yaw, Math.atan2(-moveX, -moveZ), dt * 5);
       state.speed = Math.hypot(state.vx, state.vz);
     } else if (state.mode === 'car' && currentVehicle) {
-      // Authentic arcade car throttle + reverse steering!
+      // === Authentic Automatic Transmission (P / R / N / D / S) ===
       const sp = currentVehicle.spec;
-      const maxF = sprint ? sp.sprintSpd : sp.maxSpd;
-      const targetSpd = fIn > 0 ? maxF : (fIn < 0 ? -maxF * 0.42 : 0);
-      state.carThrottleSpd = THREE.MathUtils.lerp(state.carThrottleSpd, targetSpd, Math.min(1, dt * (fIn !== 0 ? sp.accel * 0.65 : 4.2)));
-      if (Math.abs(state.carThrottleSpd) > 0.4 && rIn !== 0) {
+      const turboOn = !!(window.NSYSU.gameplay && window.NSYSU.gameplay.isTurboUpgraded && window.NSYSU.gameplay.isTurboUpgraded());
+      const turboMul = turboOn ? 1.18 : 1.0;
+      const hpMul = state.vehHp <= 15 ? 0.55 : (state.vehHp <= 35 ? 0.78 : 1.0);
+      const gas = (keys['KeyW'] || keys['ArrowUp']) ? 1 : 0;
+      const brake = (keys['KeyS'] || keys['ArrowDown']) ? 1 : 0;
+      const handbrake = !!keys['Space'];
+      const isSport = (state.gear === 'S');
+      const maxGears = currentVehicle.modelId === 'pickup' ? 4 : 7;
+      const maxSpd = (sprint ? sp.sprintSpd : sp.maxSpd) * (isSport ? 1.18 : 1.0) * turboMul * hpMul;
+      const accelRate = sp.accel * (isSport ? 1.32 : 1.0) * (turboOn ? 1.22 : 1.0) * hpMul;
+      let targetRpm = 850;
+      const prevGearNum = state.autoGearNum;
+
+      if (state.gear === 'P') {
+        state.carThrottleSpd = THREE.MathUtils.lerp(state.carThrottleSpd, 0, Math.min(1, dt * 10));
+        if (Math.abs(state.carThrottleSpd) < 0.08) state.carThrottleSpd = 0;
+        targetRpm = gas ? 4400 : 820;
+        if (gas && state.parkHintCooldown <= 0 && window.NSYSU.ui) {
+          state.parkHintCooldown = 3.2;
+          window.NSYSU.ui.toast('🅿️ 目前為 P 檔！按 [C] 或點擊排檔桿切至 D 檔');
+        }
+      } else if (state.gear === 'N') {
+        if (brake || handbrake) {
+          state.carThrottleSpd = THREE.MathUtils.lerp(state.carThrottleSpd, 0, Math.min(1, dt * (handbrake ? 7.5 : 5.8)));
+        } else {
+          state.carThrottleSpd *= Math.exp(-dt * 0.45);
+        }
+        targetRpm = gas ? 5800 : 820;
+      } else if (state.gear === 'R') {
+        if (brake || handbrake) {
+          state.carThrottleSpd = THREE.MathUtils.lerp(state.carThrottleSpd, 0, Math.min(1, dt * (handbrake ? 8.0 : 6.2)));
+        } else if (gas) {
+          state.carThrottleSpd = THREE.MathUtils.lerp(state.carThrottleSpd, -5.6 * hpMul, Math.min(1, dt * accelRate * 0.55));
+        } else {
+          // Idle reverse creep (~4 km/h)
+          state.carThrottleSpd = THREE.MathUtils.lerp(state.carThrottleSpd, -1.1 * hpMul, Math.min(1, dt * 2.4));
+        }
+        targetRpm = 900 + (Math.abs(state.carThrottleSpd) / 5.6) * 2600 + (gas ? 650 : 0);
+      } else {
+        // D (Drive) or S (Sport)
+        if (handbrake) {
+          state.carThrottleSpd = THREE.MathUtils.lerp(state.carThrottleSpd, 0, Math.min(1, dt * 7.8));
+        } else if (brake) {
+          state.carThrottleSpd = THREE.MathUtils.lerp(state.carThrottleSpd, 0, Math.min(1, dt * 6.8));
+        } else if (gas) {
+          state.carThrottleSpd = THREE.MathUtils.lerp(state.carThrottleSpd, maxSpd, Math.min(1, dt * accelRate * 0.62));
+        } else if (state.carThrottleSpd > -0.2 && state.carThrottleSpd < 1.35) {
+          // Authentic automatic transmission idle auto-creep (~5 km/h)
+          state.carThrottleSpd = THREE.MathUtils.lerp(state.carThrottleSpd, 1.35 * hpMul, Math.min(1, dt * 2.2));
+        } else {
+          state.carThrottleSpd *= Math.exp(-dt * 1.15);
+        }
+        const spdRatio = Math.max(0, Math.min(1, Math.abs(state.carThrottleSpd) / Math.max(1, maxSpd)));
+        state.autoGearNum = Math.max(1, Math.min(maxGears, Math.floor(spdRatio * maxGears * 0.96) + 1));
+        const gearStart = (state.autoGearNum - 1) / maxGears;
+        const inGearFrac = Math.max(0, Math.min(1, (spdRatio - gearStart) * maxGears));
+        const shiftCap = isSport ? 6900 : 5700;
+        targetRpm = 850 + inGearFrac * (shiftCap - 1650) + (gas ? 800 : 0);
+        if (state.autoGearNum > prevGearNum && gas > 0 && window.NSYSU.audio && window.NSYSU.audio.playGearShift) {
+          window.NSYSU.audio.playGearShift(isSport);
+        }
+      }
+      state.rpm = THREE.MathUtils.lerp(state.rpm, Math.min(7200, targetRpm), Math.min(1, dt * 9.5));
+
+      if (Math.abs(state.carThrottleSpd) > 0.35 && rIn !== 0) {
         const dirSign = state.carThrottleSpd >= 0 ? 1 : -1;
-        state.yaw -= rIn * sp.turnRate * dirSign * Math.min(1, Math.abs(state.carThrottleSpd) / 8) * dt;
+        const driftMul = handbrake ? 1.45 : 1.0;
+        state.yaw -= rIn * sp.turnRate * driftMul * dirSign * Math.min(1, Math.abs(state.carThrottleSpd) / 8) * dt;
       }
       state.vx = -Math.sin(state.yaw) * state.carThrottleSpd;
       state.vz = -Math.cos(state.yaw) * state.carThrottleSpd;
       let nx = state.x + state.vx * dt;
       let nz = state.z + state.vz * dt;
+      const preSpeed = Math.abs(state.carThrottleSpd);
+
       const ti = terrain.getTunnelInfo(nx, nz);
       state.insideTunnel = !!(ti && ti.strictlyInside && state.y < ti.floorY + 8);
       if (state.insideTunnel && ti.d > (terrain.getTunnelMeta().halfWidth - 1.35)) {
         const pushBack = (ti.d - (terrain.getTunnelMeta().halfWidth - 1.35));
         const dx = nx - ti.px, dz = nz - ti.pz, dl = Math.hypot(dx, dz) || 1;
         nx -= (dx / dl) * pushBack; nz -= (dz / dl) * pushBack;
+        if (preSpeed > 5.0) handleImpact(-dx / dl, -dz / dl, preSpeed, 'wall', '隧道牆面');
       }
+
+      // 1. Moving AI traffic solid collision
+      if (window.NSYSU.vehicles && window.NSYSU.vehicles.resolveTrafficCollision) {
+        const tr = window.NSYSU.vehicles.resolveTrafficCollision(nx, state.y, nz, sp.colRadius, state.vx, state.vz);
+        if (tr.hit) {
+          nx = tr.x; nz = tr.z;
+          handleImpact(tr.nx, tr.nz, Math.max(tr.impSpd, preSpeed), 'traffic', tr.targetName);
+        }
+      }
+      // 2. Campus bus, pedestrian & monkey collisions
+      if (window.NSYSU.entities && window.NSYSU.entities.resolveEntityCollisions) {
+        const er = window.NSYSU.entities.resolveEntityCollisions(nx, state.y, nz, sp.colRadius, preSpeed);
+        nx = er.x; nz = er.z;
+        if (er.hitBus) handleImpact(er.nx, er.nz, preSpeed, 'bus', '環校公車');
+        else if (er.hitNpc) handleImpact(er.nx, er.nz, Math.max(4.5, preSpeed * 0.5), 'npc', '校園行人');
+        else if (er.hitMonkey && window.NSYSU.ui) window.NSYSU.ui.toast('🐒 吱吱吱！！差點撞到台灣獼猴！');
+      }
+      // 3. Parked vehicle collisions (with scooter knock-over!)
+      if (window.NSYSU.vehicles && window.NSYSU.vehicles.resolveParkedCollision) {
+        const pr = window.NSYSU.vehicles.resolveParkedCollision(nx, nz, state.y, sp.colRadius, preSpeed);
+        if (pr.hit) {
+          nx = pr.x; nz = pr.z;
+          if (preSpeed > 3.2) {
+            handleImpact(pr.nx, pr.nz, preSpeed, pr.knockedOver ? 'scooter_knock' : 'parked', pr.targetName);
+          }
+        }
+      }
+      // 4. Buildings, poles & walls
       const res = bld.resolveBuildingCollision(nx, nz, state.y, sp.colRadius);
-      if (Math.hypot(res.x - nx, res.z - nz) > 0.05) state.carThrottleSpd *= 0.3;
+      const bldDx = res.x - nx, bldDz = res.z - nz;
+      const bldPush = Math.hypot(bldDx, bldDz);
+      if (bldPush > 0.05 && preSpeed > 5.0) {
+        handleImpact(bldDx / bldPush, bldDz / bldPush, preSpeed, 'wall', '建築／護欄');
+      } else if (bldPush > 0.05) {
+        state.carThrottleSpd *= 0.35;
+      }
       state.x = res.x; state.z = res.z;
       // Keep car safely inside 蓮海路高架橋 side concrete barriers when driving on top!
       if (window.NSYSU.roads && window.NSYSU.roads.getViaductInfo) {
@@ -609,6 +819,7 @@ window.NSYSU.player = (function () {
           const dx = state.x - vi.px, dz = state.z - vi.pz, dl = Math.hypot(dx, dz) || 1;
           state.x = vi.px + (dx / dl) * (vi.halfW - 1.15);
           state.z = vi.pz + (dz / dl) * (vi.halfW - 1.15);
+          if (preSpeed > 5.0) handleImpact(-dx / dl, -dz / dl, preSpeed, 'wall', '高架護欄');
         }
       }
       const surfY = terrain.getSurfaceHeight(state.x, state.z, state.y);
@@ -638,7 +849,36 @@ window.NSYSU.player = (function () {
       }
 
       const colRadius = sp ? sp.colRadius : 0.6;
+      const preSpd = Math.hypot(state.vx, state.vz);
+      if (sp && window.NSYSU.vehicles && window.NSYSU.vehicles.resolveTrafficCollision) {
+        const tr = window.NSYSU.vehicles.resolveTrafficCollision(nx, state.y, nz, colRadius, state.vx, state.vz);
+        if (tr.hit) {
+          nx = tr.x; nz = tr.z;
+          handleImpact(tr.nx, tr.nz, Math.max(tr.impSpd, preSpd), 'traffic', tr.targetName);
+        }
+      }
+      if (sp && window.NSYSU.entities && window.NSYSU.entities.resolveEntityCollisions) {
+        const er = window.NSYSU.entities.resolveEntityCollisions(nx, state.y, nz, colRadius, preSpd);
+        nx = er.x; nz = er.z;
+        if (er.hitBus) handleImpact(er.nx, er.nz, preSpd, 'bus', '環校公車');
+        else if (er.hitNpc) handleImpact(er.nx, er.nz, Math.max(4.5, preSpd * 0.5), 'npc', '校園行人');
+        else if (er.hitMonkey && window.NSYSU.ui) window.NSYSU.ui.toast('🐒 吱吱吱！！差點撞到台灣獼猴！');
+      }
+      if (sp && window.NSYSU.vehicles && window.NSYSU.vehicles.resolveParkedCollision) {
+        const pr = window.NSYSU.vehicles.resolveParkedCollision(nx, nz, state.y, colRadius, preSpd);
+        if (pr.hit) {
+          nx = pr.x; nz = pr.z;
+          if (preSpd > 3.2) {
+            handleImpact(pr.nx, pr.nz, preSpd, pr.knockedOver ? 'scooter_knock' : 'parked', pr.targetName);
+          }
+        }
+      }
       const res = bld.resolveBuildingCollision(nx, nz, state.y, colRadius);
+      if (sp && preSpd > 5.0) {
+        const bDx = res.x - nx, bDz = res.z - nz;
+        const bPush = Math.hypot(bDx, bDz);
+        if (bPush > 0.05) handleImpact(bDx / bPush, bDz / bPush, preSpd, 'wall', '建築／護欄');
+      }
       state.x = res.x; state.z = res.z;
       if (window.NSYSU.roads && window.NSYSU.roads.getViaductInfo) {
         const vi = window.NSYSU.roads.getViaductInfo(state.x, state.z);
@@ -713,7 +953,27 @@ window.NSYSU.player = (function () {
         h.steerGrp.rotation.y = THREE.MathUtils.lerp(h.steerGrp.rotation.y, -rIn * 0.22, dt * 10);
       }
       if (h.tailMat) {
-        h.tailMat.emissiveIntensity = (fIn < 0) ? 3.2 : 1.3;
+        h.tailMat.emissiveIntensity = (state.mode === 'car' ? (keys['KeyS'] || keys['ArrowDown'] || keys['Space']) : fIn < 0) ? 3.5 : 1.3;
+      }
+      if (h.revMat) {
+        h.revMat.emissiveIntensity = (state.mode === 'car' && state.gear === 'R') ? 3.2 : 0.0;
+      }
+      if (h.smokeGroup) {
+        const showSmoke = (state.mode === 'car' || state.mode === 'scooter') && state.vehHp < 35;
+        h.smokeGroup.visible = showSmoke;
+        if (showSmoke && h.smokeGroup.userData.puffs) {
+          const tNow = performance.now() * 0.0018;
+          for (const pf of h.smokeGroup.userData.puffs) {
+            const ph = (tNow + pf.userData.phase) % 1;
+            pf.position.set(
+              pf.userData.ox + Math.sin(tNow * 2 + pf.userData.phase * 6) * 0.14,
+              ph * 1.45,
+              pf.userData.oz + ph * 0.55
+            );
+            pf.scale.setScalar(0.6 + ph * 1.4);
+            pf.material.opacity = (1 - ph) * 0.52;
+          }
+        }
       }
     }
 
@@ -776,6 +1036,11 @@ window.NSYSU.player = (function () {
       }
     }
     camera.position.lerp(new THREE.Vector3(cx, cy, cz), Math.min(1, dt * 14));
+    if (state.camShake > 0.01) {
+      camera.position.x += (Math.random() - 0.5) * state.camShake;
+      camera.position.y += (Math.random() - 0.5) * state.camShake * 0.7;
+      camera.position.z += (Math.random() - 0.5) * state.camShake;
+    }
     camera.lookAt(state.x, targetY, state.z);
   }
 
@@ -812,6 +1077,10 @@ window.NSYSU.player = (function () {
     handleVehicleToggleF,
     cycleVehicleColor,
     cycleMmbcuColor: cycleVehicleColor,
+    setGear,
+    shiftGear,
+    repairVehicle,
+    applyPaintColor,
     getState: () => state,
     isOnRooftop: () => !!state.onRooftop
   };

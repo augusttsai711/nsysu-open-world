@@ -144,7 +144,7 @@ window.NSYSU.entities = (function () {
       students.push({
         mesh: g, parts, x, z, baseX: lm.x, baseZ: lm.z,
         ang: Math.random() * 6.28, rad: 10 + Math.random() * 28,
-        speed: 0.08 + Math.random() * 0.14
+        speed: 0.08 + Math.random() * 0.14, bumpCd: 0
       });
     }
   }
@@ -314,11 +314,12 @@ window.NSYSU.entities = (function () {
 
     // Update strolling students
     for (const s of students) {
+      if (s.bumpCd > 0) s.bumpCd -= dt;
       s.ang += s.speed * dt;
       s.x = s.baseX + Math.cos(s.ang) * s.rad;
       s.z = s.baseZ + Math.sin(s.ang) * s.rad;
       const sy = Math.max(0.4, terrain.getSurfaceHeight(s.x, s.z));
-      s.mesh.position.set(s.x, sy, s.z);
+      s.mesh.position.set(s.x, s.bumpCd > 2.2 ? sy + 0.35 : sy, s.z);
       s.mesh.rotation.y = -s.ang;
       if (s.parts && window.NSYSU.character) {
         window.NSYSU.character.animate(s.parts, { mode: 'walk', speed: s.speed * s.rad * 0.85, onGround: true, dt });
@@ -344,12 +345,63 @@ window.NSYSU.entities = (function () {
     scene.add(grp);
   }
 
+  function resolveEntityCollisions(px, py, pz, pRad, pSpd) {
+    const out = { hitBus: false, hitNpc: false, hitMonkey: false, x: px, z: pz, nx: 0, nz: 0 };
+    // Solid collision against Campus Shuttle Bus
+    if (busObj && Math.abs(py - busPose.y) < 3.2) {
+      const minR = pRad + 2.65;
+      const dx = out.x - busPose.x, dz = out.z - busPose.z;
+      const d = Math.hypot(dx, dz);
+      if (d < minR) {
+        const nx = d < 0.001 ? 1 : dx / d;
+        const nz = d < 0.001 ? 0 : dz / d;
+        out.x = busPose.x + nx * (minR + 0.08);
+        out.z = busPose.z + nz * (minR + 0.08);
+        out.hitBus = true; out.nx = nx; out.nz = nz;
+      }
+    }
+    // Pedestrian bumps (startle & leap aside)
+    if (pSpd > 3.2) {
+      for (const s of students) {
+        if (s.bumpCd > 0) continue;
+        const dx = s.x - out.x, dz = s.z - out.z;
+        const d = Math.hypot(dx, dz);
+        if (d < pRad + 0.85) {
+          s.bumpCd = 3.0;
+          s.ang += 0.25;
+          out.hitNpc = true;
+          out.nx = d > 0.001 ? -dx / d : 1;
+          out.nz = d > 0.001 ? -dz / d : 0;
+          break;
+        }
+      }
+      // Monkey bumps (scamper away)
+      for (const m of monkeys) {
+        if (m.state === 'flee' && m.timer > 2.5) continue;
+        const dx = m.x - out.x, dz = m.z - out.z;
+        const d = Math.hypot(dx, dz);
+        if (d < pRad + 0.75) {
+          m.state = 'flee';
+          m.timer = 4.0;
+          const l = d > 0.001 ? d : 1;
+          m.tx = m.x + (dx / l) * 28;
+          m.tz = m.z + (dz / l) * 28;
+          out.hitMonkey = true;
+          if (window.NSYSU.audio && window.NSYSU.audio.playMonkey) window.NSYSU.audio.playMonkey();
+          break;
+        }
+      }
+    }
+    return out;
+  }
+
   return {
     init,
     update,
     shooMonkeys,
     dropBanana,
     isNearBus,
+    resolveEntityCollisions,
     getBusPose: () => busPose,
     getMonkeyPositions: () => monkeys.map(m => ({ x: m.x, z: m.z }))
   };

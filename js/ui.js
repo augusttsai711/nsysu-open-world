@@ -141,6 +141,70 @@ window.NSYSU.ui = (function () {
     document.getElementById('chal-kayak')?.addEventListener('click', () => window.NSYSU.gameplay.startChallenge('kayak_run'));
     document.getElementById('btn-chal-cancel')?.addEventListener('click', () => window.NSYSU.gameplay.cancelChallenge());
 
+    // Automatic transmission shifter buttons (P / R / N / D / S)
+    document.querySelectorAll('.gear-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        window.NSYSU.audio.init();
+        if (window.NSYSU.player && window.NSYSU.player.setGear) {
+          window.NSYSU.player.setGear(btn.dataset.gear);
+        }
+      });
+    });
+
+    // GTA Delivery / Taxi Mission buttons
+    document.getElementById('btn-job')?.addEventListener('click', () => {
+      window.NSYSU.audio.init();
+      if (window.NSYSU.gameplay && window.NSYSU.gameplay.toggleDeliveryMission) {
+        window.NSYSU.gameplay.toggleDeliveryMission();
+      }
+    });
+    document.getElementById('btn-delivery-cancel')?.addEventListener('click', () => {
+      if (window.NSYSU.gameplay && window.NSYSU.gameplay.toggleDeliveryMission) {
+        window.NSYSU.gameplay.toggleDeliveryMission();
+      }
+    });
+
+    // GTA Pay'n'Spray / Garage modal & services
+    document.getElementById('btn-garage')?.addEventListener('click', toggleGarage);
+    document.getElementById('btn-garage-close')?.addEventListener('click', toggleGarage);
+    document.getElementById('garage-repair-btn')?.addEventListener('click', () => {
+      const p = window.NSYSU.player.getState();
+      if (p.mode !== 'car' && p.mode !== 'scooter') { toast('⚠️ 請先上車或騎車再進行維修！'); return; }
+      if (!window.NSYSU.gameplay.spendCash(200, '全車修復')) return;
+      window.NSYSU.player.repairVehicle();
+      toast('🛠️ 車輛已修復至 100%！');
+      syncGarageModal();
+    });
+    document.getElementById('garage-paint-btn')?.addEventListener('click', () => {
+      const p = window.NSYSU.player.getState();
+      if (p.mode !== 'car' && p.mode !== 'scooter' && p.mode !== 'bike') { toast('⚠️ 請先上車再進行烤漆換色！'); return; }
+      if (!window.NSYSU.gameplay.spendCash(300, '金屬烤漆換色')) return;
+      window.NSYSU.player.cycleVehicleColor();
+      syncGarageModal();
+    });
+    document.getElementById('garage-turbo-btn')?.addEventListener('click', () => {
+      if (window.NSYSU.gameplay.isTurboUpgraded()) { toast('✅ 已安裝 ECU Stage 1 渦輪套件！'); return; }
+      if (!window.NSYSU.gameplay.spendCash(1200, 'ECU Stage 1 渦輪升級')) return;
+      window.NSYSU.gameplay.unlockTurbo();
+      toast('⚡ ECU Stage 1 渦輪升級完成！極速 +18%、加速 +22%！');
+      syncGarageModal();
+    });
+    document.getElementById('garage-wanted-btn')?.addEventListener('click', () => {
+      if (window.NSYSU.gameplay.getWanted() <= 0) { toast('✅ 目前沒有任何通緝星或未繳罰單！'); return; }
+      if (!window.NSYSU.gameplay.spendCash(500, '繳清罰單消星')) return;
+      window.NSYSU.gameplay.clearWanted();
+      toast('🚨 已繳清罰單，校安通緝星全部清除！');
+      syncGarageModal();
+    });
+    document.getElementById('garage-supply-btn')?.addEventListener('click', () => {
+      if (!window.NSYSU.gameplay.spendCash(120, '補給箱')) return;
+      const p = window.NSYSU.player.getState();
+      p.snacks = Math.min(5, p.snacks + 2);
+      p.bananas = Math.min(5, p.bananas + 3);
+      toast('🍌 已補充早餐 (+2) 與香蕉誘餌 (+3)！');
+      syncGarageModal();
+    });
+
     // Fullscreen map click to fast travel anywhere
     const fc = document.getElementById('fullmap-canvas');
     if (fc) {
@@ -404,6 +468,24 @@ window.NSYSU.ui = (function () {
       }
     }
 
+    // Active GTA Delivery Mission target marker (pulsing golden diamond!)
+    if (window.NSYSU.gameplay && window.NSYSU.gameplay.getDeliveryJob) {
+      const job = window.NSYSU.gameplay.getDeliveryJob();
+      if (job) {
+        const jp = worldToCanvas(job.x, job.z, w, h);
+        const pulse = (showLabels ? 8.0 : 5.0) + Math.sin(performance.now() * 0.008) * 1.6;
+        ctx.save();
+        ctx.translate(jp.cx, jp.cy);
+        ctx.rotate(Math.PI / 4);
+        ctx.fillStyle = '#ffd54f';
+        ctx.fillRect(-pulse * 0.5, -pulse * 0.5, pulse, pulse);
+        ctx.strokeStyle = '#111822';
+        ctx.lineWidth = 1.5;
+        ctx.strokeRect(-pulse * 0.5, -pulse * 0.5, pulse, pulse);
+        ctx.restore();
+      }
+    }
+
     // Player cone
     const ps = window.NSYSU.player.getState();
     const pp = worldToCanvas(ps.x, ps.z, w, h);
@@ -556,13 +638,49 @@ window.NSYSU.ui = (function () {
     }
   }
 
+  function syncGarageModal() {
+    const gc = document.getElementById('garage-cash');
+    if (gc && window.NSYSU.gameplay) gc.textContent = `$ ${window.NSYSU.gameplay.getCash().toLocaleString()}`;
+    const tb = document.getElementById('garage-turbo-btn');
+    if (tb && window.NSYSU.gameplay) {
+      const installed = window.NSYSU.gameplay.isTurboUpgraded();
+      tb.disabled = installed;
+      const pr = tb.querySelector('.g-price');
+      if (pr) pr.textContent = installed ? '已安裝 ✓' : '$1,200';
+    }
+  }
+
+  function toggleGarage() {
+    const modal = document.getElementById('garage-modal');
+    if (!modal) return;
+    const opening = !modal.classList.contains('open');
+    modal.classList.toggle('open', opening);
+    if (opening) {
+      if (document.pointerLockElement) document.exitPointerLock();
+      syncGarageModal();
+    }
+  }
+
+  function showCashDelta(amount, reason = '') {
+    const wrap = document.getElementById('cash-popups');
+    if (!wrap) return;
+    const el = document.createElement('div');
+    const isPlus = amount >= 0;
+    el.className = 'cash-pop ' + (isPlus ? 'plus' : 'minus');
+    el.textContent = `${isPlus ? '+' : '-'}$${Math.abs(Math.round(amount)).toLocaleString()}${reason ? ' · ' + reason : ''}`;
+    wrap.appendChild(el);
+    setTimeout(() => el.remove(), 2150);
+  }
+
   function isOverlayOpen() {
     const welcome = document.getElementById('welcome-overlay');
     const map = document.getElementById('map-modal');
     const help = document.getElementById('help-modal');
+    const garage = document.getElementById('garage-modal');
     return (welcome && welcome.style.display !== 'none' && !welcome.classList.contains('fade-out')) ||
            (map && map.classList.contains('open')) ||
-           (help && help.classList.contains('open'));
+           (help && help.classList.contains('open')) ||
+           (garage && garage.classList.contains('open'));
   }
 
   function showDiscovery(lm) {
@@ -677,6 +795,80 @@ window.NSYSU.ui = (function () {
         : 'km/h';
     }
 
+    // GTA Cash & Wanted Stars HUD
+    if (window.NSYSU.gameplay) {
+      const cashEl = document.getElementById('gta-cash-val');
+      if (cashEl && window.NSYSU.gameplay.getCash) {
+        cashEl.textContent = `$ ${window.NSYSU.gameplay.getCash().toLocaleString()}`;
+      }
+      const wLv = window.NSYSU.gameplay.getWanted ? window.NSYSU.gameplay.getWanted() : 0;
+      document.querySelectorAll('#gta-wanted .wanted-star').forEach((st, idx) => {
+        st.classList.toggle('active', idx < wLv);
+      });
+      // Active Delivery Mission Card
+      const dc = document.getElementById('delivery-card');
+      const job = window.NSYSU.gameplay.getDeliveryJob ? window.NSYSU.gameplay.getDeliveryJob() : null;
+      if (dc) {
+        if (job) {
+          dc.style.display = 'block';
+          const dist = Math.round(Math.hypot(playerState.x - job.x, playerState.z - job.z));
+          const dtEl = document.getElementById('delivery-title');
+          const drEl = document.getElementById('delivery-reward');
+          const dgEl = document.getElementById('delivery-target');
+          const ddEl = document.getElementById('delivery-dist');
+          const dtmEl = document.getElementById('delivery-timer');
+          if (dtEl) dtEl.textContent = `📦 ${job.title}`;
+          if (drEl) drEl.textContent = `+$${job.reward}`;
+          if (dgEl) dgEl.textContent = `→ ${job.targetName}`;
+          if (ddEl) ddEl.textContent = `${dist}m`;
+          if (dtmEl) dtmEl.textContent = `${Math.max(0, Math.ceil(job.timer))}s`;
+        } else {
+          dc.style.display = 'none';
+        }
+      }
+    }
+
+    // Automatic Gearbox Console & RPM Tachometer (visible when in car!)
+    const gb = document.getElementById('gearbox-panel');
+    if (gb) {
+      const inCar = (playerState.mode === 'car');
+      gb.style.display = inCar ? 'flex' : 'none';
+      if (inCar) {
+        const g = playerState.gear || 'D';
+        gb.querySelectorAll('.gear-btn').forEach(btn => {
+          btn.classList.toggle('active', btn.dataset.gear === g);
+        });
+        const ratioEl = document.getElementById('gear-ratio');
+        if (ratioEl) {
+          ratioEl.textContent = (g === 'D' || g === 'S') ? `${g}${playerState.autoGearNum || 1}` : g;
+        }
+        const rpm = Math.round(playerState.rpm || 850);
+        const pct = Math.max(8, Math.min(100, (rpm / 7200) * 100));
+        const fill = document.getElementById('rpm-fill');
+        if (fill) {
+          fill.style.width = `${pct}%`;
+          fill.style.backgroundColor = rpm >= 6000 ? '#ff4242' : (rpm >= 4500 ? '#f6b24c' : '#4cd995');
+        }
+        const rt = document.getElementById('rpm-text');
+        if (rt) rt.textContent = `${(rpm / 1000).toFixed(1)}k`;
+      }
+    }
+
+    // Vehicle HP Bar (visible in car / scooter)
+    const hpWrap = document.getElementById('veh-hp-wrap');
+    if (hpWrap) {
+      const showHp = (playerState.mode === 'car' || playerState.mode === 'scooter');
+      hpWrap.style.display = showHp ? 'block' : 'none';
+      if (showHp) {
+        const hpPct = Math.max(0, Math.min(100, playerState.vehHp !== undefined ? playerState.vehHp : 100));
+        const hpFill = document.getElementById('veh-hp-fill');
+        if (hpFill) {
+          hpFill.style.width = `${hpPct}%`;
+          hpFill.style.backgroundColor = hpPct < 35 ? '#ff4242' : (hpPct < 65 ? '#f6b24c' : '#4cd995');
+        }
+      }
+    }
+
     // Context interact prompt (GTA vehicle highlight + bus + snack booth!)
     const pr = document.getElementById('interact-prompt');
     if (pr) {
@@ -712,6 +904,8 @@ window.NSYSU.ui = (function () {
     syncModeButtons,
     toggleMap,
     toggleHelp,
+    toggleGarage,
+    showCashDelta,
     isOverlayOpen,
     showDiscovery,
     toast,

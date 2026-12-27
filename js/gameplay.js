@@ -10,6 +10,26 @@ window.NSYSU.gameplay = (function () {
   let activeChallenge = null; // { id, name, timer, goal, progress, photos:Set, buoys:[] }
   let grp = null;
 
+  // === GTA Economy, Wanted Stars, Red-Light Camera & Delivery/Taxi Missions ===
+  let cash = 2500;
+  let turboUpgraded = false;
+  let wantedLevel = 0; // 0..3
+  let wantedTimer = 0;
+  let redLightCooldowns = {};
+  let deliveryJob = null; // { title, targetId, targetName, x, z, reward, timer, timeLimit }
+  let jobBeacon = null;
+
+  const DELIVERY_TEMPLATES = [
+    { title: '路易莎拿鐵急送', targetId: 'liberal_arts', targetName: '文學院 / 觀海平台', reward: 600, timeLimit: 95 },
+    { title: '活動中心早餐外送', targetId: 'wuling', targetName: '武嶺山莊', reward: 450, timeLimit: 80 },
+    { title: '隧道口載教授', targetId: 'library', targetName: '圖資大樓', reward: 800, timeLimit: 85 },
+    { title: '國研快遞專件', targetId: 'marine_sci', targetName: '海科院', reward: 700, timeLimit: 90 },
+    { title: '深夜鹽酥雞外送', targetId: 'cuiheng', targetName: '翠亨宿舍', reward: 550, timeLimit: 85 },
+    { title: '行政公文速遞', targetId: 'admin', targetName: '行政大樓', reward: 500, timeLimit: 75 },
+    { title: '海堤夕陽專車', targetId: 'seawall', targetName: '西子灣海堤道路', reward: 650, timeLimit: 90 },
+    { title: '蔣公行館咖啡豆補給', targetId: 'cks_villa', targetName: '蔣公行館（路易莎）', reward: 520, timeLimit: 80 }
+  ];
+
   function loadSave() {
     try {
       const raw = localStorage.getItem(STORAGE_KEY);
@@ -17,6 +37,8 @@ window.NSYSU.gameplay = (function () {
       const obj = JSON.parse(raw);
       (obj.discovered || []).forEach(id => discovered.add(id));
       (obj.coins || []).forEach(id => collectedCoins.add(id));
+      if (typeof obj.cash === 'number' && !isNaN(obj.cash)) cash = Math.max(0, Math.round(obj.cash));
+      if (typeof obj.turboUpgraded === 'boolean') turboUpgraded = obj.turboUpgraded;
     } catch (e) {}
   }
 
@@ -24,9 +46,142 @@ window.NSYSU.gameplay = (function () {
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify({
         discovered: Array.from(discovered),
-        coins: Array.from(collectedCoins)
+        coins: Array.from(collectedCoins),
+        cash,
+        turboUpgraded
       }));
     } catch (e) {}
+  }
+
+  function addCash(amount, reason = '') {
+    const val = Math.max(0, Math.round(amount));
+    if (!val) return;
+    cash += val;
+    saveProgress();
+    if (window.NSYSU.audio && window.NSYSU.audio.playCash) window.NSYSU.audio.playCash();
+    if (window.NSYSU.ui && window.NSYSU.ui.showCashDelta) window.NSYSU.ui.showCashDelta(val, reason);
+  }
+
+  function spendCash(amount, reason = '', forceFine = false) {
+    const val = Math.max(0, Math.round(amount));
+    if (!forceFine && cash < val) {
+      if (window.NSYSU.ui) window.NSYSU.ui.toast(`💸 現金不足！（需要 $${val}，目前 $${cash}）可按 [J] 接取任務賺錢`);
+      return false;
+    }
+    cash = Math.max(0, cash - val);
+    saveProgress();
+    if (!forceFine && window.NSYSU.audio && window.NSYSU.audio.playCash) window.NSYSU.audio.playCash();
+    if (window.NSYSU.ui && window.NSYSU.ui.showCashDelta) window.NSYSU.ui.showCashDelta(-val, reason);
+    return true;
+  }
+
+  function addWanted(delta, reason = '') {
+    const next = Math.max(0, Math.min(3, wantedLevel + delta));
+    const gained = next > wantedLevel;
+    wantedLevel = next;
+    wantedTimer = 20.0;
+    if (gained && window.NSYSU.audio && window.NSYSU.audio.playSirenChirp) {
+      window.NSYSU.audio.playSirenChirp();
+    }
+    if (reason && window.NSYSU.ui) {
+      window.NSYSU.ui.toast(`🚨 校安通緝 ${'★'.repeat(wantedLevel)}：${reason}`);
+    }
+  }
+
+  function clearWanted() {
+    wantedLevel = 0;
+    wantedTimer = 0;
+  }
+
+  function unlockTurbo() {
+    if (turboUpgraded) return false;
+    turboUpgraded = true;
+    saveProgress();
+    return true;
+  }
+
+  function onCollisionEvent(kind, impSpd, label) {
+    if (kind === 'traffic' || kind === 'bus') {
+      if (impSpd > 6.5) {
+        addWanted(1, `撞擊行駛中 ${label}`);
+      }
+      if (window.NSYSU.ui) window.NSYSU.ui.toast(`💥 撞到 ${label}！對方狂按喇叭：「欸！怎麼開車的啦！」`);
+    } else if (kind === 'npc') {
+      addWanted(1, '擦撞校園行人');
+      if (window.NSYSU.ui) window.NSYSU.ui.toast(`⚠️ 擦撞到路人！（校安通緝 +1★）`);
+    } else if (kind === 'scooter_knock') {
+      if (window.NSYSU.ui) window.NSYSU.ui.toast(`💥 撞倒路邊停放的 ${label}！車況下降！`);
+    } else if (kind === 'parked' && impSpd > 7.0) {
+      if (window.NSYSU.ui) window.NSYSU.ui.toast(`💥 擦撞停放的 ${label}！`);
+    } else if (kind === 'wall' && impSpd > 9.0) {
+      if (window.NSYSU.ui) window.NSYSU.ui.toast(`💥 猛烈撞擊${label}！車況受損（按 [B] 維修）`);
+    }
+  }
+
+  function clearJobBeacon() {
+    if (jobBeacon && grp) {
+      grp.remove(jobBeacon);
+    }
+    jobBeacon = null;
+  }
+
+  function createJobBeacon(x, z) {
+    clearJobBeacon();
+    if (!grp) return;
+    const g = new THREE.Group();
+    const gy = Math.max(0.2, window.NSYSU.terrain.getSurfaceHeight(x, z));
+    g.position.set(x, gy, z);
+    const pillar = new THREE.Mesh(
+      new THREE.CylinderGeometry(1.15, 2.2, 68, 16, 1, true),
+      new THREE.MeshBasicMaterial({ color: 0xffd54f, transparent: true, opacity: 0.34, side: THREE.DoubleSide, depthWrite: false })
+    );
+    pillar.position.y = 34;
+    g.add(pillar);
+    const ring = new THREE.Mesh(
+      new THREE.TorusGeometry(4.8, 0.32, 8, 32),
+      new THREE.MeshBasicMaterial({ color: 0xffe066, transparent: true, opacity: 0.9 })
+    );
+    ring.rotation.x = Math.PI / 2;
+    ring.position.y = 0.8;
+    g.add(ring);
+    g.userData.ring = ring;
+    grp.add(g);
+    jobBeacon = g;
+  }
+
+  function toggleDeliveryMission() {
+    if (deliveryJob) {
+      const oldName = deliveryJob.title;
+      deliveryJob = null;
+      clearJobBeacon();
+      if (window.NSYSU.ui) window.NSYSU.ui.toast(`📦 已取消任務「${oldName}」`);
+      return;
+    }
+    const p = window.NSYSU.player.getState();
+    const defs = window.NSYSU.config.landmarkDefs;
+    const candidates = DELIVERY_TEMPLATES.map(tpl => {
+      const lm = defs.find(d => d.id === tpl.targetId);
+      if (!lm) return null;
+      return { ...tpl, x: lm.x, z: lm.z, dist: Math.hypot(lm.x - p.x, lm.z - p.z) };
+    }).filter(Boolean);
+    const far = candidates.filter(c => c.dist > 120);
+    const pool = far.length > 0 ? far : candidates;
+    if (!pool.length) return;
+    const chosen = pool[Math.floor(Math.random() * pool.length)];
+    deliveryJob = {
+      title: chosen.title,
+      targetId: chosen.targetId,
+      targetName: chosen.targetName,
+      x: chosen.x,
+      z: chosen.z,
+      reward: chosen.reward,
+      timer: chosen.timeLimit,
+      timeLimit: chosen.timeLimit
+    };
+    createJobBeacon(chosen.x, chosen.z);
+    if (window.NSYSU.ui) {
+      window.NSYSU.ui.toast(`📦 接獲任務：${chosen.title} → ${chosen.targetName}（報酬 $${chosen.reward} · 限時 ${chosen.timeLimit}s）`);
+    }
   }
 
   function spawnCollectibles() {
@@ -149,6 +304,10 @@ window.NSYSU.gameplay = (function () {
   }
 
   function finishChallenge(success, msg) {
+    if (success && activeChallenge) {
+      const reward = activeChallenge.id === 'morning_rush' ? 1200 : (activeChallenge.id === 'sunset_photo' ? 1500 : 1000);
+      addCash(reward, activeChallenge.name);
+    }
     clearBuoys();
     activeChallenge = null;
     if (success) window.NSYSU.audio.playDiscovery();
@@ -169,8 +328,9 @@ window.NSYSU.gameplay = (function () {
         grp.remove(c.mesh);
         coinMeshes.splice(i, 1);
         saveProgress();
+        addCash(200, '彩蛋金幣');
         window.NSYSU.audio.playCoin();
-        window.NSYSU.ui.toast(`🪙 找到中山彩蛋金幣！（${collectedCoins.size} / 15）`);
+        window.NSYSU.ui.toast(`🪙 找到中山彩蛋金幣！（${collectedCoins.size} / 15 · +$200）`);
       }
     }
 
@@ -184,6 +344,7 @@ window.NSYSU.gameplay = (function () {
       if (!discovered.has(lm.id) && d < (lm.radius || 42) && playerState.mode !== 'drone') {
         discovered.add(lm.id);
         saveProgress();
+        addCash(300, `發現 ${lm.name}`);
         window.NSYSU.audio.playDiscovery();
         window.NSYSU.ui.showDiscovery(lm);
       }
@@ -220,6 +381,65 @@ window.NSYSU.gameplay = (function () {
       window.NSYSU.ui.updateChallengeCard(activeChallenge);
     }
 
+    // GTA Wanted Star cooldown (1 star decays every 20s)
+    if (wantedLevel > 0) {
+      wantedTimer -= dt;
+      if (wantedTimer <= 0) {
+        wantedLevel = Math.max(0, wantedLevel - 1);
+        wantedTimer = wantedLevel > 0 ? 20.0 : 0;
+        if (window.NSYSU.ui) {
+          window.NSYSU.ui.toast(wantedLevel === 0 ? '✅ 校安通緝已解除！' : `⚠️ 通緝降低為 ${'★'.repeat(wantedLevel)}`);
+        }
+      }
+    }
+
+    // Red-light violation camera check (driving car/scooter through RED light!)
+    for (const k of Object.keys(redLightCooldowns)) {
+      redLightCooldowns[k] -= dt;
+      if (redLightCooldowns[k] <= 0) delete redLightCooldowns[k];
+    }
+    if ((playerState.mode === 'car' || playerState.mode === 'scooter') && playerState.speed > 4.2 &&
+        window.NSYSU.roads && window.NSYSU.roads.getTrafficLightSignal) {
+      const sig = window.NSYSU.roads.getTrafficLightSignal(playerState.x, playerState.z, playerState.vx, playerState.vz);
+      if (sig && sig.state === 'red' && sig.dist < 8.5 && !redLightCooldowns[sig.name]) {
+        redLightCooldowns[sig.name] = 18.0;
+        const fl = document.getElementById('camera-flash');
+        if (fl) {
+          fl.classList.add('flash');
+          setTimeout(() => fl.classList.remove('flash'), 75);
+        }
+        spendCash(300, '闖紅燈罰鍰', true);
+        addWanted(1, '闖紅燈遭照相舉發');
+        if (window.NSYSU.ui) window.NSYSU.ui.toast(`📸 【${sig.name}】闖紅燈遭測速照相！罰鍰 -$300`);
+      }
+    }
+
+    // Update active GTA Delivery / Taxi job
+    if (deliveryJob) {
+      deliveryJob.timer -= dt;
+      if (jobBeacon && jobBeacon.userData.ring) {
+        const s = 1 + Math.sin(performance.now() * 0.006) * 0.16;
+        jobBeacon.userData.ring.scale.setScalar(s);
+        jobBeacon.rotation.y += dt * 1.2;
+      }
+      const dist = Math.hypot(playerState.x - deliveryJob.x, playerState.z - deliveryJob.z);
+      if (dist < 18) {
+        const speedBonus = Math.round(Math.max(0, deliveryJob.timer) * 4);
+        const total = deliveryJob.reward + speedBonus;
+        const doneTitle = deliveryJob.title;
+        deliveryJob = null;
+        clearJobBeacon();
+        addCash(total, `${doneTitle}（含速達獎金 +$${speedBonus}）`);
+        window.NSYSU.audio.playDiscovery();
+        if (window.NSYSU.ui) window.NSYSU.ui.toast(`🎉 任務完成！「${doneTitle}」獲得 $${total}（含速達 +$${speedBonus}）`);
+      } else if (deliveryJob.timer <= 0) {
+        const failTitle = deliveryJob.title;
+        deliveryJob = null;
+        clearJobBeacon();
+        if (window.NSYSU.ui) window.NSYSU.ui.toast(`⏰ 任務「${failTitle}」超時失敗！按 [J] 重新接取`);
+      }
+    }
+
     return nearestLm;
   }
 
@@ -238,6 +458,17 @@ window.NSYSU.gameplay = (function () {
     takePhoto,
     getDiscovered: () => discovered,
     getCollectedCount: () => collectedCoins.size,
-    getActiveChallenge: () => activeChallenge
+    getActiveChallenge: () => activeChallenge,
+    getCash: () => cash,
+    addCash,
+    spendCash,
+    getWanted: () => wantedLevel,
+    addWanted,
+    clearWanted,
+    onCollisionEvent,
+    isTurboUpgraded: () => turboUpgraded,
+    unlockTurbo,
+    toggleDeliveryMission,
+    getDeliveryJob: () => deliveryJob
   };
 })();

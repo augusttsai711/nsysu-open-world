@@ -120,6 +120,9 @@ window.NSYSU.game = (function () {
       mode: pState.mode,
       vehModel: pState.vehModel,
       speed: pState.speed,
+      rpm: pState.rpm,
+      gear: pState.gear,
+      autoGearNum: pState.autoGearNum,
       y: pState.y,
       isNight: envState.isNight > 0.5
     });

@@ -100,12 +100,12 @@ window.NSYSU.roads = (function () {
 
   const TIER_PRI = { main: 4, local: 3, paver: 2, trail: 1 };
   const LAYER_Y = {
-    paver: 0.055,
-    trail: 0.060,
-    curbBase: 0.075,
-    asphalt: 0.105,
-    roundabout: 0.125,
-    markings: 0.145
+    paver: 0.08,
+    trail: 0.09,
+    curbBase: 0.105,
+    asphalt: 0.135,
+    roundabout: 0.155,
+    markings: 0.175
   };
 
   function key(cx, cz) { return cx + ',' + cz; }
@@ -743,13 +743,19 @@ window.NSYSU.roads = (function () {
 
     const drapePoly = terrainApi.drapePolyToAcc;
     function drapeQuad(acc, a, b, c, d, lift, worldUVScale, uvs) {
-      // Order quad vertices around perimeter: a(L0), b(R0), d(R1), c(L1)
+      // Split every quad into 2 strictly convex triangles (a,b,d) and (a,d,c)
+      // so clipPolyHalfPlane never receives a concave or folded bowtie quad!
       if (worldUVScale > 0) {
-        drapePoly([[a[0], a[2]], [b[0], b[2]], [d[0], d[2]], [c[0], c[2]]], lift, acc, worldUVScale);
+        drapePoly([[a[0], a[2]], [b[0], b[2]], [d[0], d[2]]], lift, acc, worldUVScale);
+        drapePoly([[a[0], a[2]], [d[0], d[2]], [c[0], c[2]]], lift, acc, worldUVScale);
       } else {
         drapePoly([
           [a[0], a[2], uvs[0], uvs[1]],
           [b[0], b[2], uvs[2], uvs[3]],
+          [d[0], d[2], uvs[6], uvs[7]]
+        ], lift, acc, 0);
+        drapePoly([
+          [a[0], a[2], uvs[0], uvs[1]],
           [d[0], d[2], uvs[6], uvs[7]],
           [c[0], c[2], uvs[4], uvs[5]]
         ], lift, acc, 0);
@@ -820,7 +826,25 @@ window.NSYSU.roads = (function () {
           continue;
         }
 
-        const m0 = miters[i], m1 = miters[i + 1];
+        const m0Raw = miters[i], m1Raw = miters[i + 1];
+        const fdx = (p1[0] - p0[0]) / segLen;
+        const fdz = (p1[2] - p0[2]) / segLen;
+        const snx = -fdz, snz = fdx;
+        let m0 = m0Raw, m1 = m1Raw;
+        let sharpBend = false;
+        const testW = isVeh ? (ch.hw + 0.38) : ch.hw;
+        const mDot = m0Raw.nx * m1Raw.nx + m0Raw.nz * m1Raw.nz;
+        const tL0x = p0[0] - m0Raw.nx * testW * m0Raw.scale, tL0z = p0[2] - m0Raw.nz * testW * m0Raw.scale;
+        const tR0x = p0[0] + m0Raw.nx * testW * m0Raw.scale, tR0z = p0[2] + m0Raw.nz * testW * m0Raw.scale;
+        const tL1x = p1[0] - m1Raw.nx * testW * m1Raw.scale, tL1z = p1[2] - m1Raw.nz * testW * m1Raw.scale;
+        const tR1x = p1[0] + m1Raw.nx * testW * m1Raw.scale, tR1z = p1[2] + m1Raw.nz * testW * m1Raw.scale;
+        const lFwd = (tL1x - tL0x) * fdx + (tL1z - tL0z) * fdz;
+        const rFwd = (tR1x - tR0x) * fdx + (tR1z - tR0z) * fdz;
+        if (mDot < 0.88 || lFwd <= 0.08 || rFwd <= 0.08) {
+          m0 = { nx: snx, nz: snz, scale: 1, bend: true };
+          m1 = { nx: snx, nz: snz, scale: 1, bend: true };
+          sharpBend = true;
+        }
         const v0 = accDist / vScale;
         const v1 = (accDist + segLen) / vScale;
 
@@ -846,7 +870,18 @@ window.NSYSU.roads = (function () {
           const aR1 = [p1[0] + m1.nx * hw1, 0, p1[2] + m1.nz * hw1];
           drapeQuad(asphaltAcc, aL0, aR0, aL1, aR1, LAYER_Y.asphalt, 9.0);
 
-          if (m0.bend && (!mainRb || Math.hypot(p0[0] - mainRb.x, p0[2] - mainRb.z) > mainRb.outerR + 0.5)) {
+          if (sharpBend) {
+            const viB0 = getViaductInfo(p0[0], p0[2]);
+            if ((!mainRb || Math.hypot(p0[0] - mainRb.x, p0[2] - mainRb.z) > mainRb.outerR + 0.5) &&
+                !(p0[2] <= 112 && p0[2] >= -166 && viB0.d < 9.5)) {
+              maybeCap(p0[0], p0[2], ch.hw, true, false);
+            }
+            const viB1 = getViaductInfo(p1[0], p1[2]);
+            if ((!mainRb || Math.hypot(p1[0] - mainRb.x, p1[2] - mainRb.z) > mainRb.outerR + 0.5) &&
+                !(p1[2] <= 112 && p1[2] >= -166 && viB1.d < 9.5)) {
+              maybeCap(p1[0], p1[2], ch.hw, true, false);
+            }
+          } else if (m0.bend && (!mainRb || Math.hypot(p0[0] - mainRb.x, p0[2] - mainRb.z) > mainRb.outerR + 0.5)) {
             const viB = getViaductInfo(p0[0], p0[2]);
             if (!(p0[2] <= 112 && p0[2] >= -166 && viB.d < 9.5)) {
               maybeCap(p0[0], p0[2], ch.hw, false, true);
@@ -886,15 +921,17 @@ window.NSYSU.roads = (function () {
 
           // Curved-arm Taiwanese streetlamps every ~36m along main campus roads (strictly OFF driving lanes & intersections!)
           lampDist += segLen;
-          if (ch.tier === 'main' && lampDist >= 36 && lampPositions.length < 95 && p0[0] < 420 && aC0[1] < 95 && !isNearJunction(p0[0], p0[2], 14)) {
-            lampDist = 0;
+          if (ch.tier === 'main' && lampDist >= 36 && lampPositions.length < 95 && p0[0] < 420 && aC0[1] < 95 && !isNearJunction(p0[0], p0[2], 16)) {
             const side = 1;
-            const lx = p0[0] + side * m0.nx * (ch.hw + 1.15);
-            const lz = p0[2] + side * m0.nz * (ch.hw + 1.15);
+            const lx = p0[0] + side * snx * (ch.hw + 1.65);
+            const lz = p0[2] + side * snz * (ch.hw + 1.65);
             const nearTl = TRAFFIC_LIGHT_DEFS.some(tl => Math.hypot(lx - tl.x, lz - tl.z) < 14);
+            const nearRbLamp = mainRb && Math.hypot(lx - mainRb.x, lz - mainRb.z) <= mainRb.outerR + 4.5;
             const inPark = window.NSYSU.vehicles && window.NSYSU.vehicles.isPointInParkingLot && window.NSYSU.vehicles.isPointInParkingLot(lx, lz, 2.0);
-            if (!nearTl && !inPark && !isNearVehicleRoad(lx, lz, 0.55)) {
-              lampPositions.push({ x: lx, y: meshH(lx, lz), z: lz, yaw: Math.atan2(-side * m0.nx, -side * m0.nz) });
+            const inBld = window.NSYSU.buildings && window.NSYSU.buildings.isPointInsideSolidBuilding && window.NSYSU.buildings.isPointInsideSolidBuilding(lx, lz, meshH(lx, lz) + 1.0, 0.8);
+            if (!nearTl && !nearRbLamp && !inPark && !inBld && !isNearVehicleRoad(lx, lz, 1.35)) {
+              lampDist = 0;
+              lampPositions.push({ x: lx, y: meshH(lx, lz), z: lz, yaw: Math.atan2(-side * snx, -side * snz) });
             }
           }
         } else {
@@ -1369,6 +1406,8 @@ window.NSYSU.roads = (function () {
         const rCol = state === 'red' ? RED_ON : RED_OFF;
         const yCol = state === 'yellow' ? YEL_ON : YEL_OFF;
         const gCol = state === 'green' ? GRN_ON : GRN_OFF;
+        if (p.isPhaseA) asm.stateA = state;
+        else asm.stateB = state;
         for (const m of p.reds) m.color.setHex(rCol);
         for (const m of p.yellows) m.color.setHex(yCol);
         for (const m of p.greens) m.color.setHex(gCol);
@@ -1391,6 +1430,33 @@ window.NSYSU.roads = (function () {
     }
   }
 
+  function getTrafficLightSignal(x, z, vx, vz) {
+    if (!trafficLightAssemblies.length) return null;
+    let best = null, bestD = 18.0;
+    for (let i = 0; i < trafficLightAssemblies.length; i++) {
+      const asm = trafficLightAssemblies[i];
+      const d = Math.hypot(x - asm.def.x, z - asm.def.z);
+      if (d < bestD) { bestD = d; best = asm; }
+    }
+    if (!best) return null;
+    const axis = best.def.axis || 0;
+    const sp = Math.hypot(vx, vz);
+    const nvx = sp > 0.01 ? vx / sp : 0;
+    const nvz = sp > 0.01 ? vz / sp : 0;
+    const dotA = Math.abs(nvx * (-Math.sin(axis)) + nvz * Math.cos(axis));
+    const dotB = Math.abs(nvx * Math.cos(axis) + nvz * Math.sin(axis));
+    const state = (dotA >= dotB ? best.stateA : best.stateB) || 'green';
+    const approaching = ((best.def.x - x) * nvx + (best.def.z - z) * nvz) > 0;
+    return {
+      name: best.def.name,
+      state,
+      dist: bestD,
+      approaching,
+      x: best.def.x,
+      z: best.def.z
+    };
+  }
+
   function updateNightLights(isNight, sunsetFactor) {
     if (streetLampBulbMat) {
       streetLampBulbMat.emissiveIntensity = 0.12 + isNight * 1.9 + sunsetFactor * 0.85;
@@ -1410,6 +1476,7 @@ window.NSYSU.roads = (function () {
     isPrepared: () => prepared,
     updateNightLights,
     updateTrafficLights,
+    getTrafficLightSignal,
     getTrafficLightCount: () => trafficLightAssemblies.length,
     getStats: () => ({ chains: chains.length, junctions: junctions.length, roundabouts: roundabouts.length, trafficLights: trafficLightAssemblies.length })
   };

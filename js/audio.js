@@ -9,6 +9,7 @@ window.NSYSU.audio = (function () {
   let windGain = null;
   let initialized = false;
   let chirpTimer = 0;
+  let revBeepTimer = 0;
 
   function init() {
     if (initialized) {
@@ -109,20 +110,29 @@ window.NSYSU.audio = (function () {
       : (state.y > 45 ? 0.025 : 0);
     windGain.gain.setTargetAtTime(windTarget, t, 0.18);
 
-    // Vehicle engine / Audi A6 2.0 TFSI / Gogoro EV whine / car purr sound
+    // Vehicle engine / RPM-driven Automatic Transmission / Gogoro EV whine
     if (state.mode === 'scooter' || state.mode === 'car') {
-      if (state.vehModel === 'audi_a6') {
+      if (state.mode === 'car') {
+        const rpm = Math.max(700, Math.min(7200, state.rpm || 850));
+        const rpmNorm = rpm / 7000;
+        const baseHz = state.vehModel === 'audi_a6' ? 56 : (state.vehModel === 'pickup' ? 46 : 50);
         motorOsc.type = 'sawtooth';
-        motorOsc.frequency.setTargetAtTime(52 + speed * 3.4, t, 0.08);
-        motorGain.gain.setTargetAtTime(0.018 + Math.min(0.052, speed * 0.0018), t, 0.1);
+        motorOsc.frequency.setTargetAtTime(baseHz + rpmNorm * 175, t, 0.06);
+        motorGain.gain.setTargetAtTime(0.016 + rpmNorm * 0.048, t, 0.08);
+        // Subtle Taiwanese reverse warning chime when shifted into R
+        if (state.gear === 'R') {
+          revBeepTimer -= dt;
+          if (revBeepTimer <= 0) {
+            revBeepTimer = 0.95;
+            playTone(880, 0.14, 0.04, 'sine');
+          }
+        } else {
+          revBeepTimer = 0.15;
+        }
       } else if (state.vehModel === 'gogoro') {
         motorOsc.type = 'triangle';
         motorOsc.frequency.setTargetAtTime(180 + speed * 14.0, t, 0.07);
         motorGain.gain.setTargetAtTime(0.012 + Math.min(0.032, speed * 0.0014), t, 0.1);
-      } else if (state.mode === 'car') {
-        motorOsc.type = 'sawtooth';
-        motorOsc.frequency.setTargetAtTime(44 + speed * 2.6, t, 0.09);
-        motorGain.gain.setTargetAtTime(0.022 + Math.min(0.055, speed * 0.0020), t, 0.1);
       } else {
         motorOsc.type = 'sawtooth';
         motorOsc.frequency.setTargetAtTime(60 + speed * 4.2, t, 0.08);
@@ -130,6 +140,7 @@ window.NSYSU.audio = (function () {
       }
     } else {
       motorGain.gain.setTargetAtTime(0, t, 0.15);
+      revBeepTimer = 0.15;
     }
 
     // Occasional bird/cicada chirp on Shoushan during daytime
@@ -196,6 +207,43 @@ window.NSYSU.audio = (function () {
     playTone(880, 0.1, 0.08, 'sine');
     setTimeout(() => playTone(1175, 0.22, 0.09, 'sine'), 80);
   }
+  function playGearShift(isSport = false) {
+    playTone(190, 0.06, 0.06, 'triangle', 90);
+    if (isSport) {
+      setTimeout(() => playTone(125, 0.08, 0.07, 'sawtooth', 62), 45);
+    }
+  }
+  function playCrash(intensity = 0.7) {
+    if (!initialized || !ctx || muted) return;
+    const clamped = Math.max(0.2, Math.min(1.0, intensity));
+    playTone(115, 0.26, 0.16 * clamped, 'sawtooth', 34);
+    try {
+      const len = Math.floor(ctx.sampleRate * 0.24);
+      const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+      const ch = buf.getChannelData(0);
+      for (let i = 0; i < len; i++) {
+        ch[i] = (Math.random() * 2 - 1) * Math.exp(-i / (ctx.sampleRate * 0.065));
+      }
+      const src = ctx.createBufferSource();
+      src.buffer = buf;
+      const flt = ctx.createBiquadFilter();
+      flt.type = 'bandpass';
+      flt.frequency.value = 1100;
+      flt.Q.value = 0.9;
+      const g = ctx.createGain();
+      g.gain.value = 0.18 * clamped;
+      src.connect(flt); flt.connect(g); g.connect(ctx.destination);
+      src.start();
+    } catch (e) {}
+  }
+  function playCash() {
+    playTone(1318.5, 0.11, 0.09, 'triangle');
+    setTimeout(() => playTone(1975.5, 0.22, 0.09, 'triangle'), 75);
+  }
+  function playSirenChirp() {
+    playTone(680, 0.19, 0.06, 'sine', 1120);
+    setTimeout(() => playTone(1120, 0.19, 0.055, 'sine', 680), 190);
+  }
 
   function toggleMute() {
     muted = !muted;
@@ -211,6 +259,10 @@ window.NSYSU.audio = (function () {
     playMonkey,
     playShutter,
     playCoin,
+    playGearShift,
+    playCrash,
+    playCash,
+    playSirenChirp,
     toggleMute,
     isMuted: () => muted
   };

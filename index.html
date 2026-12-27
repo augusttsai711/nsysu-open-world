@@ -78,8 +78,33 @@
     <button id="btn-help" class="icon-btn" title="操作說明 (Tab)">?</button>
   </div>
 
-  <!-- Top Right Minimap + NSYSU.io Leaderboard -->
+  <!-- Active GTA Delivery / Taxi Mission Card -->
+  <div id="delivery-card" class="glass hud-layer" style="display:none;">
+    <div class="deliv-row">
+      <span id="delivery-title">📦 路易莎拿鐵急送</span>
+      <span id="delivery-reward">+$600</span>
+    </div>
+    <div class="deliv-meta">
+      <span id="delivery-target">→ 文學院</span>
+      <span id="delivery-dist">0m</span>
+      <span id="delivery-timer">90s</span>
+      <button id="btn-delivery-cancel" title="取消任務 [J]">✕</button>
+    </div>
+  </div>
+
+  <!-- Top Right GTA Cash/Wanted + Minimap + NSYSU.io Leaderboard -->
   <div id="hud-topright" class="hud-layer">
+    <div id="gta-status-box" class="glass">
+      <div class="gta-cash-row">
+        <span id="gta-cash-val">$ 2,500</span>
+      </div>
+      <div id="gta-wanted" aria-label="通緝等級">
+        <span class="wanted-star">★</span>
+        <span class="wanted-star">★</span>
+        <span class="wanted-star">★</span>
+      </div>
+      <div id="cash-popups"></div>
+    </div>
     <div id="minimap-wrap" class="glass" title="點擊開啟全螢幕地圖 (M)">
       <canvas id="minimap-canvas"></canvas>
       <div class="minimap-hint">地圖 / 傳送 [M]</div>
@@ -126,11 +151,31 @@
     <button class="mode-btn" data-mode="audi_a6"><span class="m-key">6</span><span class="m-icon">🚘</span><span class="m-lbl">愛車A6</span></button>
     <button class="mode-btn" data-mode="drone"><span class="m-key">P</span><span class="m-icon">🎥</span><span class="m-lbl">攝影機</span></button>
     <div class="hud-divider"></div>
+    <!-- Automatic Transmission Gearbox Console (visible in car mode!) -->
+    <div id="gearbox-panel" style="display:none;">
+      <div class="gear-pills">
+        <button type="button" class="gear-btn" data-gear="P" title="停車檔 P">P</button>
+        <button type="button" class="gear-btn" data-gear="R" title="倒車檔 R">R</button>
+        <button type="button" class="gear-btn" data-gear="N" title="空檔 N">N</button>
+        <button type="button" class="gear-btn active" data-gear="D" title="前進檔 D">D</button>
+        <button type="button" class="gear-btn" data-gear="S" title="運動檔 S">S</button>
+      </div>
+      <div class="rpm-row">
+        <span id="gear-ratio">D1</span>
+        <div class="rpm-track"><div id="rpm-fill"></div></div>
+        <span id="rpm-text">0.9k</span>
+      </div>
+    </div>
     <div id="speed-box">
       <div id="speed-val">0</div>
       <div id="speed-unit">km/h</div>
+      <div id="veh-hp-wrap" style="display:none;">
+        <div class="hp-track"><div id="veh-hp-fill"></div></div>
+      </div>
     </div>
     <div class="hud-divider"></div>
+    <button id="btn-job" class="action-pill" title="接取 / 取消 GTA 外送載客任務 (J)">📦 任務 [J]</button>
+    <button id="btn-garage" class="action-pill" title="西灣改裝車行 Pay'n'Spray (B)">🔧 改裝 [B]</button>
     <button id="btn-enter-veh" class="action-pill" title="路邊搶騎 / 上下車 (F)">🛵 上下車 [F]</button>
     <button id="btn-banana" class="action-pill" title="丟出香蕉誘餌分散獼猴 (Q)">🍌 [Q]</button>
     <button id="btn-shoo" class="action-pill" title="拍手驅趕附近獼猴 (X)">👏 [X]</button>
@@ -182,12 +227,50 @@
         <div><span class="kbd">F</span> / <span class="kbd">E</span></div><div><strong>GTA 自由上下車</strong>：靠近路邊或停車場任一車輛（Audi A6／曼巴／JET SL+／勁戰／DRGBT／Gogoro／Many／迪爵／Altis／發財車）直接開走或攔車借騎！</div>
         <div><span class="kbd">1</span> ~ <span class="kbd">5</span></div><div>切換：步行 / 載具（曼巴或上次騎乘車種）/ YouBike 單車 / 西灣獨木舟 / 壽山滑翔翼</div>
         <div><span class="kbd">G</span></div><div>切換目前騎乘／駕駛載具的原廠烤漆車色</div>
+        <div><span class="kbd">Z</span> / <span class="kbd">C</span></div><div>自排車換檔 <strong>P / R / N / D / S</strong>（或點擊畫面排檔桿；亦可按 PgUp / PgDn）</div>
+        <div><span class="kbd">J</span></div><div>接取 / 取消 GTA 校園外送與載客任務賺錢（黃金光柱指引！）</div>
+        <div><span class="kbd">B</span></div><div>開啟「西灣改裝車行 Pay'n'Spray」（維修、烤漆、ECU渦輪升級、繳清罰單消星）</div>
         <div><span class="kbd">P</span></div><div>自由無人機空拍模式（<span class="kbd">C</span> 下降）</div>
         <div><span class="kbd">V</span></div><div>切換 第一人稱 / 第三人稱 視角</div>
         <div><span class="kbd">E</span></div><div>互動：搭乘或下車「中山環校公車」/ 向攤販購買早餐珍奶 / 上下車</div>
         <div><span class="kbd">Q</span> / <span class="kbd">X</span></div><div>丟香蕉誘餌 / 拍手驅趕台灣獼猴</div>
         <div><span class="kbd">H</span></div><div>騎車按喇叭・鈴聲 / 步行時隱藏或顯示 HUD</div>
         <div><span class="kbd">M</span></div><div>開啟互動式校園地圖與快速傳送</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- GTA Pay'n'Spray / Garage Modal -->
+  <div id="garage-modal">
+    <div class="modal-card garage-card">
+      <div class="modal-header" style="padding:0 0 12px 0;">
+        <div>
+          <h2>🔧 西灣改裝車行 Pay'n'Spray</h2>
+          <div style="font-size:12px;color:#7de6a3;margin-top:2px;">目前持有現金：<strong id="garage-cash">$ 2,500</strong></div>
+        </div>
+        <button id="btn-garage-close" class="close-btn">關閉 [B]</button>
+      </div>
+      <div class="garage-grid">
+        <button type="button" class="garage-item" id="garage-repair-btn">
+          <div class="g-top"><span>🛠️ 全車板金與引擎修復</span><span class="g-price">$200</span></div>
+          <div class="g-sub">將目前車輛耐久度恢復至 100%，消除引擎黑煙。</div>
+        </button>
+        <button type="button" class="garage-item" id="garage-paint-btn">
+          <div class="g-top"><span>🎨 原廠金屬烤漆換色</span><span class="g-price">$300</span></div>
+          <div class="g-sub">立即重新噴漆並更換目前載具原廠烤漆車色。</div>
+        </button>
+        <button type="button" class="garage-item" id="garage-turbo-btn">
+          <div class="g-top"><span>⚡ ECU Stage 1 渦輪升級</span><span class="g-price">$1,200</span></div>
+          <div class="g-sub">永久提升汽車極速 +18%、加速度 +22%！</div>
+        </button>
+        <button type="button" class="garage-item" id="garage-wanted-btn">
+          <div class="g-top"><span>🚨 繳清罰單／解除通緝</span><span class="g-price">$500</span></div>
+          <div class="g-sub">立即清除所有校安通緝星（★）。</div>
+        </button>
+        <button type="button" class="garage-item" id="garage-supply-btn">
+          <div class="g-top"><span>🍌 早餐與香蕉誘餌補給箱</span><span class="g-price">$120</span></div>
+          <div class="g-sub">補滿早餐 (+2) 與防猴香蕉誘餌 (+3)。</div>
+        </button>
       </div>
     </div>
   </div>
